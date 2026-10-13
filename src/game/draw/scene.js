@@ -23,8 +23,13 @@ export function drawFrame(ctx, S) {
   drawEventNPC(ctx, S)
   if (S.flight > 0) drawFlight(ctx, S)
   else drawToy(ctx, S)
-  drawSpeedGauge(ctx, S, W, H, CX)
-  drawCrowd(ctx, S, W, H)
+  if (S.mode === 'leisure') {
+    drawLeisureGauge(ctx, S, CX, H)
+    drawLeisureEcho(ctx, S, W, H)
+  } else {
+    drawSpeedGauge(ctx, S, W, H, CX)
+    drawCrowd(ctx, S, W, H)
+  }
 
   if (S.flash > 0) {
     ctx.fillStyle = `rgba(255,255,240,${clamp(S.flash * 0.55, 0, 0.7)})`
@@ -158,6 +163,9 @@ function drawBackground(ctx, S, W, H) {
     ctx.fill()
   }
 
+  const lanternOffset = S.mode === 'leisure' ? 44 : 0
+  ctx.save()
+  ctx.translate(0, lanternOffset)
   for (let i = 0; i < Math.ceil(W / 100); i++) {
     const lx = 40 + i * 110
     const sway = Math.sin(S.tick * (S.fever > 0 ? 0.12 : 0.02) + i) * (S.fever > 0 ? 9 : 4)
@@ -173,7 +181,7 @@ function drawBackground(ctx, S, W, H) {
     ctx.strokeStyle = dark ? '#7d6440' : '#a8834f'
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.moveTo(lx, 0)
+    ctx.moveTo(lx, -lanternOffset)
     ctx.lineTo(lx + sway, 34)
     ctx.stroke()
     ctx.fillStyle = feverT > 0 ? `hsl(${(S.tick * 3 + i * 90) % 360}, 70%, 55%)` : dark ? '#e85a48' : '#d9463e'
@@ -184,6 +192,7 @@ function drawBackground(ctx, S, W, H) {
     ctx.fillRect(lx + sway - 6, 28, 12, 5)
     ctx.fillRect(lx + sway - 5, 64, 10, 4)
   }
+  ctx.restore()
 }
 
 function stepScenery(S, W, H) {
@@ -484,6 +493,80 @@ function drawEventNPC(ctx, S) {
       ctx.fillText('金', gx, gy - 22)
     }
   }
+}
+
+function drawLeisureGauge(ctx, S, x, H) {
+  const y = H - 118
+  const dark = !!S.mod?.dark
+  const scale = clamp(S.speed / .42, 0, 1)
+  ctx.lineWidth = 6
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(80,55,20,.14)'
+  ctx.beginPath()
+  ctx.arc(x, y, 49, Math.PI, 0)
+  ctx.stroke()
+  ctx.strokeStyle = dark ? '#b4c99b' : '#58855a'
+  ctx.beginPath()
+  ctx.arc(x, y, 49, Math.PI, Math.PI * (1 + scale))
+  ctx.stroke()
+  // The voice level, not a score or target. No red/green pressure.
+  ctx.font = '13px "PingFang SC", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillStyle = dark ? '#dccda4' : '#6b5836'
+  const message = S.broken ? '线断了，重新系上就好'
+    : S.pinched ? '掐线，静下来'
+    : S.leisure?.echo > 0 ? '听，树梢在回应'
+    : S.leisure?.armed ? '放慢一点，听听树梢'
+    : S.speed > .12 ? '听，竹知了在鸣叫'
+    : '绕着竹棒慢慢甩'
+  ctx.fillText(message, x, y + 25)
+}
+
+function drawLeisureEcho(ctx, S, W, H) {
+  const life = S.leisure?.echo || 0
+  if (!life) return
+  const progress = 1 - life / 100
+  const x = W * .76
+  const y = Math.min(H * .28, 190)
+  const opacity = Math.min(1, life / 25, progress * 10)
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.globalAlpha = opacity * .8
+  const dark = !!S.mod?.dark
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = dark ? '#c1b788' : '#8b7e50'
+  ctx.lineWidth = 1.7
+  ctx.beginPath()
+  ctx.moveTo(-18, 13)
+  ctx.quadraticCurveTo(6, 3, 25, -17)
+  ctx.stroke()
+  ctx.fillStyle = dark ? '#9eaf79' : '#688956'
+  for (const [lx, ly, rot] of [[-7,3,-.6],[7,-3,.55],[16,-10,-.75]]) {
+    ctx.save()
+    ctx.translate(lx, ly)
+    ctx.rotate(rot)
+    ctx.beginPath()
+    ctx.ellipse(0, -5, 3, 10, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.fillStyle = dark ? '#d7c5a0' : '#806b44'
+  ctx.beginPath()
+  ctx.ellipse(4, -10, 7, 3.6, -.45, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = dark ? '#c1cfa2' : '#6f925d'
+  ctx.globalAlpha = opacity * .55 * (1 - progress)
+  for (let i = 0; i < 2; i++) {
+    ctx.beginPath()
+    ctx.arc(4, -10, 8 + progress * 26 + i * 9, -Math.PI * .9, -.16)
+    ctx.stroke()
+  }
+  ctx.globalAlpha = opacity
+  ctx.font = '12px "PingFang SC", sans-serif'
+  ctx.fillStyle = dark ? '#dccda4' : '#6b5836'
+  ctx.textAlign = 'center'
+  ctx.fillText('树梢回声', 4, 32)
+  ctx.restore()
 }
 
 function drawSpeedGauge(ctx, S, W, H, CX) {

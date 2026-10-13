@@ -1,3 +1,5 @@
+import { stepLeisure } from './modes/leisure.js'
+import { sndWildWa } from '../audio/sfx.js'
 import { stepPhysics } from './physics.js'
 import { stepScoring } from './scoring.js'
 import { updateEvent } from './events.js'
@@ -13,12 +15,19 @@ export function stepGame(S, helpers, timestamp, playing) {
     consumeSpin(S, timestamp)
     stepPhysics(S, helpers)
     S.voice?.set(S.broken > 0 || S.flight > 0 ? 0 : Math.min(S.speed * 2, 1), S.pinched, S.angle)
-    stepScoring(S, helpers)
-    updateEvent(S, helpers)
+    if (S.mode === 'leisure') {
+      stepLeisure(S, () => {
+        S.echoStop?.()
+        S.echoStop = sndWildWa()
+      })
+    } else {
+      stepScoring(S, helpers)
+      updateEvent(S, helpers)
+    }
     if (S.speed > 0.12 && !S.pinched && S.flight === 0 && S.tick % 12 === 0) {
       S.waves.push({ r: 30, life: 40 })
     }
-    end = S.mode === 'classic' ? classicTickEnd(S) : endlessTickEnd(S)
+    if (S.mode !== 'leisure') end = S.mode === 'classic' ? classicTickEnd(S) : endlessTickEnd(S)
   }
 
   S.waves.forEach((w) => {

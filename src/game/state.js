@@ -1,3 +1,4 @@
+import { newLeisure } from './modes/leisure.js'
 import { DESIGN_W, DESIGN_H, ROUND_TIME } from './constants.js'
 import { pickMod, rollZone } from './scenarios.js'
 
@@ -13,6 +14,7 @@ function baseRoundFields(mode = 'classic', mod = null) {
   const m = mod || pickMod()
   return {
     mode,
+    leisure: mode === 'leisure' ? newLeisure() : null,
     mod: m,
     angle: 0,
     speed: 0,

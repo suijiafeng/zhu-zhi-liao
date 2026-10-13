@@ -1,0 +1,37 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createGameState } from '../src/game/state.js'
+import { stepGame } from '../src/game/simulation.js'
+import { stepLeisure, pauseLeisure } from '../src/game/modes/leisure.js'
+import { createEventHelpers } from '../src/game/events.js'
+import { setMuted } from '../src/audio/context.js'
+
+test('leisure has no timer, score, events, or termination after 2 minutes',()=>{
+ setMuted(true)
+ const S=createGameState('leisure')
+ const helpers=createEventHelpers(S)
+ const initialTime=S.timeLeft
+ for(let i=0;i<7200;i++){
+   if(i===10){S.speed=.8;S.tension=.99}
+   assert.equal(stepGame(S,helpers,i*1000/60,true).over,false)
+ }
+ assert.equal(S.timeLeft,initialTime)
+ assert.equal(S.score,0)
+ assert.equal(S.combo,0)
+ assert.equal(S.event,null)
+ assert.equal(S.broken,0)
+ assert.ok(S.brokenN>0)
+})
+test('response requires sustained play followed by a real pause, and cannot spam',()=>{
+ const S=createGameState('leisure')
+ let replies=0
+ const run=(speed,n,pinched=false)=>{S.speed=speed;S.pinched=pinched;for(let i=0;i<n;i++)stepLeisure(S,()=>replies++)}
+ run(.2,89);run(0,1);assert.equal(replies,0)
+ run(.2,90);run(.2,100);assert.equal(replies,0)
+ run(.2,1,true);assert.equal(replies,1)
+ assert.ok(S.leisure.echo>0)
+ run(.2,300);run(0,1);assert.equal(replies,1)
+ run(0,200);run(.2,90);run(0,1);assert.equal(replies,2)
+ let stopped=0;S.echoStop=()=>stopped++;pauseLeisure(S)
+ assert.equal(stopped,1);assert.equal(S.leisure.echo,0);assert.equal(S.leisure.armed,false)
+})

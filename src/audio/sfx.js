@@ -2,7 +2,7 @@ import { getCtx, isMuted } from './context.js'
 import { rand } from '../game/utils.js'
 
 export const beep = (f, d = 0.12, type = 'sine', v = 0.15, slide = 0) => {
-  if (isMuted()) return
+  if (isMuted() || (typeof document !== 'undefined' && document.hidden)) return
   try {
     const ctx = getCtx()
     const o = ctx.createOscillator()
@@ -15,6 +15,9 @@ export const beep = (f, d = 0.12, type = 'sine', v = 0.15, slide = 0) => {
     o.connect(g).connect(ctx.destination)
     o.start()
     o.stop(ctx.currentTime + d)
+    return () => {
+      try { g.disconnect(); o.stop() } catch {}
+    }
   } catch {}
 }
 

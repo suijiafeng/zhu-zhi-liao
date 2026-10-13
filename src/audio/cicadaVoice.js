@@ -105,6 +105,11 @@ export function createCicadaVoice() {
       wah.frequency.setTargetAtTime(Math.max(320, wf), t, 0.025)
       nGain.gain.setTargetAtTime(0.03 + 0.16 * active, t, 0.08)
     },
+    silence() {
+      const t = ctx.currentTime
+      master.gain.cancelScheduledValues(t)
+      master.gain.setValueAtTime(0, t)
+    },
     stop() {
       try {
         osc.stop()

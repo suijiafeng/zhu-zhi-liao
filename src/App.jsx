@@ -52,7 +52,7 @@ export default function App() {
           localStorage.setItem(STORAGE.endless, String(score))
         } catch {}
       }
-    } else if (score > bestClassic) {
+    } else if (m === 'classic' && score > bestClassic) {
       setBestClassic(score)
       try {
         localStorage.setItem(STORAGE.classic, String(score))

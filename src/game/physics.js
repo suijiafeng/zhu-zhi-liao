@@ -53,7 +53,7 @@ export function stepPhysics(S, { addToast }) {
         S.combo = 0
         S.brokenN++
         S.crowd = clamp(S.crowd - 30, 0, 100)
-        sndSnap()
+        if (S.mode !== 'leisure') sndSnap()
         S.shake = 14
         addToast('甩太猛，线断了！', true)
       }
@@ -62,7 +62,10 @@ export function stepPhysics(S, { addToast }) {
     S.tension = clamp(S.tension - 0.015 - (S.rosinBoost > 0 ? 0.02 : 0), 0, 1)
   }
 
-  if (S.broken > 0) S.broken--
+  if (S.broken > 0) {
+    S.broken--
+    if (S.broken === 0 && S.mode === 'leisure') addToast('重新系上，慢慢甩')
+  }
 
   if (S.flight > 0) {
     S.flight--

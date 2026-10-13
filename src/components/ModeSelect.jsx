@@ -23,6 +23,10 @@ export default function ModeSelect({ bestClassic, bestEndless, stamps, onSelect 
             <span className="mode-card__desc">难度爬升，能甩多久算多久</span>
             <span className="mode-card__best">最高 {bestEndless}</span>
           </button>
+          <button type="button" className="mode-card mode-card--leisure" onClick={() => onSelect('leisure')}>
+            <span className="mode-card__label">闲甩</span>
+            <span className="mode-card__desc">不赶时间 · 听蝉鸣，等树梢回应</span>
+          </button>
         </div>
 
         <details className="collect-panel">

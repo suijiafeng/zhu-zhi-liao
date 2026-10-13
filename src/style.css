@@ -718,3 +718,52 @@ body,
     font-size: 20px;
   }
 }
+
+/* A quieter third mode, with only the controls needed to play. */
+.mode-card--leisure {
+  min-height: 88px;
+  padding: 15px 24px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 18px;
+  align-items: center;
+}
+.mode-card--leisure .mode-card__label { font-size: 27px; }
+@media (min-width: 768px) {
+  .mode-card--leisure { grid-column: 1 / -1; }
+}
+.leisure-header {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  padding: calc(12px + var(--safe-top)) 16px 14px;
+  background: linear-gradient(180deg, rgba(42,36,24,.38), transparent);
+  color: #fff8ea;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.leisure-heading {
+  text-align: center;
+  display: grid;
+  gap: 2px;
+  text-shadow: 0 1px 4px rgba(42,36,24,.5);
+}
+.leisure-heading strong { font-family: var(--font-display); font-size: 25px; font-weight: 400; }
+.leisure-heading span { font-size: 13px; }
+.leisure-back {
+  position: absolute;
+  left: calc(14px + var(--safe-left));
+  top: calc(12px + var(--safe-top));
+  min-height: 44px;
+  border: 1px solid rgba(255,248,234,.25);
+  border-radius: 9px;
+  background: rgba(42,36,24,.66);
+  color: #fff8ea;
+  padding: 0 16px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.leisure-intro { color: var(--ink-soft); line-height: 1.8; font-size: 15px; }
+
+.game-shell--leisure .sound-toggle { min-height: 44px; min-width: 44px; }

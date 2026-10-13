@@ -1,3 +1,4 @@
+import { pauseLeisure } from '../game/modes/leisure.js'
 import { useEffect, useRef, useState } from 'react'
 import { unlockAudio } from '../audio/context.js'
 import { createCicadaVoice } from '../audio/cicadaVoice.js'
@@ -76,7 +77,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }
 
   const doFly = () => {
-    if (phase !== 'playing') return
+    if (phase !== 'playing' || mode === 'leisure') return
     const helpers = helpersRef.current || createEventHelpers(S)
     if (tryFly(S, helpers)) sndFly()
   }
@@ -85,6 +86,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   useEffect(() => {
     const down = (e) => {
       if (e.code === 'Space') {
+        if (mode === 'leisure' && e.target.closest?.('button:not(.pinch-btn)')) return
         e.preventDefault()
         if (phase === 'playing') S.pinched = true
       }
@@ -128,7 +130,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     helpersRef.current = helpers
     helpers.addToast(`${mod.icon} 今日彩头：${mod.name}`, true)
     if (
-      !S.motionAsked &&
+      mode !== 'leisure' && !S.motionAsked &&
       typeof DeviceMotionEvent !== 'undefined' &&
       typeof DeviceMotionEvent.requestPermission === 'function'
     ) {
@@ -140,9 +142,18 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }
 
   useEffect(() => () => {
+    pauseLeisure(S)
     S.voice?.stop()
     S.voice = null
   }, [])
+
+  useEffect(() => {
+    if (!soundOn && mode === 'leisure') {
+      S.echoStop?.()
+      S.echoStop = null
+      S.voice?.silence()
+    }
+  }, [soundOn, mode])
 
   useEffect(() => {
     const wrap = wrapRef.current
@@ -192,7 +203,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
           onGameOver(end.result)
           setPhase('over')
         }
-        if (S.tick % 6 === 0 || end.over) {
+        if (mode !== 'leisure' && (S.tick % 6 === 0 || end.over)) {
           setHud(mode === 'classic' ? classicHud(S) : endlessHud(S))
         }
       }
@@ -212,7 +223,10 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
       S.spinPointerId = null
       S.lastPtrAngle = null
       S.pinched = false
-      if (document.hidden) S.voice?.set(0, false)
+      if (document.hidden) {
+        if (mode === 'leisure') { pauseLeisure(S); S.voice?.silence() }
+        else S.voice?.set(0, false)
+      }
     }
     document.addEventListener('visibilitychange', pause)
     window.addEventListener('blur', pause)
@@ -225,7 +239,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }, [phase, mode])
 
   return (
-    <div className="game-shell" ref={wrapRef}>
+    <div className={`game-shell ${mode === 'leisure' ? 'game-shell--leisure' : ''}`} ref={wrapRef}>
       <canvas
         ref={canvasRef}
         className="game-canvas"
@@ -236,7 +250,12 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
         onLostPointerCapture={onPtrUp}
       />
       <div className="ui-chrome">
-        <Hud hud={hud} best={best} />
+        {mode === 'leisure' ? (
+          <header className="leisure-header">
+            {phase === 'playing' && <button type="button" className="leisure-back" onClick={onBack}>返回</button>}
+            <div className="leisure-heading"><strong>闲甩</strong><span>{phase === 'playing' ? S.mod?.name : '不赶时间，听蝉鸣'}</span></div>
+          </header>
+        ) : <Hud hud={hud} best={best} />}
         <SoundToggle on={soundOn} onToggle={onToggleSound} />
         {phase === 'playing' && (
           <>
