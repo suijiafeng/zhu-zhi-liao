@@ -33,7 +33,7 @@ export function stepPhysics(S, { addToast }) {
 
   if (S.rosinBoost > 0) S.rosinBoost--
 
-  const breakAt = BREAK_SPEED - (S.mode === 'endless' ? Math.min(S.survived / 60 / 180, 0.06) : 0)
+  const breakAt = breakThreshold(S)
   if (S.speed > breakAt) {
     S.tension += 0.02 * (S.mod?.snapMult ?? 1)
     if (S.tension >= 1 && S.broken === 0) {
@@ -77,4 +77,8 @@ export function stepPhysics(S, { addToast }) {
 export function inZone(S) {
   const widen = (S.fever > 0 ? 0.05 : 0) + (S.rosinBoost > 0 ? 0.04 : 0)
   return S.speed >= S.zone.lo - widen && S.speed <= S.zone.hi + widen
+}
+
+export function breakThreshold(S) {
+  return BREAK_SPEED - (S.mode === 'endless' ? Math.min(S.survived / 60 / 180, 0.06) : 0)
 }

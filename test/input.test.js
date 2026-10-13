@@ -1,0 +1,34 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createGameState } from '../src/game/state.js'
+import { beginSpinPointer, moveSpinPointer, endSpinPointer, consumeSpin } from '../src/game/clock.js'
+const point = (angle,distance=80)=>({angle,distance})
+test('second finger cannot change or release active spin',()=>{
+ const S=createGameState()
+ assert.equal(beginSpinPointer(S,1,point(0)),true)
+ moveSpinPointer(S,1,point(.1),10)
+ assert.equal(beginSpinPointer(S,2,point(3)),false)
+ moveSpinPointer(S,2,point(-3),11)
+ assert.equal(endSpinPointer(S,2),false)
+ moveSpinPointer(S,1,point(.2),12)
+ consumeSpin(S,12)
+ assert.ok(Math.abs(S.speed-.018)<1e-10)
+ assert.equal(endSpinPointer(S,1),true)
+})
+test('center motion and re-entry do not produce angle jump',()=>{
+ const S=createGameState()
+ beginSpinPointer(S,1,point(0,2))
+ for(let i=0;i<32;i++)moveSpinPointer(S,1,point(i*Math.PI/2,2),i)
+ moveSpinPointer(S,1,point(2.7),33)
+ consumeSpin(S,33)
+ assert.equal(S.speed,0)
+ moveSpinPointer(S,1,point(2.8),34)
+ consumeSpin(S,34)
+ assert.ok(Math.abs(S.speed-.009)<1e-10)
+ S.flight=1
+ moveSpinPointer(S,1,point(-2),35)
+ S.flight=0
+ moveSpinPointer(S,1,point(1.7),36)
+ consumeSpin(S,36)
+ assert.ok(Math.abs(S.speed-.009)<1e-10)
+})

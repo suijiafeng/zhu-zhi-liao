@@ -3,13 +3,13 @@ import { unlockAudio } from '../audio/context.js'
 import { createCicadaVoice } from '../audio/cicadaVoice.js'
 import { sndFly } from '../audio/sfx.js'
 import { createGameState, resetRound, tryFly, updateLayout } from '../game/state.js'
-import { applySpinInput, stepPhysics } from '../game/physics.js'
-import { stepScoring } from '../game/scoring.js'
-import { createEventHelpers, updateEvent } from '../game/events.js'
+import { createEventHelpers } from '../game/events.js'
 import { drawFrame } from '../game/draw/scene.js'
-import { classicHud, classicTickEnd } from '../game/modes/classic.js'
-import { endlessHud, endlessTickEnd } from '../game/modes/endless.js'
+import { classicHud } from '../game/modes/classic.js'
+import { endlessHud } from '../game/modes/endless.js'
+import { createClock, beginSpinPointer, moveSpinPointer, endSpinPointer } from '../game/clock.js'
 import { ROUND_TIME } from '../game/constants.js'
+import { stepGame } from '../game/simulation.js'
 import Hud from './Hud.jsx'
 import PinchButton from './PinchButton.jsx'
 import FlyButton from './FlyButton.jsx'
@@ -33,7 +33,9 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     fly: false,
   })
   const [result, setResult] = useState(null)
-  const S = useRef(createGameState(mode)).current
+  const stateRef = useRef(null)
+  if (!stateRef.current) stateRef.current = createGameState(mode)
+  const S = stateRef.current
 
   const mapPointer = (e) => {
     const canvas = canvasRef.current
@@ -41,38 +43,33 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     const { w, h, cx, cy } = S.layout
     const clientX = e.clientX ?? e.touches?.[0]?.clientX
     const clientY = e.clientY ?? e.touches?.[0]?.clientY
-    return {
-      x: ((clientX - rect.left) / rect.width) * w,
-      y: ((clientY - rect.top) / rect.height) * h,
-      angle: Math.atan2(
-        ((clientY - rect.top) / rect.height) * h - cy,
-        ((clientX - rect.left) / rect.width) * w - cx,
-      ),
-    }
+    const x = ((clientX - rect.left) / rect.width) * w
+    const y = ((clientY - rect.top) / rect.height) * h
+    return { x, y, angle: Math.atan2(y - cy, x - cx), distance: Math.hypot(x - cx, y - cy) }
   }
 
   const onPtrDown = (e) => {
     if (e.target.closest?.('.ui-chrome')) return
     unlockAudio()
-    if (phase !== 'playing') return
+    if (phase !== 'playing' || (e.pointerType === 'mouse' && e.button !== 0)) return
+    if (!beginSpinPointer(S, e.pointerId, mapPointer(e))) return
     e.preventDefault()
-    const p = mapPointer(e)
-    S.lastPtrAngle = p.angle
-    S.ptrActive = true
     try {
       canvasRef.current.setPointerCapture?.(e.pointerId)
     } catch {}
   }
 
   const onPtrMove = (e) => {
-    if (phase !== 'playing' || !S.ptrActive || S.broken > 0 || S.flight > 0) return
+    if (phase !== 'playing' || S.spinPointerId !== e.pointerId) return
     e.preventDefault()
-    applySpinInput(S, mapPointer(e).angle)
+    const samples = e.nativeEvent.getCoalescedEvents?.() || []
+    for (const sample of samples.length ? samples : [e]) {
+      moveSpinPointer(S, e.pointerId, mapPointer(sample), sample.timeStamp)
+    }
   }
 
   const onPtrUp = (e) => {
-    S.ptrActive = false
-    S.lastPtrAngle = null
+    if (!endSpinPointer(S, e.pointerId)) return
     try {
       canvasRef.current.releasePointerCapture?.(e.pointerId)
     } catch {}
@@ -155,14 +152,18 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     const syncSize = () => {
       const vw = wrap.clientWidth
       const vh = wrap.clientHeight
+      if (!vw || !vh) return
       const layout = updateLayout(S, vw, vh)
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.floor(layout.w * dpr)
-      canvas.height = Math.floor(layout.h * dpr)
+      const scale = Math.min(dpr, 4096 / Math.max(vw, vh), Math.sqrt(8_000_000 / (vw * vh)))
+      canvas.width = Math.max(1, Math.floor(vw * scale))
+      canvas.height = Math.max(1, Math.floor(vh * scale))
       canvas.style.width = '100%'
       canvas.style.height = '100%'
       const ctx = canvas.getContext('2d')
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.setTransform(canvas.width / layout.w, 0, 0, canvas.height / layout.h, 0, 0)
+      S.lastPtrAngle = null
+      S.spinQueue = []
     }
 
     syncSize()
@@ -178,68 +179,49 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     const helpers = createEventHelpers(S)
     helpersRef.current = helpers
 
-    const loop = () => {
-      S.tick++
+    const clock = createClock(performance.now())
+    let ended = false
+    const tick = (timestamp) => {
+      if (ended) return false
+      const end = stepGame(S, helpers, timestamp, phase === 'playing')
       if (phase === 'playing') {
-        stepPhysics(S, helpers)
-        S.voice?.set(
-          S.broken > 0 || S.flight > 0 ? 0 : Math.min(S.speed * 2, 1),
-          S.pinched,
-          S.angle,
-        )
-        stepScoring(S, helpers)
-        updateEvent(S, helpers)
-
-        if (S.speed > 0.12 && !S.pinched && S.flight === 0 && S.tick % 12 === 0) {
-          S.waves.push({ r: 30, life: 40 })
-        }
-
-        const end = mode === 'classic' ? classicTickEnd(S) : endlessTickEnd(S)
         if (end.over) {
+          ended = true
           S.voice?.set(0, false)
           setResult(end.result)
           onGameOver(end.result)
           setPhase('over')
         }
-
-        if (S.tick % 6 === 0) {
+        if (S.tick % 6 === 0 || end.over) {
           setHud(mode === 'classic' ? classicHud(S) : endlessHud(S))
         }
       }
-
-      S.waves.forEach((w) => {
-        w.r += 2.5
-        w.life--
-      })
-      S.waves = S.waves.filter((w) => w.life > 0)
-      S.notes.forEach((n) => {
-        n.y += n.vy
-        n.life--
-      })
-      S.notes = S.notes.filter((n) => n.life > 0)
-      S.toasts.forEach((t) => {
-        t.y -= 0.5
-        t.life--
-      })
-      S.toasts = S.toasts.filter((t) => t.life > 0)
-      S.confetti.forEach((c) => {
-        c.x += c.vx
-        c.y += c.vy
-        c.rot += c.vr
-        c.life--
-      })
-      S.confetti = S.confetti.filter((c) => c.life > 0 && c.y < S.layout.h + 20)
-
-      const span = S.layout.w
-      S.crowdFaces.forEach((f, i) => {
-        f.x = 34 + i * ((span - 68) / 8)
-      })
-
-      drawFrame(ctx, S)
+      return !ended
+    }
+    const loop = (now) => {
+      if (!document.hidden) {
+        clock.advance(now, tick)
+        drawFrame(ctx, S)
+      }
       raf = requestAnimationFrame(loop)
     }
+    const pause = () => {
+      clock.reset(performance.now())
+      S.spinQueue = []
+      S.ptrActive = false
+      S.spinPointerId = null
+      S.lastPtrAngle = null
+      S.pinched = false
+      if (document.hidden) S.voice?.set(0, false)
+    }
+    document.addEventListener('visibilitychange', pause)
+    window.addEventListener('blur', pause)
     raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('visibilitychange', pause)
+      window.removeEventListener('blur', pause)
+    }
   }, [phase, mode])
 
   return (
@@ -251,6 +233,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
         onPointerMove={onPtrMove}
         onPointerUp={onPtrUp}
         onPointerCancel={onPtrUp}
+        onLostPointerCapture={onPtrUp}
       />
       <div className="ui-chrome">
         <Hud hud={hud} best={best} />

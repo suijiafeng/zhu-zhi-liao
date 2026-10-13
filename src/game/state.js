@@ -54,6 +54,7 @@ function baseRoundFields(mode = 'classic', mod = null) {
     lightningTimer: null,
     flyCharge: 0,
     flight: 0,
+    rope: null,
     cicX: 120,
     cicY: 26,
     cicVX: 0,
@@ -68,6 +69,9 @@ export function createGameState(mode = 'classic') {
     ...baseRoundFields(mode),
     lastPtrAngle: null,
     ptrActive: false,
+    spinPointerId: null,
+    spinQueue: [],
+    visualSeed: 0x726564,
     waves: [],
     notes: [],
     confetti: [],
@@ -89,6 +93,13 @@ export function createGameState(mode = 'classic') {
 
 export function resetRound(S, mode) {
   Object.assign(S, baseRoundFields(mode))
+  S.lastPtrAngle = null
+  S.ptrActive = false
+  S.spinPointerId = null
+  S.spinQueue = []
+  S.visualSeed = 0x726564
+  S.shakeX = 0
+  S.shakeY = 0
   S.waves = []
   S.notes = []
   S.toasts = []
@@ -110,11 +121,15 @@ export function resetRound(S, mode) {
 }
 
 export function updateLayout(S, viewW, viewH) {
-  const w = DESIGN_W
-  const h = Math.round(DESIGN_W * (viewH / viewW))
+  if (viewW <= 0 || viewH <= 0) return S.layout
+  const h = Math.max(DESIGN_H, DESIGN_W * viewH / viewW)
+  const w = h * viewW / viewH
   const cx = w / 2
   const cy = Math.round(h * 0.42)
-  const radius = Math.min(w, h) * 0.3
+  const radius = Math.min(DESIGN_W, w, h) * 0.3
+  const ratio = radius / S.layout.radius
+  for (const key of ['cicX', 'cicY', 'cicPrevX', 'cicPrevY', 'cicVX', 'cicVY']) S[key] *= ratio
+  if (ratio !== 1) S.rope = null
   S.layout = { w, h, cx, cy, radius }
   return S.layout
 }

@@ -1,17 +1,18 @@
-import { clamp, rand } from '../utils.js'
-import { inZone } from '../physics.js'
-import { BREAK_SPEED, CAT_SCARE_HI, CAT_SCARE_LO, ROUND_TIME } from '../constants.js'
+import { stepRope, ropePoints, ropeBead, toyPose } from './rope.js'
+import { clamp } from '../utils.js'
+import { inZone, breakThreshold } from '../physics.js'
+import { CAT_SCARE_HI, CAT_SCARE_LO, ROUND_TIME } from '../constants.js'
 
 export function drawFrame(ctx, S) {
   const { w: W, h: H, cx: CX, cy: CY } = S.layout
 
   ctx.save()
   if (S.shake > 0) {
-    ctx.translate(randShake(S.shake), randShake(S.shake))
+    ctx.translate(S.shakeX || 0, S.shakeY || 0)
   }
 
   drawBackground(ctx, S, W, H)
-  updateAndDrawScenery(ctx, S, W, H)
+  drawScenery(ctx, S, W, H)
   S.waves.forEach((wave) => {
     ctx.strokeStyle = `rgba(90,150,80,${clamp(wave.life / 40, 0, 1) * 0.5})`
     ctx.lineWidth = 2
@@ -61,8 +62,39 @@ export function drawFrame(ctx, S) {
   ctx.restore()
 }
 
-function randShake(s) {
-  return (Math.random() * 2 - 1) * s * 0.5
+// Independent visual randomness; drawing frequency must never change gameplay randomness.
+function visualRand(S, a, b) {
+  S.visualSeed = (Math.imul(S.visualSeed ?? 0x726564, 1664525) + 1013904223) >>> 0
+  return a + (b - a) * S.visualSeed / 4294967296
+}
+
+export function stepScene(S) {
+  const { w, h, cx, cy, radius } = S.layout
+  const rand = (a, b) => visualRand(S, a, b)
+  S.shakeX = S.shake > 0 ? rand(-S.shake / 2, S.shake / 2) : 0
+  S.shakeY = S.shake > 0 ? rand(-S.shake / 2, S.shake / 2) : 0
+  stepScenery(S, w, h)
+  if (S.flight > 0) {
+    const { fx, fy } = flightPosition(S)
+    S.trail.push({ x: fx + rand(-3, 3), y: fy + 10 + rand(-3, 3), life: 26 })
+    S.trail.forEach(t => t.life--)
+    S.trail = S.trail.filter(t => t.life > 0)
+  } else if (S.broken <= 0) {
+    const bx = Math.cos(S.angle) * radius
+    const by = Math.sin(S.angle) * radius * 0.55 + clamp(26 - S.speed * 70, 0, 26)
+    S.cicPrevX = S.cicX
+    S.cicPrevY = S.cicY
+    S.cicVX = (S.cicVX + (bx - S.cicX) * 0.22) * 0.72
+    S.cicVY = (S.cicVY + (by - S.cicY) * 0.22) * 0.72
+    S.cicX += S.cicVX
+    S.cicY += S.cicVY
+  }
+  stepRope(S)
+  S.crowdFaces.forEach((f, i) => {
+    f.x = 34 + i * ((w - 68) / 8)
+    if (f.wa > 0) f.wa--
+    if (f.jump > 0) f.jump *= 0.85
+  })
 }
 
 function drawBackground(ctx, S, W, H) {
@@ -154,12 +186,13 @@ function drawBackground(ctx, S, W, H) {
   }
 }
 
-function updateAndDrawScenery(ctx, S, W, H) {
+function stepScenery(S, W, H) {
+  const rand = (a, b) => visualRand(S, a, b)
   const p = S.mod?.particle
   if (!p) return
   if (!S.scenery) S.scenery = []
 
-  if (Math.random() < p.rate * 0.6) {
+  if (rand(0, 1) < p.rate * 0.6) {
     const kind = p.kind
     if (kind === 'firefly') {
       S.scenery.push({ kind, x: rand(0, W), y: rand(70, 380), ph: rand(0, 6), vx: rand(-0.25, 0.25), life: rand(300, 500) })
@@ -202,6 +235,11 @@ function updateAndDrawScenery(ctx, S, W, H) {
   })
   S.scenery = S.scenery.filter((s) => s.life > 0 && s.y < H + 30)
 
+}
+
+function drawScenery(ctx, S, W, H) {
+  const p = S.mod?.particle
+  if (!p) return
   const col = p.color || '255,255,255'
   S.scenery.forEach((s) => {
     if (s.kind === 'rain') {
@@ -460,18 +498,18 @@ function drawSpeedGauge(ctx, S, W, H, CX) {
   ctx.stroke()
   const toA = (v) => Math.PI + clamp(v / 0.5, 0, 1) * Math.PI
   const widen = (S.fever > 0 ? 0.05 : 0) + (S.rosinBoost > 0 ? 0.04 : 0)
-  ctx.strokeStyle = S.fever > 0 ? 'rgba(242,182,50,0.95)' : 'rgba(90,170,90,0.85)'
+  ctx.strokeStyle = 'rgba(90,170,90,0.85)'
   ctx.beginPath()
   ctx.arc(gx, gy, r, toA(S.zone.lo - widen), toA(S.zone.hi + widen))
   ctx.stroke()
   ctx.strokeStyle = 'rgba(217,70,62,0.7)'
   ctx.beginPath()
-  ctx.arc(gx, gy, r, toA(BREAK_SPEED), toA(0.5))
+  ctx.arc(gx, gy, r, toA(breakThreshold(S)), toA(0.5))
   ctx.stroke()
   if (S.event?.type === 'cat' && S.event.stage === 'stalk') {
     ctx.strokeStyle = `rgba(242,150,50,${0.65 + 0.3 * Math.sin(S.tick * 0.25)})`
     ctx.beginPath()
-    ctx.arc(gx, gy, r, toA(CAT_SCARE_LO), toA(CAT_SCARE_HI))
+    ctx.arc(gx, gy, r, toA(CAT_SCARE_LO), toA(Math.min(CAT_SCARE_HI, breakThreshold(S))))
     ctx.stroke()
   }
   ctx.lineWidth = 8
@@ -500,22 +538,25 @@ function drawSpeedGauge(ctx, S, W, H, CX) {
   ctx.font = '13px "PingFang SC", sans-serif'
   ctx.textAlign = 'center'
   ctx.fillStyle = dark ? '#dccda4' : '#6b5836'
-  const msg =
-    S.flight > 0
-      ? '飞天表演中——哇！'
+  const msg = S.flight > 0
+    ? '飞天表演中——哇！'
+    : S.broken > 0
+      ? '线断了，正在重新系线'
       : S.pinched
         ? '掐线中 · 蝉哑了'
-        : S.event?.type === 'cat' && S.event.stage === 'stalk'
-          ? '冲进橙区吓走野猫！'
-          : flyFull
-            ? '满弦！放飞 / F / 摇一摇'
-            : S.fever > 0
-              ? '狂欢中！分数翻倍'
+        : S.speed > breakThreshold(S)
+          ? '太快了，线要断！'
+          : S.event?.type === 'cat' && S.event.stage === 'stalk'
+            ? '冲进橙区吓走野猫！'
+            : flyFull
+              ? '满弦！放飞 / F / 摇一摇'
               : inZone(S)
-                ? '完美节奏！保持住'
-                : S.speed > S.zone.hi
-                  ? '太快了，线要断'
-                  : '画圈甩起来'
+                ? S.fever > 0 ? '狂欢 ×2 · 保持绿区' : '完美节奏！保持住'
+                : S.speed > S.zone.hi + widen
+                  ? '稍慢一点，回到绿区'
+                  : S.speed > 0.035
+                    ? '再加快一点，进入绿区'
+                    : '绕竹棒画圈甩起来'
   ctx.fillText(msg, gx, gy + 26)
 }
 
@@ -658,21 +699,7 @@ function drawToy(ctx, S) {
   ctx.fill()
   ctx.restore()
 
-  const droop = clamp(26 - S.speed * 70, 0, 26)
-  const bx = Math.cos(S.angle) * R
-  const by = Math.sin(S.angle) * R * 0.55 + droop
-  const depth = Math.sin(S.angle)
-  const scale = 0.82 + ((depth + 1) * 0.5) * 0.3
-  const pitch = 0.92 + ((depth + 1) * 0.5) * 0.13
-
-  if (S.cicX == null) {
-    S.cicX = bx
-    S.cicY = by
-    S.cicVX = 0
-    S.cicVY = 0
-    S.cicPrevX = bx
-    S.cicPrevY = by
-  }
+  const { depth, scale, pitch, rotation } = toyPose(S)
 
   if (S.broken > 0) {
     const t = 1 - S.broken / 70
@@ -686,76 +713,21 @@ function drawToy(ctx, S) {
       pitch,
       depth,
     })
-    ctx.strokeStyle = '#c9b8917f'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(0, -8)
-    ctx.lineTo(ox * 0.4, oy * 0.4)
-    ctx.stroke()
+    const remaining = ropePoints(S).slice(0, 14).map((p, i) => ({
+      ...p, y: p.y + t * (i / 13) ** 2 * 32,
+    }))
+    drawString(ctx, S, remaining, false)
   } else {
-    const kSpring = 0.22
-    const damping = 0.72
-    S.cicPrevX = S.cicX
-    S.cicPrevY = S.cicY
-    S.cicVX = (S.cicVX + (bx - S.cicX) * kSpring) * damping
-    S.cicVY = (S.cicVY + (by - S.cicY) * kSpring) * damping
-    S.cicX += S.cicVX
-    S.cicY += S.cicVY
-
-    const vx = S.cicX - S.cicPrevX
-    const vy = S.cicY - S.cicPrevY
-    const sag = clamp(30 - S.speed * 90, 0, 30)
-    const whip = clamp(vx * -2.2, -22, 22)
-    const tn = clamp(S.tension, 0, 1)
-
-    ctx.strokeStyle = `rgb(${140 + tn * 100}, ${120 - tn * 60}, ${90 - tn * 50})`
-    ctx.lineWidth = 1.5 + S.speed * 3
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(0, -8)
-    ctx.quadraticCurveTo(
-      S.cicX * 0.5 + whip,
-      S.cicY * 0.5 + sag - vy * 1.5,
-      S.cicX,
-      S.cicY,
-    )
-    ctx.stroke()
-    ctx.strokeStyle = 'rgba(255,240,200,0.25)'
-    ctx.lineWidth = 0.8
-    ctx.beginPath()
-    ctx.moveTo(0, -9)
-    ctx.quadraticCurveTo(
-      S.cicX * 0.5 + whip - 1,
-      S.cicY * 0.5 + sag - vy * 1.5 - 1,
-      S.cicX - 1,
-      S.cicY - 1,
-    )
-    ctx.stroke()
-
-    ;[0.3, 0.45].forEach((t, i) => {
-      const px = S.cicX * t + whip * (1 - t) * 0.6
-      const py = S.cicY * t + sag * 4 * t * (1 - t)
-      const bead = ctx.createRadialGradient(px - 1.5, py - 1.5, 0.5, px, py, 5 - i)
-      bead.addColorStop(0, '#ff8a7a')
-      bead.addColorStop(0.55, i === 0 ? '#d9463e' : '#c23a32')
-      bead.addColorStop(1, '#8a221c')
-      ctx.fillStyle = bead
-      ctx.beginPath()
-      ctx.arc(px, py, 4.5 - i, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = 'rgba(255,255,255,0.55)'
-      ctx.beginPath()
-      ctx.arc(px - 1.5, py - 1.5, 1.2, 0, Math.PI * 2)
-      ctx.fill()
-    })
+    const points = ropePoints(S)
+    drawString(ctx, S, points, true)
 
     if (S.pinched) {
       ctx.fillStyle = '#f2d1a9'
       ctx.beginPath()
-      ctx.arc(S.cicX * 0.18, S.cicY * 0.18 - 4, 7, 0, Math.PI * 2)
+      ctx.arc(ropeBead(points, .18).x, ropeBead(points, .18).y - 4, 7, 0, Math.PI * 2)
       ctx.fill()
       ctx.beginPath()
-      ctx.arc(S.cicX * 0.18 + 6, S.cicY * 0.18 + 2, 6, 0, Math.PI * 2)
+      ctx.arc(ropeBead(points, .18).x + 6, ropeBead(points, .18).y + 2, 6, 0, Math.PI * 2)
       ctx.fill()
     }
 
@@ -769,34 +741,87 @@ function drawToy(ctx, S) {
       ctx.stroke()
     }
 
-    drawCicada(ctx, S, S.cicX, S.cicY, S.angle + Math.PI / 2 + whip * 0.01, 1, {
+    drawCicada(ctx, S, S.cicX, S.cicY, rotation, 1, {
       scale,
       pitch,
       depth,
+    })
+    // A tiny tied loop on the real edge of the wooden whistle.
+    const { tie } = toyPose(S)
+    ctx.fillStyle = '#b49a71'
+    ctx.beginPath()
+    ctx.ellipse(tie.x, tie.y, 2.0 * scale, 1.2 * scale, rotation, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawString(ctx, S, points, beads) {
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  const tension = clamp(S.tension, 0, 1)
+  const path = (offsetX = 0, offsetY = 0) => {
+    ctx.beginPath()
+    points.forEach((p, i) => i ? ctx.lineTo(p.x + offsetX, p.y + offsetY) : ctx.moveTo(p.x + offsetX, p.y + offsetY))
+  }
+  // Soft contact shadow, then a single matte cotton strand.
+  ctx.strokeStyle = 'rgba(82,55,26,.14)'
+  ctx.lineWidth = 2.4
+  path(.8, 1.2)
+  ctx.stroke()
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i]
+    const depth = (a.z + b.z) / 2
+    const near = (depth + 1) / 2
+    ctx.strokeStyle = `rgba(${Math.round(137 + tension * 51)},${Math.round(110 - tension * 24)},${Math.round(75 - tension * 24)},${.77 + near * .19})`
+    ctx.lineWidth = 1.15 + near * .7 + tension * .24
+    ctx.beginPath()
+    ctx.moveTo(a.x, a.y)
+    ctx.lineTo(b.x, b.y)
+    ctx.stroke()
+  }
+  ctx.strokeStyle = 'rgba(255,241,198,.32)'
+  ctx.lineWidth = .55
+  path(-.22, -.27)
+  ctx.stroke()
+  if (beads) {
+    // The bead centres sit on the same path (not a separate sag formula).
+    ;[.31, .46].forEach((u, i) => {
+      const p = ropeBead(points, u)
+      const radius = (4.3 - i * .6) * (1 + p.z * .12)
+      const g = ctx.createRadialGradient(p.x - radius * .37, p.y - radius * .45, radius * .08, p.x, p.y, radius)
+      g.addColorStop(0, '#ffb9a4')
+      g.addColorStop(.33, '#eb6958')
+      g.addColorStop(.72, '#b93e35')
+      g.addColorStop(1, '#772f28')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2)
+      ctx.fill()
     })
   }
   ctx.restore()
 }
 
-function drawFlight(ctx, S) {
+function flightPosition(S) {
   const { cx: CX, cy: CY } = S.layout
-  if (!S.trail) S.trail = []
   const p = 1 - S.flight / 170
   const arc = 4 * p * (1 - p)
-  const fx = CX + Math.sin(p * 14) * 70 * (1 - p * 0.75)
-  const fy = CY + 30 - arc * 300
+  return { p, fx: CX + Math.sin(p * 14) * 70 * (1 - p * 0.75), fy: CY + 30 - arc * 300 }
+}
+
+function drawFlight(ctx, S) {
+  const { p, fx, fy } = flightPosition(S)
   const rot = Math.sin(p * 14) * 0.6 - 0.2 + (p - 0.5) * 0.5
-  S.trail.push({ x: fx + rand(-3, 3), y: fy + 10 + rand(-3, 3), life: 26 })
   S.trail.forEach((t) => {
     ctx.globalAlpha = clamp(t.life / 26, 0, 1) * 0.8
     ctx.fillStyle = '#ffd966'
     ctx.beginPath()
     ctx.arc(t.x, t.y, 2 + (26 - t.life) * 0.08, 0, Math.PI * 2)
     ctx.fill()
-    t.life--
   })
   ctx.globalAlpha = 1
-  S.trail = S.trail.filter((t) => t.life > 0)
   if (fy > -40) {
     drawCicada(ctx, S, fx, fy, rot, 1, { scale: 1.05, pitch: 1, depth: 0.4 })
   }
@@ -834,12 +859,10 @@ function drawCrowd(ctx, S, W, H) {
       ctx.font = 'bold 13px sans-serif'
       ctx.fillStyle = `rgba(200,80,60,${clamp(f.wa / 30, 0, 1)})`
       ctx.fillText('哇', f.x + 10, jy - 30 - (30 - f.wa) * 0.8)
-      f.wa--
     } else {
       ctx.fillStyle = '#7a3030'
       ctx.fillRect(f.x - 2, jy - 15, 4, 1.5)
     }
-    if (f.jump > 0) f.jump *= 0.85
   })
   ctx.fillStyle = 'rgba(0,0,0,0.15)'
   ctx.fillRect(20, gy + 22, W - 40, 10)
