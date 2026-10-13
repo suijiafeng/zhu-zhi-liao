@@ -133,6 +133,7 @@ function drawBackground(ctx, S, W, H) {
   }
   ctx.fillStyle = g
   ctx.fillRect(0, 0, W, H)
+  drawMarketDepth(ctx, S, W, H)
 
   if (S.mod?.stars && S.fever <= 0) {
     for (let i = 0; i < 24; i++) {
@@ -163,7 +164,7 @@ function drawBackground(ctx, S, W, H) {
     ctx.fill()
   }
 
-  const lanternOffset = S.mode === 'leisure' ? 44 : 0
+  const lanternOffset = S.mode === 'leisure' ? 44 : 28
   ctx.save()
   ctx.translate(0, lanternOffset)
   for (let i = 0; i < Math.ceil(W / 100); i++) {
@@ -178,19 +179,132 @@ function drawBackground(ctx, S, W, H) {
       ctx.arc(lx + sway, 48, 42, 0, Math.PI * 2)
       ctx.fill()
     }
+    const size = i % 2 ? .87 : 1
+    ctx.save()
+    ctx.translate(lx + sway, 48)
+    ctx.scale(size, size)
     ctx.strokeStyle = dark ? '#7d6440' : '#a8834f'
-    ctx.lineWidth = 2
+    ctx.lineWidth = 1.2
     ctx.beginPath()
-    ctx.moveTo(lx, -lanternOffset)
-    ctx.lineTo(lx + sway, 34)
+    ctx.moveTo(-sway / size, (-lanternOffset - 48) / size)
+    ctx.quadraticCurveTo(-sway * .5, -31, 0, -20)
     ctx.stroke()
-    ctx.fillStyle = feverT > 0 ? `hsl(${(S.tick * 3 + i * 90) % 360}, 70%, 55%)` : dark ? '#e85a48' : '#d9463e'
+    const paper = ctx.createLinearGradient(-16, 0, 16, 0)
+    if (feverT > 0) {
+      const hue = (S.tick * 3 + i * 90) % 360
+      paper.addColorStop(0, `hsl(${hue},58%,39%)`)
+      paper.addColorStop(.4, `hsl(${hue},77%,62%)`)
+      paper.addColorStop(1, `hsl(${hue},62%,37%)`)
+    } else {
+      paper.addColorStop(0, dark ? '#a8422c' : '#a53a2e')
+      paper.addColorStop(.39, dark ? '#f8a25d' : '#e77c55')
+      paper.addColorStop(.68, '#d75039')
+      paper.addColorStop(1, '#943126')
+    }
+    ctx.fillStyle = paper
+    ctx.strokeStyle = 'rgba(107,52,32,.44)'
+    ctx.lineWidth = .7
     ctx.beginPath()
-    ctx.ellipse(lx + sway, 48, 15, 18, 0, 0, Math.PI * 2)
+    ctx.ellipse(0, 0, 15.5, 18, 0, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = '#f2b632'
-    ctx.fillRect(lx + sway - 6, 28, 12, 5)
-    ctx.fillRect(lx + sway - 5, 64, 10, 4)
+    ctx.stroke()
+    // Faint bamboo ribs follow the curved paper instead of a flat circle.
+    ctx.strokeStyle = 'rgba(118,45,24,.25)'
+    for (const bend of [-11,-5,5,11]) {
+      ctx.beginPath()
+      ctx.moveTo(0, -17)
+      ctx.bezierCurveTo(bend, -10, bend, 10, 0, 17)
+      ctx.stroke()
+    }
+    ctx.fillStyle = dark ? '#d9a45a' : '#bb7b38'
+    roundRect(ctx, -6.5, -21, 13, 4.5, 1)
+    ctx.fill()
+    roundRect(ctx, -5.5, 16.4, 11, 4, 1)
+    ctx.fill()
+    ctx.strokeStyle = dark ? '#d4a55c' : '#a77743'
+    ctx.lineWidth = 1.1
+    ctx.beginPath()
+    ctx.moveTo(0, 20)
+    ctx.quadraticCurveTo(sway * .35, 25, sway * .4, 29)
+    ctx.stroke()
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+// A light ink wash below the clear playing space: distant rooflines
+// and paving meet at a low horizon, leaving the toy and speed gauge legible.
+function drawMarketDepth(ctx, S, W, H) {
+  const dark = !!S.mod?.dark
+  const horizon = H * .68
+  const left = W * .24, right = W * .76
+  const ink = dark ? 'rgba(19,23,25,.22)' : 'rgba(104,105,75,.12)'
+  ctx.save()
+  ctx.fillStyle = ink
+  ctx.beginPath()
+  ctx.moveTo(0, horizon - 46)
+  ctx.bezierCurveTo(left * .25, horizon - 100, left * .75, horizon - 88, left, horizon - 49)
+  ctx.bezierCurveTo(W * .37, horizon - 84, W * .45, horizon - 49, W * .56, horizon - 44)
+  ctx.bezierCurveTo(W * .72, horizon - 95, W * .85, horizon - 77, W, horizon - 40)
+  ctx.lineTo(W, horizon + 10)
+  ctx.lineTo(0, horizon + 10)
+  ctx.closePath()
+  ctx.fill()
+  const wash = ctx.createLinearGradient(0, horizon - 2, 0, H)
+  wash.addColorStop(0, 'rgba(86,68,39,0)')
+  wash.addColorStop(.38, dark ? 'rgba(15,18,23,.1)' : 'rgba(154,115,61,.06)')
+  wash.addColorStop(1, dark ? 'rgba(14,17,20,.35)' : 'rgba(112,80,45,.18)')
+  ctx.fillStyle = wash
+  ctx.fillRect(0, horizon - 2, W, H - horizon + 2)
+
+  // Receding eaves on the sides. Their contrast is deliberately lower
+  // than foreground game elements and no painted shape acts as a target.
+  const house = (x, base, width, height) => {
+    ctx.fillStyle = dark ? 'rgba(15,19,23,.26)' : 'rgba(119,101,65,.13)'
+    ctx.fillRect(x + width * .12, base - height * .65, width * .76, height * .65)
+    ctx.fillStyle = dark ? 'rgba(9,16,20,.37)' : 'rgba(86,85,59,.22)'
+    ctx.beginPath()
+    ctx.moveTo(x - width * .08, base - height * .63)
+    ctx.quadraticCurveTo(x + width * .24, base - height * .72, x + width * .5, base - height)
+    ctx.quadraticCurveTo(x + width * .76, base - height * .72, x + width * 1.08, base - height * .63)
+    ctx.quadraticCurveTo(x + width * .73, base - height * .55, x + width * .5, base - height * .61)
+    ctx.quadraticCurveTo(x + width * .25, base - height * .55, x - width * .08, base - height * .63)
+    ctx.closePath()
+    ctx.fill()
+    ctx.strokeStyle = dark ? 'rgba(199,164,106,.18)' : 'rgba(92,74,45,.18)'
+    ctx.lineWidth = .85
+    ctx.beginPath()
+    ctx.moveTo(x + width * .14, base - height * .6)
+    ctx.lineTo(x + width * .86, base - height * .6)
+    ctx.moveTo(x + width * .26, base - height * .57)
+    ctx.lineTo(x + width * .26, base)
+    ctx.moveTo(x + width * .74, base - height * .57)
+    ctx.lineTo(x + width * .74, base)
+    ctx.stroke()
+    ctx.fillStyle = dark ? 'rgba(236,173,79,.2)' : 'rgba(104,78,47,.13)'
+    ctx.fillRect(x + width * .39, base - height * .43, width * .22, height * .23)
+  }
+  const unit = Math.min(96, W * .15)
+  house(left * .55 - unit * .55, horizon + 2, unit * .9, 61)
+  house(right - unit * .12, horizon + 2, unit, 60)
+  house(-unit * .28, horizon + 16, unit * 1.3, 91)
+  house(W - unit * .82, horizon + 16, unit * 1.25, 85)
+
+  // Sparse paving seams in perspective, strongest at the bottom.
+  ctx.strokeStyle = dark ? 'rgba(160,151,126,.07)' : 'rgba(101,80,49,.10)'
+  ctx.lineWidth = .8
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath()
+    ctx.moveTo(W * .5 + i * W * .037, horizon + 24)
+    ctx.lineTo(W * .5 + i * W * .22, H)
+    ctx.stroke()
+  }
+  for (const p of [.12,.27,.49,.8]) {
+    const y = horizon + (H - horizon) * p
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(W, y)
+    ctx.stroke()
   }
   ctx.restore()
 }
@@ -647,110 +761,168 @@ function drawCicada(c, S, x, y, rot, alpha, opts = {}) {
   const scale = opts.scale ?? 1
   const pitch = opts.pitch ?? 1
   const depth = opts.depth ?? 0
+  const near = (depth + 1) * .5
 
   c.save()
   c.translate(x, y)
   c.rotate(rot)
   c.scale(scale, scale * pitch)
   c.globalAlpha = alpha
+  const flut = S.speed > .1 && !S.pinched && S.flight === 0 ? Math.sin(S.tick * 1.2) * .18 : 0
 
-  const flut = S.speed > 0.1 && !S.pinched && S.flight === 0 ? Math.sin(S.tick * 1.2) * 0.18 : 0
-  const contrast = 0.85 + depth * 0.15
-
-  const wing = (side) => {
+  // The two translucent bamboo-paper fins occupy different planes;
+  // the far fin is foreshortened, its attachment hidden behind the tube.
+  const wing = (side, front) => {
     c.save()
-    c.rotate(side * (0.32 + flut * side))
-    const wg = c.createLinearGradient(0, -6, -44, 8)
-    wg.addColorStop(0, `rgba(246,232,198,${0.92 * contrast})`)
-    wg.addColorStop(0.45, `rgba(230,211,172,${0.75 * contrast})`)
-    wg.addColorStop(1, `rgba(180,150,100,${0.35 * contrast})`)
+    c.rotate(side * (.34 + flut * side))
+    c.scale(1, front ? 1 : .72 + near * .12)
+    const wg = c.createLinearGradient(-2, 0, -46, side * 9)
+    wg.addColorStop(0, front ? 'rgba(214,187,132,.83)' : 'rgba(190,169,124,.54)')
+    wg.addColorStop(.48, front ? 'rgba(247,230,187,.78)' : 'rgba(235,218,174,.57)')
+    wg.addColorStop(1, 'rgba(191,163,111,.25)')
     c.fillStyle = wg
-    c.strokeStyle = 'rgba(140,110,70,0.55)'
-    c.lineWidth = 1.2
+    c.strokeStyle = 'rgba(122,94,55,.62)'
+    c.lineWidth = .85
     c.beginPath()
-    c.ellipse(-24, side * 5, 24, 7.5, side * 0.12, 0, Math.PI * 2)
+    c.moveTo(-3, side * 2)
+    c.bezierCurveTo(-17, side * 13, -42, side * 13, -48, side * 7)
+    c.bezierCurveTo(-43, side * .5, -15, side * -.8, -3, side * 2)
+    c.closePath()
     c.fill()
     c.stroke()
-    c.strokeStyle = 'rgba(150,120,80,0.45)'
+    c.strokeStyle = 'rgba(128,99,60,.36)'
+    c.lineWidth = .65
     c.beginPath()
-    c.moveTo(-4, side * 3)
-    c.lineTo(-44, side * 7)
-    c.moveTo(-8, side * 4)
-    c.lineTo(-36, side * 8)
+    c.moveTo(-5, side * 3)
+    c.quadraticCurveTo(-25, side * 8, -45, side * 7)
+    c.moveTo(-14, side * 5)
+    c.quadraticCurveTo(-23, side * 11, -31, side * 10)
+    c.moveTo(-20, side * 5)
+    c.quadraticCurveTo(-26, side * 1, -34, side * 2)
     c.stroke()
-    c.strokeStyle = `rgba(255,248,220,${0.35 + depth * 0.2})`
-    c.lineWidth = 1
+    c.strokeStyle = 'rgba(255,246,209,.58)'
     c.beginPath()
-    c.ellipse(-22, side * 4.2, 18, 4.5, side * 0.12, -0.8, 0.6)
+    c.moveTo(-12, side * 1.5)
+    c.quadraticCurveTo(-31, side * 1.8, -42, side * 5)
     c.stroke()
     c.restore()
   }
-  wing(-1)
-  wing(1)
+  wing(-1, false)
+  wing(1, true)
 
-  const bg = c.createLinearGradient(-6, -10, 10, 10)
-  bg.addColorStop(0, '#f0e2bf')
-  bg.addColorStop(0.35, '#e6d3a4')
-  bg.addColorStop(0.7, '#c9ae7a')
-  bg.addColorStop(1, '#9e8258')
+  // Cylindrical bamboo skin, not a flat rectangular block.
+  const bg = c.createLinearGradient(0, -10, 0, 10)
+  bg.addColorStop(0, '#986d37')
+  bg.addColorStop(.19, '#d7b475')
+  bg.addColorStop(.36, '#f4e0a9')
+  bg.addColorStop(.57, '#dfbd78')
+  bg.addColorStop(.82, '#b38b49')
+  bg.addColorStop(1, '#805c31')
   c.fillStyle = bg
-  c.strokeStyle = '#8a6e42'
-  c.lineWidth = 1.1
-  roundRect(c, -14, -9, 26, 18, 4)
+  c.strokeStyle = '#8a6837'
+  c.lineWidth = .85
+  c.beginPath()
+  c.moveTo(-15, -7.4)
+  c.quadraticCurveTo(-14.5, -9, -10, -9)
+  c.lineTo(10, -9)
+  c.quadraticCurveTo(13, 0, 10, 9)
+  c.lineTo(-10, 9)
+  c.quadraticCurveTo(-14.5, 9, -15, 7.4)
+  c.quadraticCurveTo(-18, 0, -15, -7.4)
+  c.closePath()
   c.fill()
   c.stroke()
 
-  c.fillStyle = 'rgba(80,55,30,0.18)'
-  roundRect(c, -12, 2, 22, 6, 2)
-  c.fill()
+  c.save()
+  c.globalAlpha *= .50
+  c.lineWidth = .55
+  for (const [y, x0, bend] of [[-6,-13,.25],[-3.7,-11,-.4],[-.8,-15,.35],[2,-12,.55],[5,-13,-.35],[6.8,-10,.5]]) {
+    c.strokeStyle = y < 1 ? '#9c773f' : '#f3dca0'
+    c.beginPath()
+    c.moveTo(x0, y)
+    c.quadraticCurveTo(-3, y + bend, 8, y)
+    c.stroke()
+  }
+  c.restore()
+  // A pale raised node-ring around the rear and a little binding where
+  // the fins meet the bamboo. Both follow the rounded cross-section.
+  c.strokeStyle = '#79592e'
+  c.lineWidth = .85
+  c.beginPath()
+  c.ellipse(-12, 0, 2.7, 8.2, 0, -Math.PI / 2, Math.PI / 2)
+  c.stroke()
+  c.strokeStyle = '#e6c994'
+  c.beginPath()
+  c.ellipse(-11, -.1, 2.5, 7.9, 0, -Math.PI / 2, Math.PI / 2)
+  c.stroke()
+  c.strokeStyle = 'rgba(114,79,43,.7)'
+  c.lineWidth = 1.1
+  c.beginPath()
+  c.ellipse(-4.5, 0, 2, 8.6, 0, -Math.PI / 2, Math.PI / 2)
+  c.stroke()
+  c.strokeStyle = 'rgba(245,225,174,.85)'
+  c.lineWidth = .65
+  c.beginPath()
+  c.ellipse(-4.0, 0, 2, 8.6, 0, -Math.PI / 2, Math.PI / 2)
+  c.stroke()
 
-  c.fillStyle = `rgba(255,250,230,${0.35 + depth * 0.15})`
-  roundRect(c, -11, -8, 18, 4, 2)
-  c.fill()
-
-  const mouth = c.createLinearGradient(8, -9, 16, 9)
-  mouth.addColorStop(0, '#e85a50')
-  mouth.addColorStop(0.5, '#d9463e')
-  mouth.addColorStop(1, '#9e2a24')
+  // Carved red rim, visible end-grain and the hollow bamboo bore.
+  const rimWidth = 3.3 + near * 1.5
+  const mouth = c.createLinearGradient(8, -9, 14, 9)
+  mouth.addColorStop(0, '#ec7960')
+  mouth.addColorStop(.42, '#c34837')
+  mouth.addColorStop(1, '#842f25')
   c.fillStyle = mouth
-  roundRect(c, 8, -9, 6, 18, [0, 4, 4, 0])
+  roundRect(c, 8, -9, 5.8, 18, [0, 3.5, 3.5, 0])
   c.fill()
-  c.fillStyle = '#8a221c'
+  c.fillStyle = '#e5b47c'
+  c.strokeStyle = '#8c3f2a'
+  c.lineWidth = .7
   c.beginPath()
-  c.ellipse(14, 0, 2.5, 9, 0, 0, Math.PI * 2)
+  c.ellipse(13.4, 0, rimWidth, 8.7, 0, 0, Math.PI * 2)
   c.fill()
-  c.fillStyle = 'rgba(255,200,180,0.35)'
+  c.stroke()
+  const bore = c.createRadialGradient(14.5, -1.7, .4, 13.4, 0, 7)
+  bore.addColorStop(0, '#402724')
+  bore.addColorStop(.63, '#67412d')
+  bore.addColorStop(1, '#9b6e42')
+  c.fillStyle = bore
   c.beginPath()
-  c.ellipse(10, -4, 1.4, 3, 0, 0, Math.PI * 2)
+  c.ellipse(13.6, 0, rimWidth * .62, 6.5, 0, 0, Math.PI * 2)
   c.fill()
+  c.strokeStyle = 'rgba(255,224,167,.62)'
+  c.lineWidth = .7
+  c.beginPath()
+  c.ellipse(13.1, -.1, rimWidth * .86, 8, 0, Math.PI * 1.05, Math.PI * 1.87)
+  c.stroke()
 
-  c.fillStyle = '#1a1a1a'
-  c.beginPath()
-  c.arc(10, -8, 3.2, 0, Math.PI * 2)
-  c.arc(10, 8, 3.2, 0, Math.PI * 2)
-  c.fill()
-  c.fillStyle = 'rgba(255,255,255,0.75)'
-  c.beginPath()
-  c.arc(9, -9, 1.1, 0, Math.PI * 2)
-  c.arc(9, 7, 1.1, 0, Math.PI * 2)
-  c.fill()
-  c.fillStyle = 'rgba(255,255,255,0.25)'
-  c.beginPath()
-  c.arc(11, -7, 0.7, 0, Math.PI * 2)
-  c.arc(11, 9, 0.7, 0, Math.PI * 2)
-  c.fill()
-
+  // Hand-painted eyes, a familiar face on the folk toy.
+  for (const [ex, ey, r] of [[8.6,-7.2,2.85],[8.6,7.2,2.85]]) {
+    c.fillStyle = '#372920'
+    c.beginPath()
+    c.arc(ex, ey, r, 0, Math.PI * 2)
+    c.fill()
+    c.fillStyle = 'rgba(255,248,222,.87)'
+    c.beginPath()
+    c.arc(ex - .65, ey - .75, .9, 0, Math.PI * 2)
+    c.fill()
+  }
   c.restore()
 }
 
 function drawCicadaShadow(ctx, x, y, scale, depth) {
-  const near = (depth + 1) * 0.5
+  const near = (depth + 1) * .5
   ctx.save()
-  ctx.translate(x + 4 * scale, y + 14 * scale)
-  ctx.scale(1, 0.38)
-  ctx.fillStyle = `rgba(40,28,12,${0.12 + near * 0.22})`
+  ctx.translate(x + 4 * scale, y + 13 * scale + (1 - near) * 5)
+  ctx.scale(1, .32 + near * .07)
+  const radius = 29 * scale * (1.02 + (1 - near) * .12)
+  const shadow = ctx.createRadialGradient(0, 0, radius * .15, 0, 0, radius)
+  shadow.addColorStop(0, `rgba(52,37,20,${.17 + near * .16})`)
+  shadow.addColorStop(.72, 'rgba(52,37,20,.09)')
+  shadow.addColorStop(1, 'rgba(52,37,20,0)')
+  ctx.fillStyle = shadow
   ctx.beginPath()
-  ctx.ellipse(0, 0, 22 * scale * (0.85 + near * 0.25), 10 * scale, 0, 0, Math.PI * 2)
+  ctx.arc(0, 0, radius, 0, Math.PI * 2)
   ctx.fill()
   ctx.restore()
 }
@@ -770,6 +942,19 @@ function drawToy(ctx, S) {
   ctx.fillStyle = hg
   roundRect(ctx, -3.5, -12, 7, 78, 3)
   ctx.fill()
+  ctx.strokeStyle = 'rgba(119,81,40,.38)'
+  ctx.lineWidth = .55
+  ctx.beginPath()
+  ctx.moveTo(-1.8, 4)
+  ctx.quadraticCurveTo(-2.2, 30, -1.5, 61)
+  ctx.moveTo(.45, 7)
+  ctx.quadraticCurveTo(.1, 31, .7, 58)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(255,231,167,.7)'
+  ctx.beginPath()
+  ctx.moveTo(-1.15, 20)
+  ctx.lineTo(2.2, 20)
+  ctx.stroke()
   ctx.fillStyle = 'rgba(60,40,15,0.25)'
   roundRect(ctx, 1.5, -10, 2.2, 74, 1)
   ctx.fill()
@@ -832,9 +1017,12 @@ function drawToy(ctx, S) {
     // A tiny tied loop on the real edge of the wooden whistle.
     const { tie } = toyPose(S)
     ctx.fillStyle = '#b49a71'
+    ctx.strokeStyle = '#856443'
+    ctx.lineWidth = .6
     ctx.beginPath()
-    ctx.ellipse(tie.x, tie.y, 2.0 * scale, 1.2 * scale, rotation, 0, Math.PI * 2)
+    ctx.ellipse(tie.x, tie.y, 2.2 * scale, 1.4 * scale, rotation, 0, Math.PI * 2)
     ctx.fill()
+    ctx.stroke()
   }
   ctx.restore()
 }
@@ -921,8 +1109,23 @@ function drawFlight(ctx, S) {
 function drawCrowd(ctx, S, W, H) {
   const dark = !!S.mod?.dark
   const gy = H - 42
-  ctx.fillStyle = dark ? '#4e4234' : '#d9c49a'
+  const apron = ctx.createLinearGradient(0, gy - 14, 0, H)
+  apron.addColorStop(0, dark ? '#4e4234' : '#d9c49a')
+  apron.addColorStop(1, dark ? '#393126' : '#cbb180')
+  ctx.fillStyle = apron
   ctx.fillRect(0, gy - 14, W, 60)
+  // Distant heads form a second row, quieter than the interactive crowd.
+  ctx.fillStyle = dark ? 'rgba(156,135,95,.26)' : 'rgba(126,108,71,.24)'
+  for (let i = 0; i < 10; i++) {
+    const x = 12 + (W - 24) * i / 9
+    const y = gy - 21 - (i % 3) * 2
+    ctx.beginPath()
+    ctx.arc(x, y, 5.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.ellipse(x, y + 7, 9, 6, 0, Math.PI, 0)
+    ctx.fill()
+  }
   S.crowdFaces.forEach((f) => {
     const jy = gy - f.jump
     const idx = Math.floor(f.x / 51) % 4
@@ -934,6 +1137,17 @@ function drawCrowd(ctx, S, W, H) {
     ctx.beginPath()
     ctx.arc(f.x, jy - 18, 9, 0, Math.PI * 2)
     ctx.fill()
+    ctx.fillStyle = ['#493b30','#605144','#4c4438','#635248'][idx]
+    ctx.beginPath()
+    ctx.ellipse(f.x, jy - 21, 8.8, 6, 0, Math.PI, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(247,224,178,.68)'
+    ctx.lineWidth = .9
+    ctx.beginPath()
+    ctx.moveTo(f.x - 4, jy - 9)
+    ctx.lineTo(f.x, jy - 4)
+    ctx.lineTo(f.x + 4, jy - 9)
+    ctx.stroke()
     if (f.wa > 0) {
       ctx.fillStyle = '#7a3030'
       ctx.beginPath()
