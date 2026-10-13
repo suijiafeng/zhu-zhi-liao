@@ -2,7 +2,7 @@ import { STAMPS } from '../game/stamps.js'
 import StampWall from './StampWall.jsx'
 import ModCodex from './ModCodex.jsx'
 
-export default function ModeSelect({ bestClassic, bestEndless, stamps, onSelect }) {
+export default function ModeSelect({ bestClassic, bestEndless, stamps, onSelect, practiced }) {
   return (
     <div className="mode-select">
       <div className="mode-select__bg" aria-hidden />
@@ -12,15 +12,19 @@ export default function ModeSelect({ bestClassic, bestEndless, stamps, onSelect 
           <p className="brand-tag">甩起来，听它哇哇地叫</p>
         </header>
 
+        <button type="button" className="practice-entry" onClick={() => onSelect('practice')}>
+          <span>{practiced ? '再练一甩' : '先练一甩'}</span>
+          <small>五个小动作，学会怎么玩</small>
+        </button>
         <div className="mode-grid">
           <button type="button" className="mode-card" onClick={() => onSelect('classic')}>
             <span className="mode-card__label">经典</span>
-            <span className="mode-card__desc">六十秒庙会演奏会</span>
+            <span className="mode-card__desc">60 秒内稳住绿区，收获欢呼与得分</span>
             <span className="mode-card__best">最高 {bestClassic}</span>
           </button>
           <button type="button" className="mode-card mode-card--alt" onClick={() => onSelect('endless')}>
             <span className="mode-card__label">无尽</span>
-            <span className="mode-card__desc">难度爬升，能甩多久算多久</span>
+            <span className="mode-card__desc">逐渐变难，断线或观众散场即结束</span>
             <span className="mode-card__best">最高 {bestEndless}</span>
           </button>
           <button type="button" className="mode-card mode-card--leisure" onClick={() => onSelect('leisure')}>

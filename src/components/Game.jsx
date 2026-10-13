@@ -1,3 +1,5 @@
+import { practiceHud } from '../game/modes/practice.js'
+import PracticeHud, { PracticeComplete } from './PracticeHud.jsx'
 import { pauseLeisure } from '../game/modes/leisure.js'
 import { useEffect, useRef, useState } from 'react'
 import { unlockAudio } from '../audio/context.js'
@@ -18,7 +20,7 @@ import OverlayReady from './OverlayReady.jsx'
 import OverlayResult from './OverlayResult.jsx'
 import SoundToggle from './SoundToggle.jsx'
 
-export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggleSound }) {
+export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete }) {
   const canvasRef = useRef(null)
   const wrapRef = useRef(null)
   const helpersRef = useRef(null)
@@ -77,7 +79,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }
 
   const doFly = () => {
-    if (phase !== 'playing' || mode === 'leisure') return
+    if (phase !== 'playing' || mode === 'leisure' || (mode === 'practice' && S.practice.step !== 4)) return
     const helpers = helpersRef.current || createEventHelpers(S)
     if (tryFly(S, helpers)) sndFly()
   }
@@ -86,7 +88,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   useEffect(() => {
     const down = (e) => {
       if (e.code === 'Space') {
-        if (mode === 'leisure' && e.target.closest?.('button:not(.pinch-btn)')) return
+        if ((mode === 'leisure' || mode === 'practice') && e.target.closest?.('button:not(.pinch-btn)')) return
         e.preventDefault()
         if (phase === 'playing') S.pinched = true
       }
@@ -128,9 +130,12 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     if (!S.voice) S.voice = createCicadaVoice()
     const helpers = createEventHelpers(S)
     helpersRef.current = helpers
-    helpers.addToast(`${mod.icon} 今日彩头：${mod.name}`, true)
+    if (mode === 'practice') {
+      S.practice.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      setHud(practiceHud(S))
+    } else helpers.addToast(`${mod.icon} 今日彩头：${mod.name}`, true)
     if (
-      mode !== 'leisure' && !S.motionAsked &&
+      mode !== 'leisure' && mode !== 'practice' && !S.motionAsked &&
       typeof DeviceMotionEvent !== 'undefined' &&
       typeof DeviceMotionEvent.requestPermission === 'function'
     ) {
@@ -140,6 +145,15 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     setResult(null)
     setPhase('playing')
   }
+
+  useEffect(() => {
+    if (mode !== 'practice') return
+    start()
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const syncMotion = () => { if (S.practice) S.practice.reducedMotion = motion.matches }
+    motion.addEventListener?.('change', syncMotion)
+    return () => motion.removeEventListener?.('change', syncMotion)
+  }, [])
 
   useEffect(() => () => {
     pauseLeisure(S)
@@ -196,6 +210,12 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
       if (ended) return false
       const end = stepGame(S, helpers, timestamp, phase === 'playing')
       if (phase === 'playing') {
+        if (end.practiceComplete) {
+          ended = true
+          S.voice?.silence()
+          onPracticeComplete?.()
+          setPhase('practice-complete')
+        }
         if (end.over) {
           ended = true
           S.voice?.set(0, false)
@@ -203,8 +223,8 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
           onGameOver(end.result)
           setPhase('over')
         }
-        if (mode !== 'leisure' && (S.tick % 6 === 0 || end.over)) {
-          setHud(mode === 'classic' ? classicHud(S) : endlessHud(S))
+        if (mode !== 'leisure' && (S.tick % 6 === 0 || end.over || end.practiceComplete)) {
+          setHud(mode === 'practice' ? practiceHud(S) : mode === 'classic' ? classicHud(S) : endlessHud(S))
         }
       }
       return !ended
@@ -239,10 +259,11 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }, [phase, mode])
 
   return (
-    <div className={`game-shell ${mode === 'leisure' ? 'game-shell--leisure' : ''}`} ref={wrapRef}>
+    <div className={`game-shell ${mode === 'leisure' ? 'game-shell--leisure' : mode === 'practice' ? 'game-shell--practice' : ''} ${mode === 'practice' ? 'practice-step-' + (hud.step ?? 0) : ''}`} ref={wrapRef}>
       <canvas
         ref={canvasRef}
         className="game-canvas"
+        aria-label="绕竹棒中心画圈，空格掐线，F 放飞"
         onPointerDown={onPtrDown}
         onPointerMove={onPtrMove}
         onPointerUp={onPtrUp}
@@ -250,13 +271,13 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
         onLostPointerCapture={onPtrUp}
       />
       <div className="ui-chrome">
-        {mode === 'leisure' ? (
+        {mode === 'practice' ? <PracticeHud hud={hud} onBack={onBack} /> : mode === 'leisure' ? (
           <header className="leisure-header">
             {phase === 'playing' && <button type="button" className="leisure-back" onClick={onBack}>返回</button>}
             <div className="leisure-heading"><strong>闲甩</strong><span>{phase === 'playing' ? S.mod?.name : '不赶时间，听蝉鸣'}</span></div>
           </header>
         ) : <Hud hud={hud} best={best} />}
-        <SoundToggle on={soundOn} onToggle={onToggleSound} />
+        {phase !== 'practice-complete' && <SoundToggle on={soundOn} onToggle={onToggleSound} />}
         {phase === 'playing' && (
           <>
             <PinchButton
@@ -270,9 +291,10 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
             {hud.fly && <FlyButton onFly={doFly} />}
           </>
         )}
-        {phase === 'ready' && (
+        {phase === 'ready' && mode !== 'practice' && (
           <OverlayReady mode={mode} onStart={start} onBack={onBack} />
         )}
+        {phase === 'practice-complete' && <PracticeComplete onSelect={onSelectMode} onBack={onBack} />}
         {phase === 'over' && result && (
           <OverlayResult
             result={result}

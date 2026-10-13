@@ -21,6 +21,7 @@ export function drawFrame(ctx, S) {
     ctx.stroke()
   })
   drawEventNPC(ctx, S)
+  if (S.mode === 'practice' && S.practice?.step === 0 && S.speed < .035) drawPracticeGuide(ctx, S)
   if (S.flight > 0) drawFlight(ctx, S)
   else drawToy(ctx, S)
   if (S.mode === 'leisure') {
@@ -164,7 +165,7 @@ function drawBackground(ctx, S, W, H) {
     ctx.fill()
   }
 
-  const lanternOffset = S.mode === 'leisure' ? 44 : 28
+  const lanternOffset = S.mode === 'practice' ? (W / H < .7 ? 106 : 64) : S.mode === 'leisure' ? 44 : 28
   ctx.save()
   ctx.translate(0, lanternOffset)
   for (let i = 0; i < Math.ceil(W / 100); i++) {
@@ -609,6 +610,37 @@ function drawEventNPC(ctx, S) {
   }
 }
 
+function drawPracticeGuide(ctx, S) {
+  const { cx, cy, radius } = S.layout
+  const r = radius * .80
+  const a = S.practice.reducedMotion ? -.55 : -Math.PI / 2 + S.tick * .048
+  ctx.save()
+  ctx.strokeStyle = 'rgba(61,107,69,.32)'
+  ctx.lineWidth = 2
+  ctx.setLineDash([5, 7])
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.strokeStyle = '#567f54'
+  ctx.lineWidth = 3.2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, a - 1.05, a)
+  ctx.stroke()
+  const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a)
+  ctx.translate(x, y)
+  ctx.rotate(a + Math.PI / 2)
+  ctx.fillStyle = '#567f54'
+  ctx.beginPath()
+  ctx.moveTo(5, 0)
+  ctx.lineTo(-7, -6)
+  ctx.lineTo(-7, 6)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
 function drawLeisureGauge(ctx, S, x, H) {
   const y = H - 118
   const dark = !!S.mod?.dark
@@ -699,6 +731,12 @@ function drawSpeedGauge(ctx, S, W, H, CX) {
   ctx.beginPath()
   ctx.arc(gx, gy, r, toA(S.zone.lo - widen), toA(S.zone.hi + widen))
   ctx.stroke()
+  if (S.mode === 'practice' && S.practice?.step === 2 && !S.practice.faster) {
+    ctx.strokeStyle = 'rgba(222,151,56,.9)'
+    ctx.beginPath()
+    ctx.arc(gx, gy, r, toA(S.zone.hi + .035), toA(breakThreshold(S)))
+    ctx.stroke()
+  }
   ctx.strokeStyle = 'rgba(217,70,62,0.7)'
   ctx.beginPath()
   ctx.arc(gx, gy, r, toA(breakThreshold(S)), toA(0.5))

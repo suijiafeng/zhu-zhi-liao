@@ -12,7 +12,7 @@ test('leisure has no timer, score, events, or termination after 2 minutes',()=>{
  const helpers=createEventHelpers(S)
  const initialTime=S.timeLeft
  for(let i=0;i<7200;i++){
-   if(i===10){S.speed=.8;S.tension=.99}
+   if(i%5===0)S.speed=3 // deliberately vigorous motion; the relaxed mode protects the toy
    assert.equal(stepGame(S,helpers,i*1000/60,true).over,false)
  }
  assert.equal(S.timeLeft,initialTime)
@@ -20,7 +20,8 @@ test('leisure has no timer, score, events, or termination after 2 minutes',()=>{
  assert.equal(S.combo,0)
  assert.equal(S.event,null)
  assert.equal(S.broken,0)
- assert.ok(S.brokenN>0)
+ assert.equal(S.brokenN,0)
+ assert.ok(S.speed<.4)
 })
 test('response requires sustained play followed by a real pause, and cannot spam',()=>{
  const S=createGameState('leisure')

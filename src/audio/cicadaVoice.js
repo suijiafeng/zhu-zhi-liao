@@ -4,6 +4,7 @@ import { clamp } from '../game/utils.js'
 /** 黏—滑脉冲式蝉鸣：锯齿 → 失真 → LFO 调幅 → 哇音带通 → 共振峰 → 噪声 → 压限 */
 export function createCicadaVoice() {
   const ctx = getCtx()
+  if (!ctx) return null
 
   const osc = ctx.createOscillator()
   osc.type = 'sawtooth'

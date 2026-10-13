@@ -41,3 +41,11 @@ export function pauseLeisure(S) {
   S.echoStop?.()
   S.echoStop = null
 }
+
+// The relaxed mode has a comfortable, soft upper speed. Fast childlike
+// swipes still change the sound and motion, but never accumulate snap risk.
+export function softenLeisureSpeed(S) {
+  const limitStart = .34
+  const headroom = .055
+  if (S.speed > limitStart) S.speed = limitStart + headroom * (1 - Math.exp(-(S.speed - limitStart) / headroom))
+}

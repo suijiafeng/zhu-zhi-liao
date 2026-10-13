@@ -5,6 +5,7 @@ export const beep = (f, d = 0.12, type = 'sine', v = 0.15, slide = 0) => {
   if (isMuted() || (typeof document !== 'undefined' && document.hidden)) return
   try {
     const ctx = getCtx()
+    if (!ctx) return
     const o = ctx.createOscillator()
     const g = ctx.createGain()
     o.type = type

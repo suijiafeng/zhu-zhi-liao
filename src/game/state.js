@@ -1,6 +1,7 @@
+import { newPractice } from './modes/practice.js'
 import { newLeisure } from './modes/leisure.js'
 import { DESIGN_W, DESIGN_H, ROUND_TIME } from './constants.js'
-import { pickMod, rollZone } from './scenarios.js'
+import { pickMod, rollZone, MODS } from './scenarios.js'
 
 export function createCrowdFaces() {
   return Array.from({ length: 9 }, (_, i) => ({
@@ -11,10 +12,11 @@ export function createCrowdFaces() {
 }
 
 function baseRoundFields(mode = 'classic', mod = null) {
-  const m = mod || pickMod()
+  const m = mod || (mode === 'practice' ? MODS[0] : pickMod())
   return {
     mode,
     leisure: mode === 'leisure' ? newLeisure() : null,
+    practice: mode === 'practice' ? newPractice() : null,
     mod: m,
     angle: 0,
     speed: 0,
@@ -27,7 +29,7 @@ function baseRoundFields(mode = 'classic', mod = null) {
     combo: 0,
     comboT: 0,
     maxCombo: 0,
-    zone: rollZone(m),
+    zone: mode === 'practice' ? { lo: .16, hi: .28 } : rollZone(m),
     zoneTimer: 0,
     inZoneFrames: 0,
     fever: 0,
@@ -147,7 +149,7 @@ export function tryFly(S, { addToast, burstConfetti }) {
   S.flyCharge = 0
   S.speed = 0
   S.trail = []
-  S.score += bonus
+  if (S.mode !== 'practice') S.score += bonus
   S.crowd = Math.min(100, S.crowd + 30)
   S.stats.flights++
   S.shake = 8
@@ -155,7 +157,7 @@ export function tryFly(S, { addToast, burstConfetti }) {
     f.jump = 12 + Math.random() * 10
     f.wa = 36
   })
-  addToast(`飞上天啦！+${bonus}`, true)
+  addToast(S.mode === 'practice' ? '飞上天啦！' : `飞上天啦！+${bonus}`, true)
   burstConfetti(30)
   return true
 }

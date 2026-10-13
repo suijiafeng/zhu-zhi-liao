@@ -20,8 +20,16 @@ export const loadMutePreference = () => {
 }
 
 export const getCtx = () => {
-  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)()
-  if (actx.state === 'suspended') actx.resume()
+  if (!actx) {
+    const Context = globalThis.AudioContext || globalThis.webkitAudioContext
+    if (!Context) return null
+    try {
+      actx = new Context()
+    } catch {
+      return null
+    }
+  }
+  if (actx.state === 'suspended') actx.resume().catch(() => {})
   return actx
 }
 

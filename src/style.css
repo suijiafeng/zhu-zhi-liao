@@ -44,8 +44,8 @@ body,
   position: fixed;
   inset: 0;
   width: 100vw;
-  height: 100dvh;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -767,3 +767,91 @@ body,
 .leisure-intro { color: var(--ink-soft); line-height: 1.8; font-size: 15px; }
 
 .game-shell--leisure .sound-toggle { min-height: 44px; min-width: 44px; }
+
+/* Five hands-on actions; the play surface remains unobstructed. */
+.practice-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid rgba(61,107,69,.26);
+  border-radius: 13px;
+  background: #e8e9cd;
+  color: var(--bamboo-deep);
+  width: min(420px, 100%);
+  min-height: 52px;
+  padding: 10px 16px;
+  cursor: pointer;
+  text-align: left;
+}
+.practice-entry > span { font-family: var(--font-display); font-size: 21px; }
+.practice-entry > small { font-size: 12px; }
+.practice-entry:active { transform: scale(.99); }
+@media (min-width: 768px) { .practice-entry { width: min(720px,100%); } }
+.practice-hud {
+  position: absolute;
+  inset: 0 0 auto;
+  background: linear-gradient(180deg,rgba(42,36,24,.50),rgba(42,36,24,0));
+  color: #fff8ea;
+  padding: calc(10px + var(--safe-top)) max(14px,var(--safe-right)) 16px max(14px,var(--safe-left));
+  pointer-events: none;
+}
+.practice-copy { display: grid; justify-items:center; gap: 3px; text-align: center; margin: 0 auto; max-width: min(360px,75%); }
+.practice-step { font-size: 12px; color: #ffe2a3; }
+.practice-copy strong { font-family: var(--font-display); font-size: 21px; font-weight: 400; line-height: 1.15; text-shadow:0 1px 4px #70552c; }
+.practice-detail { font-size: 12px; line-height: 1.45; text-shadow:0 1px 3px #5a421f; }
+.practice-progress { width: min(130px,60%); height: 4px; background:rgba(255,248,234,.30); overflow:hidden; border-radius:4px; margin-top:3px; }
+.practice-progress i { display:block; height:100%; background:#d9e7ab; border-radius:4px; }
+.practice-exit { position:absolute; right:calc(10px + var(--safe-right)); top:calc(10px + var(--safe-top)); min-height:44px; padding:0 10px; border:0; border-radius:10px; color:#fff8ea; background:rgba(42,36,24,.6); pointer-events:auto; font-size:12px; cursor:pointer; }
+.practice-step-3 .pinch-btn { box-shadow:0 0 0 4px #e2b565,0 8px 20px rgba(0,0,0,.2); }
+.practice-choices { display:grid; gap:8px; margin:14px 0; }
+.practice-choices button { display:grid; text-align:left; gap:3px; border:1px solid rgba(80,55,20,.2); color:var(--bamboo-deep); background:rgba(255,250,238,.7); border-radius:10px; padding:9px 13px; min-height:56px; cursor:pointer; }
+.practice-choices strong { font-family:var(--font-display); font-size:21px; font-weight:400; }
+.practice-choices span, .practice-finish-note { font-size:13px; line-height:1.5; color:var(--ink-soft); }
+@media (max-width: 450px) {
+  .practice-copy { max-width:100%; padding-top:28px; }
+  .practice-copy strong { font-size:19px; }
+  .practice-exit { top:calc(5px + var(--safe-top)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .practice-entry, .practice-choices button { transition:none; }
+  .practice-step-3 .pinch-btn, .game-shell--practice .fly-btn { animation:none; }
+}
+
+/* Keep controls reachable on touch screens and compact browser viewports. */
+.sound-toggle { min-width: 44px; min-height: 44px; }
+@media (pointer: coarse) {
+  .pinch-btn__sub, .fly-btn__sub { display: none; }
+}
+@media (max-height: 720px) and (max-width: 600px) {
+  .mode-select { padding-top: calc(14px + var(--safe-top)); padding-bottom: calc(14px + var(--safe-bottom)); }
+  .mode-select__inner { gap: 13px; }
+  .brand-name { font-size: 53px; }
+  .brand-tag { margin-top: 7px; }
+  .mode-grid { gap: 10px; }
+  .mode-card { min-height: 103px; padding: 13px 17px; gap: 5px; }
+  .mode-card__label { font-size: 27px; }
+  .mode-card--leisure { min-height: 72px; gap: 12px; }
+}
+@media (max-height: 500px) and (min-width: 601px) {
+  .mode-select { padding: calc(10px + var(--safe-top)) calc(16px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(16px + var(--safe-left)); }
+  .mode-select__inner { gap: 9px; }
+  .brand-name { font-size: 45px; }
+  .brand-tag { margin-top: 5px; font-size: 14px; }
+  .practice-entry { min-height: 44px; padding: 6px 13px; }
+  .mode-grid { grid-template-columns: repeat(3, minmax(0,1fr)); width:min(720px,100%); gap:10px; }
+  .mode-card { min-height: 104px; padding: 12px 13px; border-radius: 12px; gap:5px; }
+  .mode-card--leisure { grid-column:auto; display:flex; align-items:flex-start; }
+  .mode-card__label { font-size:25px; }
+  .mode-card__desc { font-size:13px; line-height:1.4; }
+  .mode-card__best { font-size:12px; }
+  .overlay-card { width:min(540px,100%); max-height:100%; padding:14px 20px; border-radius:14px; }
+  .overlay-card h2 { font-size:25px; margin-bottom:8px; }
+  .overlay-kicker { margin-bottom:4px; }
+  .rules { font-size:13px; line-height:1.45; margin-bottom:10px; }
+  .rules li { margin-bottom:4px; }
+  .overlay-actions { flex-direction:row; gap:8px; }
+  .overlay-actions .btn { flex:1; min-height:44px; padding:9px 14px; }
+  .practice-choices { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .practice-choices button { padding:8px 10px; }
+}

@@ -73,7 +73,9 @@ export function stepScoring(S, { addToast, burstConfetti }) {
   }
 
   const feverAt = S.mod?.feverThreshold ?? 100
-  if (S.crowd >= feverAt && S.fever <= 0) {
+  // An overdue event gets the next quiet moment before another celebration.
+  const eventDue = !S.event && S.eventCooldown <= 0
+  if (S.crowd >= feverAt && S.fever <= 0 && !eventDue) {
     S.crowd = 30
     S.fever = 8 * 60
     S.stats.feverN++

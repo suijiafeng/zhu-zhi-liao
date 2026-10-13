@@ -30,6 +30,7 @@ export default function App() {
   const [bestEndless, setBestEndless] = useState(0)
   const [stamps, setStamps] = useState([])
   const [soundOn, setSoundOn] = useState(true)
+  const [practiced, setPracticed] = useState(false)
 
   useEffect(() => {
     migrateLegacyBest()
@@ -37,6 +38,7 @@ export default function App() {
     setBestEndless(readBest(STORAGE.endless))
     setStamps(readStamps())
     setSoundOn(!loadMutePreference())
+    try { setPracticed(localStorage.getItem('zzl_practiced') === '1') } catch {}
   }, [])
 
   const handleSelect = (m) => {
@@ -77,6 +79,7 @@ export default function App() {
           bestEndless={bestEndless}
           stamps={stamps}
           onSelect={handleSelect}
+          practiced={practiced}
         />
       ) : (
         <Game
@@ -85,6 +88,11 @@ export default function App() {
           best={best}
           onGameOver={handleGameOver}
           onBack={() => setScreen('select')}
+          onSelectMode={handleSelect}
+          onPracticeComplete={() => {
+            setPracticed(true)
+            try { localStorage.setItem('zzl_practiced', '1') } catch {}
+          }}
           soundOn={soundOn}
           onToggleSound={toggleSound}
         />

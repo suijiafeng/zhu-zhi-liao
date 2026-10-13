@@ -64,7 +64,7 @@ export function stepPhysics(S, { addToast }) {
 
   if (S.broken > 0) {
     S.broken--
-    if (S.broken === 0 && S.mode === 'leisure') addToast('重新系上，慢慢甩')
+    if (S.broken === 0 && (S.mode === 'leisure' || S.mode === 'practice')) addToast('重新系上，慢慢甩')
   }
 
   if (S.flight > 0) {

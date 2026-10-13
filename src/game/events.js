@@ -94,8 +94,16 @@ function spawnGolden(S, addToast) {
 }
 
 export function maybeSpawnEvent(S, addToast) {
-  if (S.event || S.fever > 0 || S.flight > 0) return
-  if (S.eventCooldown-- > 0) return
+  if (S.event) return
+  // Spectacles slow the next event instead of indefinitely freezing its timer.
+  if (S.fever > 0 || S.flight > 0) {
+    S.eventCooldown = Math.max(0, S.eventCooldown - .25)
+    return
+  }
+  if (S.eventCooldown > 0) {
+    S.eventCooldown = Math.max(0, S.eventCooldown - 1)
+    return
+  }
 
   if (Math.random() < 0.1) {
     spawnGolden(S, addToast)
