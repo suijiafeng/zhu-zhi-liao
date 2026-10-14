@@ -1,0 +1,214 @@
+/* Let the illustrated fair carry the color, behind the floating controls. */
+.game-shell .play-bar {
+  --play-halo: rgba(249, 239, 215, .92);
+  --play-ink: #463723;
+  --play-accent: #34583c;
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  padding: var(--safe-top) max(8px,var(--safe-right)) 0 max(8px,var(--safe-left));
+  display: grid;
+  grid-template-columns: 56px minmax(0,1fr) 56px;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(52px + var(--safe-top));
+  background: transparent;
+  color: var(--play-ink);
+  border-bottom: 1px solid transparent;
+  pointer-events: none;
+  text-shadow: 0 1px 1px var(--play-halo), 1px 0 1px var(--play-halo), -1px 0 1px var(--play-halo), 0 -1px 1px var(--play-halo);
+}
+.play-bar .play-back,
+.play-bar .sound-toggle {
+  position: static;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  border-radius: 4px;
+  box-shadow: none;
+  opacity: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: auto;
+  cursor: pointer;
+  font: 12px var(--font-body);
+  text-shadow: inherit;
+}
+.play-bar .play-back svg,
+.play-bar .sound-toggle svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  filter: drop-shadow(0 0 1px var(--play-halo));
+}
+.play-bar .sound-toggle span { display:none; }
+.play-bar .play-back:focus-visible,
+.play-bar .sound-toggle:focus-visible,
+.game-shell .ready-card :is(button,summary):focus-visible,
+.game-shell :is(.pinch-btn,.fly-btn):focus-visible {
+  outline: 2px solid #57754d;
+  outline-offset: 2px;
+}
+.play-bar .play-back:active,
+.play-bar .sound-toggle:active { color: var(--play-accent); }
+.play-bar .hud {
+  position: static;
+  width: min(100%,480px);
+  justify-self: center;
+  padding: 4px 0;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 5px;
+  background: none;
+  color: inherit;
+  animation: none;
+}
+.play-bar .hud-item { align-items:center; text-align:center; gap:1px; }
+.play-bar .hud-label { font-size: 10px; letter-spacing: 0; opacity:.75; }
+.play-bar .hud-value { font: 600 clamp(14px,3.8vw,20px)/1.15 var(--font-body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.play-bar .hud--fever .hud-value { color: #a04c25; }
+.play-bar .hud-shield {
+  top: 100%;
+  left: calc(12px + var(--safe-left));
+  border-radius: 4px;
+  background: #426b6f;
+}
+.play-bar .leisure-header {
+  position: static;
+  padding: 3px 0;
+  background: none;
+  color: inherit;
+}
+.play-bar .leisure-heading { text-shadow: inherit; gap: 0; }
+.play-bar .leisure-heading strong { font-size: 19px; line-height: 1.15; }
+.play-bar .leisure-heading span { font-size: 11px; opacity: .75; }
+.game-shell .play-bar--practice { grid-template-columns: minmax(0,1fr) 44px; padding-block-end: 4px; }
+.play-bar .practice-hud {
+  position: static;
+  padding: 4px 0;
+  background: none;
+  color: inherit;
+  display: grid;
+  grid-template-columns: 64px minmax(0,1fr);
+  align-items: center;
+}
+.play-bar .practice-exit {
+  position: static;
+  padding: 0 4px;
+  margin: 0;
+  color: inherit;
+  background: transparent;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.play-bar .practice-copy {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  gap: 2px;
+}
+.play-bar .practice-step { font-size: 10px; color: #6c5c40; }
+.play-bar .practice-copy strong { font-size: 18px; line-height:1.2; text-shadow: inherit; }
+.play-bar .practice-detail { font-size: 12px; line-height: 1.25; text-shadow: inherit; }
+.play-bar .practice-progress { background:#d9c8a5; margin-top:1px; }
+.play-bar .practice-progress i { background:#527248; }
+
+/* The useful tactile controls stay separate from navigation and from the gauge. */
+.game-shell .pinch-btn,
+.game-shell .fly-btn {
+  background: #f8eed6;
+  border: 1px solid #80613b;
+  color: #503820;
+  box-shadow: 0 2px 0 rgba(79,55,22,.25);
+  transition: background .12s;
+  animation: none;
+}
+.game-shell .fly-btn {
+  background: #a94d32;
+  border-color: #903d29;
+  color: #fff4e0;
+}
+.game-shell .pinch-btn:active,
+.game-shell--practice.practice-step-3 .pinch-btn[data-practice-held="true"] {
+  background: #854e34;
+  color: #fff4e0;
+}
+.game-shell:not(.game-shell--practice) :is(.pinch-btn,.fly-btn) {
+  width: 64px;
+  height: 64px;
+  bottom: calc(clamp(42px,11vh,86px) + var(--safe-bottom));
+}
+.game-shell .pinch-btn__main,
+.game-shell .fly-btn__main { font-size: 15px; }
+.game-shell .pinch-btn__sub,
+.game-shell .fly-btn__sub { font-size: 10px; }
+.game-shell :is(.pinch-btn,.fly-btn) .action-icon { width: 24px; height: 24px; }
+.game-shell:not(.game-shell--practice) :is(.pinch-btn,.fly-btn):active { transform: none; }
+
+.game-shell .ready-overlay { background: rgba(45,32,15,.31); backdrop-filter: none; }
+.game-shell .ready-card {
+  width: min(100%,380px);
+  max-height: 100%;
+  padding: 18px 22px 14px;
+  border-radius: 6px;
+  background: #faf0d8;
+  border: 1px solid #b79968;
+  box-shadow: 0 5px 20px rgba(50,35,12,.18);
+  text-align: left;
+}
+.game-shell .ready-card .ready-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap: 10px;
+  margin: 0 0 7px;
+}
+.game-shell .ready-card h2 { margin: 0; font-size: 29px; }
+.game-shell .ready-card .sound-toggle {
+  position:static;
+  flex:none;
+  padding: 0;
+  color: #654622;
+  background: transparent;
+  border-radius: 4px;
+  opacity: 1;
+}
+.game-shell .ready-card .sound-toggle span { display:none; }
+.game-shell .ready-card .sound-icon { width:21px; height:21px; }
+.game-shell .ready-intro { margin: 0 0 6px; font-size: 15px; line-height:1.55; color:#654d30; }
+.game-shell .ready-rules { border-top: 1px solid #dac7a0; margin: 12px 0 2px; }
+.game-shell .ready-rules summary {
+  min-height:44px;
+  padding: 12px 0;
+  font-size:13px;
+  color:#674e2d;
+  cursor:pointer;
+}
+.game-shell .ready-rules .rules { margin-bottom:6px; font-size:13px; line-height:1.5; }
+.game-shell .ready-card .overlay-actions { display:flex; flex-direction:row; align-items:center; gap:8px; margin-top:8px; }
+.game-shell .ready-card .btn { min-height: 44px; border-radius:4px; font-weight:600; padding:8px 18px; }
+.game-shell .ready-card .btn-primary { flex:1; background:#a64d34; }
+.game-shell .ready-card .btn-primary:hover { background:#903c25; }
+.game-shell .ready-card .btn-ghost { border:0; color:#674e2d; }
+
+@media (max-height: 420px) {
+  .game-shell .play-bar { min-height: calc(46px + var(--safe-top)); }
+  .game-shell .ready-card { padding-block: 10px; }
+  .game-shell .ready-intro { font-size: 14px; }
+}
+
+/* Night-fair variants use the same materials at a night-safe brightness. */
+.game-shell--night .play-bar {
+  --play-halo: rgba(35, 34, 32, .95);
+  --play-ink: #f0e0bf;
+  --play-accent: #bdd5a0;
+}
+.game-shell--night .play-bar .hud--fever .hud-value { color:#ffd09a; }
+.game-shell--night .pinch-btn { background:#38352e; color:#f0e0bf; border-color:#a89471; }
+.game-shell--night .pinch-btn:active { background:#854e34; color:#fff4e0; }

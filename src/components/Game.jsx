@@ -20,6 +20,7 @@ import FlyButton from './FlyButton.jsx'
 import OverlayReady from './OverlayReady.jsx'
 import OverlayResult from './OverlayResult.jsx'
 import SoundToggle from './SoundToggle.jsx'
+import './gamePaper.css'
 
 export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete, touchDevice, motionPermission, onRequestMotion }) {
   const canvasRef = useRef(null)
@@ -144,7 +145,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }
 
   useEffect(() => {
-    if (mode === 'practice') start()
+    if (mode === 'practice' || mode === 'leisure') start()
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const syncMotion = () => {
       S.reducedMotion = motion.matches
@@ -262,7 +263,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }, [phase, mode])
 
   return (
-    <div className={`game-shell ${mode === 'leisure' ? 'game-shell--leisure' : mode === 'practice' ? 'game-shell--practice' : ''} ${mode === 'practice' ? 'practice-step-' + (hud.step ?? 0) : ''}`} ref={wrapRef}>
+    <div className={`game-shell ${phase === 'playing' && S.mod?.dark ? 'game-shell--night' : ''} ${mode === 'leisure' ? 'game-shell--leisure' : mode === 'practice' ? 'game-shell--practice' : ''} ${mode === 'practice' ? 'practice-step-' + (hud.step ?? 0) : ''}`} ref={wrapRef}>
       <canvas
         ref={canvasRef}
         className="game-canvas"
@@ -274,13 +275,27 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
         onLostPointerCapture={onPtrUp}
       />
       <div className="ui-chrome">
-        {mode === 'practice' ? <PracticeHud hud={hud} onBack={onBack} /> : mode === 'leisure' ? (
-          <header className="leisure-header">
-            {phase === 'playing' && <button type="button" className="leisure-back" onClick={onBack}>返回</button>}
-            <div className="leisure-heading"><strong>闲甩</strong><span>{phase === 'playing' ? S.mod?.name : '不赶时间，听蝉鸣'}</span></div>
-          </header>
-        ) : <Hud hud={hud} best={best} />}
-        {phase === 'playing' && <SoundToggle on={soundOn} onToggle={onToggleSound} />}
+        {phase === 'playing' && (
+          <div className={`play-bar ${mode === 'practice' ? 'play-bar--practice' : ''}`}>
+            {mode === 'practice' ? <PracticeHud hud={hud} onBack={onBack} /> : (
+              <>
+                <button type="button" className={`play-back ${mode === 'leisure' ? 'leisure-back' : ''}`}
+                  aria-label="返回首页" title="返回首页" onClick={() => {
+                    if (mode === 'leisure' || window.confirm('本局尚未结束，确定返回首页？')) onBack()
+                  }}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6-6 6 6 6M8 12h13" /></svg>
+                  <span>返回</span>
+                </button>
+                {mode === 'leisure' ? (
+                  <header className="leisure-header">
+                    <div className="leisure-heading"><strong>闲甩</strong><span>{S.mod?.name}</span></div>
+                  </header>
+                ) : <Hud hud={hud} best={best} />}
+              </>
+            )}
+            <SoundToggle on={soundOn} onToggle={onToggleSound} />
+          </div>
+        )}
         {phase === 'playing' && (
           <>
             <PinchButton
@@ -295,7 +310,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
             {hud.fly && <FlyButton onFly={doFly} />}
           </>
         )}
-        {phase === 'ready' && mode !== 'practice' && (
+        {phase === 'ready' && mode !== 'practice' && mode !== 'leisure' && (
           <OverlayReady mode={mode} onStart={start} onBack={onBack} touchDevice={touchDevice}
             motionPermission={touchDevice && requiresMotionPermission() ? motionPermission : undefined}
             onRequestMotion={onRequestMotion} soundOn={soundOn} onToggleSound={onToggleSound} />

@@ -883,7 +883,8 @@ body,
   .mode-card__label { font-size: 27px; }
   .mode-card--leisure { min-height: 72px; gap: 12px; }
 }
-@media (max-height: 500px) and (min-width: 601px) {
+/* Show every play choice before scrolling on short landscape phones. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 480px) {
   .mode-select { padding: calc(10px + var(--safe-top)) calc(16px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(16px + var(--safe-left)); }
   .mode-select__inner { gap: 9px; }
   .brand-name { font-size: 45px; }
@@ -895,6 +896,8 @@ body,
   .mode-card__label { font-size:25px; }
   .mode-card__desc { font-size:13px; line-height:1.4; }
   .mode-card__best { font-size:12px; }
+}
+@media (max-height: 500px) and (min-width: 601px) {
   .overlay-card { width:min(540px,100%); max-height:100%; padding:14px 20px; border-radius:14px; }
   .overlay-card h2 { font-size:25px; margin-bottom:8px; }
   .overlay-kicker { margin-bottom:4px; }

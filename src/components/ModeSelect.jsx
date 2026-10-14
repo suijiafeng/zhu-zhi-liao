@@ -1,52 +1,74 @@
+import { useEffect, useRef, useState } from 'react'
+import { unlockAudio } from '../audio/context.js'
 import { STAMPS } from '../game/stamps.js'
 import StampWall from './StampWall.jsx'
 import ModCodex from './ModCodex.jsx'
+import ToyPortrait from './ToyPortrait.jsx'
+import './paperHome.css'
 
+const modes = [
+  ['leisure', '闲甩', '不计分，也不赶时间。'],
+  ['classic', '经典', '六十秒里，看看能甩几拍。'],
+  ['endless', '无尽', '不设时限，越往后越难。'],
+]
+
+function BookIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+    <path d="M3 4.8c3.8-.9 6.1-.4 9 1.5 2.9-1.9 5.2-2.4 9-1.5v13c-3.8-.9-6.1-.4-9 1.5-2.9-1.9-5.2-2.4-9-1.5zM12 6.4v12"/>
+  </svg>
+}
+function Scrapbook({ stamps, close }) {
+  const dialog = useRef(null)
+  const [chapter, setChapter] = useState('stamps')
+  useEffect(() => {
+    const el = dialog.current
+    el.showModal()
+    return () => { if (el.open) el.close() }
+  }, [])
+  return <dialog ref={dialog} className="paper-book" aria-labelledby="book-title" onCancel={close}
+    onClick={e => { if (e.target === dialog.current) {
+      const r=dialog.current.getBoundingClientRect()
+      if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) close()
+    } }}>
+    <header><h2 id="book-title">我的图鉴</h2><button type="button" onClick={close} autoFocus aria-label="合上图鉴">合上</button></header>
+    <div className="book-tabs" aria-label="图鉴章节">
+      <button type="button" aria-pressed={chapter==='stamps'} onClick={()=>setChapter('stamps')}>印章 <small>{stamps.length}/{STAMPS.length}</small></button>
+      <button type="button" aria-pressed={chapter==='mods'} onClick={()=>setChapter('mods')}>彩头</button>
+    </div>
+    {chapter==='stamps' ? <StampWall earned={stamps}/> : <ModCodex/>}
+  </dialog>
+}
 export default function ModeSelect({ bestClassic, bestEndless, stamps, onSelect, practiced }) {
-  return (
-    <div className="mode-select">
-      <div className="mode-select__bg" aria-hidden />
-      <div className="mode-select__inner">
-        <header className="brand">
-          <h1 className="brand-name">竹知了</h1>
-          <p className="brand-tag">甩起来，听它哇哇地叫</p>
-        </header>
-
-        <button type="button" className="practice-entry" onClick={() => onSelect('practice')}>
-          <span>{practiced ? '再练一甩' : '先练一甩'}</span>
-          <small>五个小动作，学会怎么玩</small>
-        </button>
-        <div className="mode-grid">
-          <button type="button" className="mode-card" onClick={() => onSelect('classic')}>
-            <span className="mode-card__label">经典</span>
-            <span className="mode-card__desc">60 秒内稳住绿区，收获欢呼与得分</span>
-            <span className="mode-card__best">最高 {bestClassic}</span>
-          </button>
-          <button type="button" className="mode-card mode-card--alt" onClick={() => onSelect('endless')}>
-            <span className="mode-card__label">无尽</span>
-            <span className="mode-card__desc">逐渐变难，断线或观众散场即结束</span>
-            <span className="mode-card__best">最高 {bestEndless}</span>
-          </button>
-          <button type="button" className="mode-card mode-card--leisure" onClick={() => onSelect('leisure')}>
-            <span className="mode-card__label">闲甩</span>
-            <span className="mode-card__desc">不赶时间 · 听蝉鸣，等树梢回应</span>
-          </button>
-        </div>
-
-        <details className="collect-panel">
-          <summary>
-            印章收集 <span className="count">{stamps.length}/{STAMPS.length}</span>
-          </summary>
-          <StampWall earned={stamps} />
-        </details>
-
-        <details className="collect-panel">
-          <summary>彩头图鉴</summary>
-          <ModCodex />
-        </details>
-
-        <p className="mode-hint">画圈甩蝉 · 绿区蓄满可放飞 · 手机与网页均可畅玩</p>
+  const [mode,setMode]=useState('leisure')
+  const [book,setBook]=useState(false)
+  const opener=useRef(null)
+  const best=mode==='classic'?bestClassic:mode==='endless'?bestEndless:0
+  const play = choice => {
+    if (choice === 'leisure' || choice === 'practice') unlockAudio()
+    onSelect(choice)
+  }
+  const closeBook=()=>{setBook(false); requestAnimationFrame(()=>opener.current?.focus())}
+  return <main className="paper-home">
+    <div className="paper-sheet">
+      <div className="paper-meta"><button type="button" data-book ref={opener} onClick={()=>setBook(true)}><BookIcon/>图鉴</button></div>
+      <div className="paper-scene">
+        <header className="paper-intro"><h1>竹知了</h1><p>绕着竹棒画个圈，听它叫。</p></header>
+        <figure className="paper-toy"><ToyPortrait/></figure>
+        <section className="paper-controls" aria-label="开始游戏">
+          <fieldset className="paper-modes"><legend>选择玩法</legend>
+            {modes.map(([value,label])=><label key={value}>
+              <input type="radio" name="play-mode" value={value} checked={value===mode} onChange={()=>setMode(value)}/>
+              <span>{label}</span>
+            </label>)}
+          </fieldset>
+          <p className="paper-caption" aria-live="polite">{modes.find(([id])=>id===mode)[2]}{best>0 && <small>最高 {best} 分</small>}</p>
+          <div className="paper-actions">
+            <button type="button" className="paper-start" onClick={()=>play(mode)}>甩起来 <span aria-hidden="true">→</span></button>
+            <button type="button" data-learn onClick={()=>play('practice')}>{practiced?'再练一甩':'学着甩'}</button>
+          </div>
+        </section>
       </div>
     </div>
-  )
+    {book && <Scrapbook stamps={stamps} close={closeBook}/>}
+  </main>
 }

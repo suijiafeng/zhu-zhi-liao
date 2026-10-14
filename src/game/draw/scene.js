@@ -863,7 +863,7 @@ function drawSpeedGauge(ctx, S, W, H, CX) {
   ctx.fillText(msg, gx, gy + 26)
 }
 
-function drawCicada(c, S, x, y, rot, alpha, opts = {}) {
+export function drawCicada(c, S, x, y, rot, alpha, opts = {}) {
   const scale = opts.scale ?? 1
   const pitch = opts.pitch ?? 1
   const depth = opts.depth ?? 0
