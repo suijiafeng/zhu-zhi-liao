@@ -1,3 +1,5 @@
+import ActionIcon from './ActionIcon.jsx'
+
 export default function PinchButton({ onDown, onUp }) {
   return (
     <button
@@ -17,6 +19,7 @@ export default function PinchButton({ onDown, onUp }) {
       onPointerLeave={onUp}
       onPointerCancel={onUp}
     >
+      <ActionIcon action="pinch" />
       <span className="pinch-btn__main">掐线</span>
       <span className="pinch-btn__sub">空格</span>
     </button>

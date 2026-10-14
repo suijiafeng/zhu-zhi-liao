@@ -1,5 +1,6 @@
 import { ZODIAC_IDS } from './scenarios.js'
 import { STORAGE } from './constants.js'
+import { createIdStore } from './progressStorage.js'
 
 export const STAMPS = [
   { id: 'first', icon: '🎋', name: '初登台', desc: '完整演完一场', test: () => true },
@@ -27,19 +28,9 @@ export const STAMPS = [
   },
 ]
 
-export const readStamps = () => {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE.stamps) || '[]')
-  } catch {
-    return []
-  }
-}
-
-export const saveStamps = (ids) => {
-  try {
-    localStorage.setItem(STORAGE.stamps, JSON.stringify(ids))
-  } catch {}
-}
+const stampStore = createIdStore(STORAGE.stamps, STAMPS.map(s => s.id))
+export const readStamps = stampStore.read
+export const saveStamps = stampStore.save
 
 export const awardStamps = (result, seenMods) => {
   const owned = readStamps()

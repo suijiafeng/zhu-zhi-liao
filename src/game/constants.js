@@ -4,7 +4,7 @@ export const DESIGN_H = 640
 export const ROUND_TIME = 60
 
 export const TITLES = [
-  [0, '手生的娃娃'],
+  [0, '初学小艺人'],
   [400, '巷口小能手'],
   [800, '松香老手'],
   [1400, '庙会艺人'],

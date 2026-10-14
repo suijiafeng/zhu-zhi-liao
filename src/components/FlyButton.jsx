@@ -1,3 +1,5 @@
+import ActionIcon from './ActionIcon.jsx'
+
 export default function FlyButton({ onFly }) {
   return (
     <button
@@ -10,6 +12,7 @@ export default function FlyButton({ onFly }) {
         onFly()
       }}
     >
+      <ActionIcon action="fly" />
       <span className="fly-btn__main">放飞</span>
       <span className="fly-btn__sub">F / 摇一摇</span>
     </button>

@@ -3,19 +3,12 @@ import ModeSelect from './components/ModeSelect.jsx'
 import Game from './components/Game.jsx'
 import { STORAGE } from './game/constants.js'
 import { readStamps } from './game/stamps.js'
+import { readBest } from './game/progressStorage.js'
 import { loadMutePreference, setMuted } from './audio/context.js'
-
-function readBest(key) {
-  try {
-    return Number(localStorage.getItem(key) || 0)
-  } catch {
-    return 0
-  }
-}
 
 function migrateLegacyBest() {
   try {
-    const legacy = Number(localStorage.getItem(STORAGE.legacy) || 0)
+    const legacy = readBest(STORAGE.legacy)
     const classic = readBest(STORAGE.classic)
     if (legacy > classic) {
       localStorage.setItem(STORAGE.classic, String(legacy))

@@ -1,20 +1,15 @@
 import { STORAGE } from './constants.js'
+import { MODS } from './scenarios.js'
+import { createIdStore } from './progressStorage.js'
 
 // 记录本机曾经演出过的彩头场景 id，跨局累积
-export const readSeenMods = () => {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(STORAGE.seenMods) || '[]'))
-  } catch {
-    return new Set()
-  }
-}
+const seenStore = createIdStore(STORAGE.seenMods, MODS.map(mod => mod.id))
+export const readSeenMods = () => new Set(seenStore.read())
 
 export const addSeenMod = (id) => {
   const seen = readSeenMods()
   if (seen.has(id)) return seen
   seen.add(id)
-  try {
-    localStorage.setItem(STORAGE.seenMods, JSON.stringify([...seen]))
-  } catch {}
+  seenStore.save([...seen])
   return seen
 }

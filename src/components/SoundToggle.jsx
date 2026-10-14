@@ -1,3 +1,5 @@
+import ActionIcon from './ActionIcon.jsx'
+
 export default function SoundToggle({ on, onToggle }) {
   return (
     <button
@@ -6,7 +8,8 @@ export default function SoundToggle({ on, onToggle }) {
       onClick={onToggle}
       aria-label={on ? '关闭声音' : '打开声音'}
     >
-      {on ? '声开' : '声关'}
+      <ActionIcon action="sound" muted={!on} />
+      <span>{on ? '声开' : '声关'}</span>
     </button>
   )
 }

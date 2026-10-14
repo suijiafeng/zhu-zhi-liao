@@ -12,6 +12,12 @@ function seeded(seed) {
 }
 function run(hz, mode, seconds) {
   const old = Math.random
+  // Each frame-rate run represents a separate fresh player/profile.
+  const storage = new Map()
+  globalThis.localStorage = {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+  }
   Math.random = seeded(4123)
   try {
     const S = createGameState(mode)
@@ -41,7 +47,10 @@ function run(hz, mode, seconds) {
     }
     delete S.spinQueue
     return { S, end, flyEnd, breakEnd }
-  } finally { Math.random = old }
+  } finally {
+    Math.random = old
+    delete globalThis.localStorage
+  }
 }
 test('30/60/120Hz same input, physics, events, scores, flight, snap and particles', () => {
   const mid = run(60, 'classic', 20)

@@ -88,9 +88,10 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   useEffect(() => {
     const down = (e) => {
       if (e.code === 'Space') {
-        if ((mode === 'leisure' || mode === 'practice') && e.target.closest?.('button:not(.pinch-btn)')) return
+        // Preserve native Space activation of the menu and dialog controls.
+        if (phase !== 'playing' || e.target.closest?.('button:not(.pinch-btn)')) return
         e.preventDefault()
-        if (phase === 'playing') S.pinched = true
+        S.pinched = true
       }
       if (e.code === 'KeyF') {
         e.preventDefault()
@@ -277,7 +278,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
             <div className="leisure-heading"><strong>闲甩</strong><span>{phase === 'playing' ? S.mod?.name : '不赶时间，听蝉鸣'}</span></div>
           </header>
         ) : <Hud hud={hud} best={best} />}
-        {phase !== 'practice-complete' && <SoundToggle on={soundOn} onToggle={onToggleSound} />}
+        {phase !== 'practice-complete' && phase !== 'over' && <SoundToggle on={soundOn} onToggle={onToggleSound} />}
         {phase === 'playing' && (
           <>
             <PinchButton
