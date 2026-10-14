@@ -1,9 +1,9 @@
-import { GUIDE_FADE_TICKS } from '../modes/leisure.js'
+import { GUIDE_FADE_TICKS, isLeisureSinging } from '../modes/leisure.js'
 import { practicePinchReady } from '../modes/practice.js'
 import { stepRope, ropePoints, ropeBead, toyPose } from './rope.js'
 import { clamp } from '../utils.js'
-import { inZone, breakThreshold } from '../physics.js'
-import { CAT_SCARE_HI, CAT_SCARE_LO, ROUND_TIME } from '../constants.js'
+import { inZone, breakThreshold, isQuietForNap, isScaringCat } from '../physics.js'
+import { CAT_SCARE_LO, DUET_TARGET_TICKS, ROUND_TIME } from '../constants.js'
 
 export function drawFrame(ctx, S) {
   const { w: W, h: H, cx: CX, cy: CY } = S.layout
@@ -529,8 +529,9 @@ function drawEventNPC(ctx, S) {
     if (ev.stage === 'answer') {
       ctx.fillStyle = 'rgba(0,0,0,0.15)'
       ctx.fillRect(x - 26, y + 56, 52, 6)
-      ctx.fillStyle = '#f2b632'
-      ctx.fillRect(x - 26, y + 56, 52 * clamp((ev.good || 0) / 110, 0, 1), 6)
+      const progress = clamp(ev.good / DUET_TARGET_TICKS, 0, 1)
+      ctx.fillStyle = progress === 1 ? '#5aaa5a' : '#f2b632'
+      ctx.fillRect(x - 26, y + 56, 52 * progress, 6)
     }
   } else if (ev.type === 'gust') {
     const { cx, cy } = S.layout
@@ -605,7 +606,7 @@ function drawEventNPC(ctx, S) {
     ctx.fillRect(9.4, -16.5, 1.4, 5)
     ctx.fillRect(15.4, -15.5, 1.4, 5)
     ctx.restore()
-    const scaring = S.speed >= CAT_SCARE_LO && S.broken === 0 && ev.stage === 'stalk'
+    const scaring = ev.stage === 'stalk' && isScaringCat(S)
     ctx.font = 'bold 15px sans-serif'
     ctx.textAlign = 'center'
     if (ev.stage === 'flee') ctx.fillText('逃', x - dirC * 18, y - 34)
@@ -706,7 +707,7 @@ function drawLeisureGauge(ctx, S, x, H) {
     : S.pinched ? '掐线，静下来'
     : S.leisure?.echo > 0 ? '听，树梢在回应'
     : S.leisure?.armed ? '放慢一点，听听树梢'
-    : S.speed > .12 ? '听，竹知了在鸣叫'
+    : isLeisureSinging(S) ? '听，竹知了在鸣叫'
     : '绕着竹棒慢慢甩'
   ctx.fillText(message, x, y + 25)
 }
@@ -765,7 +766,7 @@ function eventGaugeHint(S) {
   const greenGoal = S.pinched ? '松开掐线，回绿区' : '稳住绿区'
   switch (ev.type) {
     case 'nap':
-      return S.pinched || S.speed <= .1 ? '老爷爷打盹 · 保持安静' : '打盹中 · 放慢或按住掐线'
+      return isQuietForNap(S) ? '老爷爷打盹 · 保持安静' : '打盹中 · 放慢或按住掐线'
     case 'duet':
       return ev.stage === 'call' ? '野蝉起调 · 等轮到你' : `轮到你 · ${greenGoal}`
     case 'gust':
@@ -775,7 +776,8 @@ function eventGaugeHint(S) {
     case 'golden':
       return !ev.caught ? `金蝉飞过 · ${greenGoal}` : null
     case 'cat':
-      return ev.stage === 'stalk' ? '冲进橙区吓走野猫！' : null
+      if (ev.stage !== 'stalk') return null
+      return S.pinched ? '松开掐线，甩进橙区' : '冲进橙区吓走野猫！'
     default:
       return null
   }
@@ -793,7 +795,7 @@ function speedGaugeMessage(S, flyFull, widen) {
   }
   if (S.pinched) return '掐线中 · 蝉哑了'
   if (tooFast) return '太快了，线要断！'
-  if (flyFull) return '满弦！放飞 / F / 摇一摇'
+  if (flyFull) return '满弦！点放飞'
   if (inZone(S)) return S.fever > 0 ? '狂欢 ×2 · 保持绿区' : '完美节奏！保持住'
   if (S.speed > S.zone.hi + widen) return '稍慢一点，回到绿区'
   return S.speed > .035 ? '再加快一点，进入绿区' : '绕竹棒画圈甩起来'
@@ -828,7 +830,7 @@ function drawSpeedGauge(ctx, S, W, H, CX) {
   if (S.event?.type === 'cat' && S.event.stage === 'stalk') {
     ctx.strokeStyle = `rgba(242,150,50,${0.65 + 0.3 * Math.sin(S.tick * 0.25)})`
     ctx.beginPath()
-    ctx.arc(gx, gy, r, toA(CAT_SCARE_LO), toA(Math.min(CAT_SCARE_HI, breakThreshold(S))))
+    ctx.arc(gx, gy, r, toA(CAT_SCARE_LO), toA(breakThreshold(S)))
     ctx.stroke()
   }
   ctx.lineWidth = 8

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createIdStore, readBest } from '../src/game/progressStorage.js'
+import { createIdStore, readBest, saveIfNewBest } from '../src/game/progressStorage.js'
 
 test('invalid score and collection data fail safely; valid known ids are preserved', () => {
   const values = new Map()
@@ -42,4 +42,25 @@ test('storage denial or quota failure preserves progress within the open game', 
   const returned = store.read()
   returned.pop()
   assert.deepEqual(store.read(), ['first','cat','fly'])
+})
+
+test('only beating the previous best celebrates and writes a record', () => {
+  const writes = []
+  globalThis.localStorage = { setItem: (key, value) => writes.push([key, value]) }
+  try {
+    let best = 0
+    const badges = [0, 5, 5, 15, 5].map(score => {
+      const newBest = saveIfNewBest('endless', score, best)
+      if (newBest) best = score
+      return newBest
+    })
+    assert.deepEqual(badges, [false, true, false, true, false])
+    assert.deepEqual(writes, [['endless', '5'], ['endless', '15']])
+    assert.equal(saveIfNewBest('classic', 5, 0), true)
+  } finally {
+    delete globalThis.localStorage
+  }
+  // A new in-memory record still counts when storage is unavailable.
+  assert.equal(saveIfNewBest('classic', 10, 5), true)
+  assert.equal(saveIfNewBest('classic', 10, 10), false)
 })

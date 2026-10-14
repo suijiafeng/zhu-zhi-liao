@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { STAMPS } from '../src/game/stamps.js'
 import { createGameState } from '../src/game/state.js'
 import { createEventHelpers, maybeSpawnEvent, updateEvent } from '../src/game/events.js'
 import { drawFrame } from '../src/game/draw/scene.js'
@@ -8,10 +9,11 @@ import { setMuted } from '../src/audio/context.js'
 
 setMuted(true)
 
-function gauge(S) {
+function gauge(S, observe = {}) {
   let message
   const gradient = { addColorStop() {} }
   const ctx = new Proxy({
+    ...observe,
     createLinearGradient: () => gradient,
     createRadialGradient: () => gradient,
     fillText(text, _x, y) { if (y === S.layout.h - (S.mode === 'leisure' ? 93 : 92)) message = text },
@@ -116,4 +118,55 @@ test('challenge danger and broken line override event tips, while practice and l
   const leisure = createGameState('leisure')
   leisure.event = S.event
   assert.equal(gauge(leisure), '绕着竹棒慢慢甩')
+})
+
+test('a cat only reacts to the sounding toy in the orange band, including both safe edges', () => {
+  for (const mode of ['classic', 'endless']) {
+    const { S, helpers } = spawn(.75, mode)
+    S.survived = 3600
+    const upper = breakThreshold(S)
+    assert.ok(upper > .32)
+    for (const speed of [.32, upper]) {
+      S.speed = speed
+      updateEvent(S, helpers)
+    }
+    assert.equal(S.event.scare, 2)
+    for (const patch of [{ speed: .319 }, { speed: upper + .001 }, { speed: .33, pinched: true },
+      { speed: .33, broken: 1 }, { speed: .33, flight: 1 }]) {
+      Object.assign(S, { pinched: false, broken: 0, flight: 0 }, patch)
+      if (S.pinched) assert.equal(gauge(S), '松开掐线，甩进橙区')
+      if (S.speed > upper) assert.equal(gauge(S), '太快了，线要断！')
+      const before = S.event.scare
+      updateEvent(S, helpers)
+      assert.equal(S.event.scare, Math.max(0, before - .4))
+    }
+    Object.assign(S, { flight: 0, speed: .33 })
+    for (let i = 0; i < 80; i++) updateEvent(S, helpers)
+    assert.equal(S.stats.cats, 1)
+  }
+})
+
+test('duet full bar, award and stamp agree at exactly 111 green ticks', () => {
+  for (const ticks of [109, 110, 111, 112]) {
+    const { S, helpers } = spawn(.4)
+    while (S.event.stage === 'call') updateEvent(S, helpers)
+    S.speed = .2
+    for (let i = 0; i < ticks; i++) updateEvent(S, helpers)
+    S.pinched = true
+    const passed = ticks >= 111
+    const checkMeter = () => {
+      let fill
+      gauge(S, { fillRect(x, y, width, height) {
+        if (x === 34 && y === 186 && height === 6) fill = { width, color: this.fillStyle }
+      } })
+      assert.deepEqual(fill, { width: 52 * Math.min(1, ticks / 111), color: passed ? '#5aaa5a' : '#f2b632' })
+    }
+    checkMeter()
+    while (S.event.t > 1) updateEvent(S, helpers)
+    checkMeter()
+    updateEvent(S, helpers)
+    assert.equal(S.stats.duets, passed ? 1 : 0)
+    assert.equal(S.score, passed ? 250 : 0)
+    assert.equal(STAMPS.find(stamp => stamp.id === 'duet').test(S), passed)
+  }
 })

@@ -7,17 +7,23 @@ import {
   sndLightning,
   sndThunder,
 } from '../audio/sfx.js'
-import { inZone } from './physics.js'
+import { breakThreshold, inZone, isQuietForNap } from './physics.js'
 import { rollZone } from './scenarios.js'
 import { gain } from './state.js'
 
 export function stepScoring(S, { addToast, burstConfetti }) {
   if (S.flight > 0) return
 
-  const scoring = inZone(S) && S.broken === 0 && !S.pinched
+  // Keeping quiet for the sleeper is a rest in the performance, not a missed beat.
+  const resting = S.event?.type === 'nap' && isQuietForNap(S)
+  const tooFast = S.speed > breakThreshold(S)
+  const scoring = !resting && !tooFast && inZone(S) && S.broken === 0 && !S.pinched
   const { cx, cy } = S.layout
 
   if (scoring) {
+    // Reuse the usual grace for the first beat; tiny green touches do not
+    // refill it. An earned beat is still the only way to renew a streak.
+    if (S.combo === 0 && S.inZoneFrames === 0 && S.comboT === 0) S.comboT = 90
     S.inZoneFrames++
     S.crowd = clamp(S.crowd + (S.fever > 0 ? 0.1 : 0.22), 0, 100)
     const before = S.flyCharge
@@ -26,7 +32,8 @@ export function stepScoring(S, { addToast, burstConfetti }) {
       addToast('弦满了！放飞它！', true)
       sndCombo(10)
     }
-    if (S.inZoneFrames % 30 === 0) {
+    if (S.inZoneFrames === 30) {
+      S.inZoneFrames = 0
       S.combo++
       S.comboT = 90
       if (S.combo > S.maxCombo) S.maxCombo = S.combo
@@ -45,11 +52,13 @@ export function stepScoring(S, { addToast, burstConfetti }) {
       if (S.combo % 6 === 0) addToast(`${S.combo} 连拍！`, false, 'celebration')
     }
   } else {
-    S.inZoneFrames = 0
+    if (resting || S.broken || S.pinched || tooFast || S.comboT === 0) S.inZoneFrames = 0
     if (S.flyCharge < 100) S.flyCharge = clamp(S.flyCharge - 0.05, 0, 100)
     if (!S.pinched) S.crowd = clamp(S.crowd - 0.12, 0, 100)
-    if (S.comboT > 0) S.comboT--
-    else S.combo = 0
+    if (!resting) {
+      if (S.comboT > 0) S.comboT--
+      else S.combo = 0
+    }
   }
 
   if (S.fever <= 0) {

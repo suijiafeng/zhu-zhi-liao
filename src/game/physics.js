@@ -1,4 +1,4 @@
-import { BREAK_SPEED, COMBO_SHIELD_AT } from './constants.js'
+import { BREAK_SPEED, CAT_SCARE_LO, COMBO_SHIELD_AT } from './constants.js'
 import { clamp } from './utils.js'
 import { sndSnap, sndShield } from '../audio/sfx.js'
 
@@ -37,6 +37,7 @@ export function stepPhysics(S, { addToast }) {
   if (S.speed > breakAt) {
     S.tension += 0.02 * (S.mod?.snapMult ?? 1)
     if (S.tension >= 1 && S.broken === 0) {
+      S.inZoneFrames = 0
       if (S.shield) {
         S.shield = false
         S.tension = 0
@@ -77,6 +78,10 @@ export function stepPhysics(S, { addToast }) {
   }
 }
 
+export function isQuietForNap(S) {
+  return S.pinched || S.speed <= 0.1
+}
+
 export function inZone(S) {
   const widen = (S.fever > 0 ? 0.05 : 0) + (S.rosinBoost > 0 ? 0.04 : 0)
   return S.speed >= S.zone.lo - widen && S.speed <= S.zone.hi + widen
@@ -84,4 +89,11 @@ export function inZone(S) {
 
 export function breakThreshold(S) {
   return BREAK_SPEED - (S.mode === 'endless' ? Math.min(S.survived / 60 / 180, 0.06) : 0)
+}
+
+// A loud, controlled call scares the cat; pinching the string silences the toy.
+// This is independent of the device's sound setting so muted play stays fair.
+export function isScaringCat(S) {
+  return !S.pinched && !S.broken && !S.flight &&
+    S.speed >= CAT_SCARE_LO && S.speed <= breakThreshold(S)
 }

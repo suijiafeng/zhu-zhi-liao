@@ -12,6 +12,7 @@ import { classicHud } from '../game/modes/classic.js'
 import { endlessHud } from '../game/modes/endless.js'
 import { createClock, beginSpinPointer, moveSpinPointer, endSpinPointer } from '../game/clock.js'
 import { ROUND_TIME } from '../game/constants.js'
+import { canShakeToFly, motionEnabled, requiresMotionPermission } from '../game/motion.js'
 import { stepGame } from '../game/simulation.js'
 import Hud from './Hud.jsx'
 import PinchButton from './PinchButton.jsx'
@@ -20,7 +21,7 @@ import OverlayReady from './OverlayReady.jsx'
 import OverlayResult from './OverlayResult.jsx'
 import SoundToggle from './SoundToggle.jsx'
 
-export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete }) {
+export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete, touchDevice, motionPermission, onRequestMotion }) {
   const canvasRef = useRef(null)
   const wrapRef = useRef(null)
   const helpersRef = useRef(null)
@@ -110,8 +111,10 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }, [phase])
 
   useEffect(() => {
+    if (phase !== 'playing' || mode === 'leisure' || !motionEnabled(motionPermission)) return
     let lastShake = 0
     const onMotion = (e) => {
+      if (!canShakeToFly(S, phase, document.hidden)) return
       const a = e.accelerationIncludingGravity
       if (!a) return
       const mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0)
@@ -123,7 +126,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     }
     window.addEventListener('devicemotion', onMotion)
     return () => window.removeEventListener('devicemotion', onMotion)
-  }, [])
+  }, [phase, mode, motionPermission])
 
   const start = () => {
     unlockAudio()
@@ -136,14 +139,6 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     if (mode === 'practice') {
       setHud(practiceHud(S))
     } else helpers.addToast(`${mod.icon} 今日彩头：${mod.name}`, true)
-    if (
-      mode !== 'leisure' && mode !== 'practice' && !S.motionAsked &&
-      typeof DeviceMotionEvent !== 'undefined' &&
-      typeof DeviceMotionEvent.requestPermission === 'function'
-    ) {
-      S.motionAsked = true
-      DeviceMotionEvent.requestPermission().catch(() => {})
-    }
     setResult(null)
     setPhase('playing')
   }
@@ -226,8 +221,8 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
         if (end.over) {
           ended = true
           S.voice?.set(0, false)
-          setResult(end.result)
-          onGameOver(end.result)
+          const newBest = onGameOver(end.result)
+          setResult({ ...end.result, newBest })
           setPhase('over')
         }
         if (mode !== 'leisure' && (S.tick % 6 === 0 || end.over || end.practiceComplete ||
@@ -271,7 +266,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
       <canvas
         ref={canvasRef}
         className="game-canvas"
-        aria-label="绕竹棒中心画圈，空格掐线，F 放飞"
+        aria-label={touchDevice ? "绕竹棒中心画圈，点击掐线或放飞" : "绕竹棒中心画圈，空格掐线，F 放飞"}
         onPointerDown={onPtrDown}
         onPointerMove={onPtrMove}
         onPointerUp={onPtrUp}
@@ -285,7 +280,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
             <div className="leisure-heading"><strong>闲甩</strong><span>{phase === 'playing' ? S.mod?.name : '不赶时间，听蝉鸣'}</span></div>
           </header>
         ) : <Hud hud={hud} best={best} />}
-        {phase !== 'practice-complete' && phase !== 'over' && <SoundToggle on={soundOn} onToggle={onToggleSound} />}
+        {phase === 'playing' && <SoundToggle on={soundOn} onToggle={onToggleSound} />}
         {phase === 'playing' && (
           <>
             <PinchButton
@@ -301,13 +296,14 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
           </>
         )}
         {phase === 'ready' && mode !== 'practice' && (
-          <OverlayReady mode={mode} onStart={start} onBack={onBack} />
+          <OverlayReady mode={mode} onStart={start} onBack={onBack} touchDevice={touchDevice}
+            motionPermission={touchDevice && requiresMotionPermission() ? motionPermission : undefined}
+            onRequestMotion={onRequestMotion} soundOn={soundOn} onToggleSound={onToggleSound} />
         )}
         {phase === 'practice-complete' && <PracticeComplete onSelect={onSelectMode} onBack={onBack} />}
         {phase === 'over' && result && (
           <OverlayResult
             result={result}
-            best={best}
             onRetry={start}
             onBack={onBack}
           />

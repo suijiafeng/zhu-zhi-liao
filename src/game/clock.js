@@ -51,20 +51,36 @@ export function consumeSpin(S, timestamp) {
 
 // Only the finger/mouse that began the spin controls it. Very close to
 // the pivot, tiny coordinate noise produces huge angular changes.
+// Sparse samples can jump across the whole dead zone on a straight swipe.
+// As seen from the pivot, the two tangent angles delimit chords that stay
+// outside it. Only check large turns, leaving small circles at its rim intact.
+function skipsAcrossPivot(previousAngle, previousDistance, point, deadZone) {
+  const delta = Math.abs(point.angle - previousAngle)
+  const turn = Math.min(delta, 2 * Math.PI - delta)
+  return turn > Math.PI / 2 &&
+    turn > Math.acos(deadZone / previousDistance) + Math.acos(deadZone / point.distance)
+}
+
 export function beginSpinPointer(S, id, point) {
   if (S.spinPointerId != null) return false
   S.spinPointerId = id
   S.ptrActive = true
+  S.lastPtrDistance = point.distance
   S.lastPtrAngle = point.distance >= S.layout.radius * .13 ? point.angle : null
   return true
 }
 
 export function moveSpinPointer(S, id, point, timestamp) {
   if (S.spinPointerId !== id) return
-  if (S.broken || S.flight || point.distance < S.layout.radius * .13) {
+  const deadZone = S.layout.radius * .13
+  if (S.broken || S.flight || point.distance < deadZone) {
     S.lastPtrAngle = null
     return
   }
+  if (S.lastPtrAngle !== null && skipsAcrossPivot(S.lastPtrAngle, S.lastPtrDistance, point, deadZone)) {
+    S.lastPtrAngle = null
+  }
+  S.lastPtrDistance = point.distance
   queueSpin(S, point.angle, timestamp)
 }
 

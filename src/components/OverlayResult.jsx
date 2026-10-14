@@ -1,7 +1,6 @@
 import ActionIcon from './ActionIcon.jsx'
 
-export default function OverlayResult({ result, best, onRetry, onBack }) {
-  const isNew = result.score >= best && result.score > 0
+export default function OverlayResult({ result, onRetry, onBack }) {
   const s = result.stats || {}
   const mod = result.mod
   const early = result.score < 400
@@ -42,7 +41,7 @@ export default function OverlayResult({ result, best, onRetry, onBack }) {
           打盹 {s.naps || 0} · 对唱 {s.duets || 0} · 猫 {s.cats || 0} · 金蝉 {s.golden || 0} · 放飞{' '}
           {s.flights || 0} · 狂欢 {s.feverN || 0}
         </p>
-        {isNew && <p className="newbest">新纪录</p>}
+        {result.newBest && <p className="newbest">新纪录</p>}
         <div className="overlay-actions">
           <button type="button" className="btn btn-primary" onClick={onRetry}>
             <ActionIcon action="retry" />

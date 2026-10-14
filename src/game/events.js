@@ -1,8 +1,8 @@
+import { DUET_TARGET_TICKS } from './constants.js'
 import { clamp, rand } from './utils.js'
-import { inZone } from './physics.js'
+import { inZone, isQuietForNap, isScaringCat } from './physics.js'
 import { nextEventCooldown } from './scenarios.js'
 import { gain } from './state.js'
-import { CAT_SCARE_LO } from './constants.js'
 import {
   sndAngry,
   sndChime,
@@ -151,12 +151,13 @@ export function updateEvent(S, { addToast, burstConfetti }) {
 
   if (ev.type === 'nap') {
     ev.t--
-    const noisy = S.speed > 0.1 && !S.pinched
+    const noisy = !isQuietForNap(S)
     if (noisy && ev.warn-- <= 0) {
       S.event = null
       cooldown(S)
       S.crowd = clamp(S.crowd - 25, 0, 100)
       S.combo = 0
+      S.inZoneFrames = 0
       sndAngry()
       S.shake = 10
       addToast('吵醒老爷爷了！', true, 'event')
@@ -190,7 +191,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
       ev.t--
       if (inZone(S) && S.broken === 0 && !S.pinched) ev.good = (ev.good || 0) + 1
       if (ev.t <= 0) {
-        const ok = (ev.good || 0) > 110
+        const ok = ev.good >= DUET_TARGET_TICKS
         S.event = null
         cooldown(S)
         if (ok) {
@@ -246,8 +247,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
       const x0 = ev.fromLeft ? -24 : w + 24
       const target = ev.fromLeft ? cx - 55 : cx + 55
       ev.px = x0 + (target - x0) * (1 - ev.t / 300)
-      const scaring = S.speed >= CAT_SCARE_LO && S.broken === 0
-      if (scaring) ev.scare += 1
+      if (isScaringCat(S)) ev.scare += 1
       else ev.scare = Math.max(0, ev.scare - 0.4)
       if (ev.scare >= 80) {
         ev.stage = 'flee'
@@ -270,6 +270,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
           S.brokenN++
         }
         S.combo = 0
+        S.inZoneFrames = 0
         S.crowd = clamp(S.crowd - 20, 0, 100)
         sndSnap()
         sndMeow()

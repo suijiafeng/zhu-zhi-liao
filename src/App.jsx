@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ModeSelect from './components/ModeSelect.jsx'
 import Game from './components/Game.jsx'
 import { STORAGE } from './game/constants.js'
 import { readStamps } from './game/stamps.js'
-import { readBest } from './game/progressStorage.js'
+import { readBest, saveIfNewBest } from './game/progressStorage.js'
 import { loadMutePreference, setMuted } from './audio/context.js'
+import { createMotionPermissionRequest, hasTouchInput } from './game/motion.js'
 
 function migrateLegacyBest() {
   try {
@@ -24,6 +25,9 @@ export default function App() {
   const [stamps, setStamps] = useState([])
   const [soundOn, setSoundOn] = useState(true)
   const [practiced, setPracticed] = useState(false)
+  const [motionPermission, setMotionPermission] = useState('idle')
+  const motionRequestRef = useRef(null)
+  if (!motionRequestRef.current) motionRequestRef.current = createMotionPermissionRequest(setMotionPermission)
 
   useEffect(() => {
     migrateLegacyBest()
@@ -40,20 +44,12 @@ export default function App() {
   }
 
   const handleGameOver = ({ score, mode: m, stampIds }) => {
-    if (m === 'endless') {
-      if (score > bestEndless) {
-        setBestEndless(score)
-        try {
-          localStorage.setItem(STORAGE.endless, String(score))
-        } catch {}
-      }
-    } else if (m === 'classic' && score > bestClassic) {
-      setBestClassic(score)
-      try {
-        localStorage.setItem(STORAGE.classic, String(score))
-      } catch {}
-    }
     if (stampIds) setStamps(stampIds)
+    if (m !== 'classic' && m !== 'endless') return false
+    const endless = m === 'endless'
+    const newBest = saveIfNewBest(STORAGE[m], score, endless ? bestEndless : bestClassic)
+    if (newBest) (endless ? setBestEndless : setBestClassic)(score)
+    return newBest
   }
 
   const toggleSound = () => {
@@ -86,6 +82,9 @@ export default function App() {
             setPracticed(true)
             try { localStorage.setItem('zzl_practiced', '1') } catch {}
           }}
+          touchDevice={hasTouchInput()}
+          motionPermission={motionPermission}
+          onRequestMotion={motionRequestRef.current}
           soundOn={soundOn}
           onToggleSound={toggleSound}
         />

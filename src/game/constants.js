@@ -28,4 +28,6 @@ export const BREAK_SPEED = 0.42
 export const COMBO_SHIELD_AT = 8
 /** 野猫吓退橙区：快而不至于断线 */
 export const CAT_SCARE_LO = 0.32
-export const CAT_SCARE_HI = BREAK_SPEED
+
+// Both the duet meter and the award use valid, unpinched green-zone ticks.
+export const DUET_TARGET_TICKS = 111

@@ -32,3 +32,30 @@ test('center motion and re-entry do not produce angle jump',()=>{
  consumeSpin(S,36)
  assert.ok(Math.abs(S.speed-.009)<1e-10)
 })
+
+test('straight swipes across the pivot cannot masquerade as half a turn between samples', () => {
+  for (const direction of [-1, 1]) {
+    const S = createGameState()
+    beginSpinPointer(S, 9, point(0, 60))
+    // Slightly off-centre, not an exact diameter. Neither sample is inside.
+    moveSpinPointer(S, 9, point(direction * 3.04, 34), 10)
+    consumeSpin(S, 10)
+    assert.equal(S.speed, 0)
+    moveSpinPointer(S, 9, point(direction * 3.14, 34), 20)
+    consumeSpin(S, 20)
+    assert.ok(Math.abs(S.speed - .009) < 1e-10)
+  }
+})
+
+test('sparse arcs clear of the pivot and small circles at its rim keep their gain', () => {
+  for (const [radius, delta, steps] of [[80, 2.5, 1], [16, Math.PI / 9, 18]]) {
+    const S = createGameState()
+    beginSpinPointer(S, 1, point(0, radius))
+    for (let i = 1; i <= steps; i++) {
+      const a = i * delta
+      moveSpinPointer(S, 1, point(Math.atan2(Math.sin(a), Math.cos(a)), radius), i)
+    }
+    consumeSpin(S, steps)
+    assert.ok(Math.abs(S.speed - steps * delta * .09) < 1e-10)
+  }
+})

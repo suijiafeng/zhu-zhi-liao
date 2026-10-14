@@ -6,6 +6,7 @@ export default function FlyButton({ onFly }) {
       type="button"
       className="fly-btn"
       aria-label="放飞"
+      onClick={(e) => { if (e.detail === 0) onFly() }}
       onPointerDown={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -14,7 +15,7 @@ export default function FlyButton({ onFly }) {
     >
       <ActionIcon action="fly" />
       <span className="fly-btn__main">放飞</span>
-      <span className="fly-btn__sub">F / 摇一摇</span>
+      <span className="fly-btn__sub">F</span>
     </button>
   )
 }

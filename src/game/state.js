@@ -72,6 +72,7 @@ export function createGameState(mode = 'classic') {
   return {
     ...baseRoundFields(mode),
     lastPtrAngle: null,
+    lastPtrDistance: 0,
     ptrActive: false,
     spinPointerId: null,
     spinQueue: [],
@@ -85,7 +86,6 @@ export function createGameState(mode = 'classic') {
     crowdFaces: createCrowdFaces(),
     toasts: [],
     voice: null,
-    motionAsked: false,
     layout: {
       w: DESIGN_W,
       h: DESIGN_H,
@@ -147,6 +147,7 @@ export function tryFly(S, { addToast, burstConfetti }) {
   if (S.flight > 0 || S.flyCharge < 100 || S.broken > 0) return false
   const bonus = gain(S, 500)
   S.flight = 170
+  S.inZoneFrames = 0
   S.flyCharge = 0
   S.speed = 0
   S.trail = []

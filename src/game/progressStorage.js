@@ -8,6 +8,14 @@ export function readBest(key) {
   }
 }
 
+// Decide once, before replacing the old score. The result screen uses this
+// same decision even if persistence is unavailable or React updates the HUD.
+export function saveIfNewBest(key, score, previousBest) {
+  if (!(score > previousBest)) return false
+  try { localStorage.setItem(key, String(score)) } catch {}
+  return true
+}
+
 export function createIdStore(key, knownIds) {
   const valid = new Set(knownIds)
   const normalize = (value) => Array.isArray(value)
