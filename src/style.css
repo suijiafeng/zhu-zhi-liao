@@ -881,6 +881,40 @@ body,
   .pinch-btn__main, .fly-btn__main { font-size:16px; }
 }
 
+/* Keep the practice controls circular when browser minimum font sizes grow.
+   lh follows the actual font metrics, including a minimum size set in Chrome. */
+@supports (width: 1lh) {
+  @media (pointer: fine), (pointer: none) {
+    .game-shell--practice {
+      --practice-action-size: max(76px, 5.25lh);
+      --practice-action-bottom: 88px;
+    }
+    .game-shell--practice :is(.pinch-btn, .fly-btn) {
+      font-size: 12px;
+      width: var(--practice-action-size);
+      height: var(--practice-action-size);
+      bottom: calc(var(--practice-action-bottom) + var(--safe-bottom));
+      white-space: nowrap;
+    }
+    .game-shell--practice .sound-toggle {
+      bottom: calc(var(--practice-action-bottom) + var(--practice-action-size) + 12px + var(--safe-bottom));
+    }
+    @media (min-width: 900px) {
+      .game-shell--practice .pinch-btn {
+        width: max(88px, 5.25lh);
+        height: max(88px, 5.25lh);
+        bottom: calc(var(--practice-action-bottom) + 8px + var(--safe-bottom));
+      }
+    }
+    /* Larger controls need extra room below the instruction on short screens. */
+    @media (max-height: 400px) {
+      .game-shell--practice {
+        --practice-action-bottom: max(56px, calc(164px - var(--practice-action-size)));
+      }
+    }
+  }
+}
+
 /* Keep the two familiar end-of-round actions easy to identify by shape. */
 .result-overlay .overlay-actions .btn {
   display:flex;

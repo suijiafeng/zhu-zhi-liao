@@ -75,6 +75,7 @@ export function createGameState(mode = 'classic') {
     ptrActive: false,
     spinPointerId: null,
     spinQueue: [],
+    reducedMotion: false,
     visualSeed: 0x726564,
     waves: [],
     notes: [],

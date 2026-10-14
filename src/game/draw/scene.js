@@ -9,7 +9,7 @@ export function drawFrame(ctx, S) {
   const { w: W, h: H, cx: CX, cy: CY } = S.layout
 
   ctx.save()
-  if (S.shake > 0) {
+  if (S.shake > 0 && !S.reducedMotion) {
     ctx.translate(S.shakeX || 0, S.shakeY || 0)
   }
 
@@ -39,7 +39,7 @@ export function drawFrame(ctx, S) {
     drawCrowd(ctx, S, W, H)
   }
 
-  if (S.flash > 0) {
+  if (S.flash > 0 && !S.reducedMotion) {
     ctx.fillStyle = `rgba(255,255,240,${clamp(S.flash * 0.55, 0, 0.7)})`
     ctx.fillRect(0, 0, W, H)
   }
@@ -117,7 +117,7 @@ function drawBackground(ctx, S, W, H) {
   const g = ctx.createLinearGradient(0, 0, 0, H)
 
   if (S.fever > 0) {
-    g.addColorStop(0, `hsl(${(S.tick * 2) % 360}, 45%, 82%)`)
+    g.addColorStop(0, S.reducedMotion ? '#f8d7a7' : `hsl(${(S.tick * 2) % 360}, 45%, 82%)`)
     g.addColorStop(1, '#e8d2a0')
   } else if (bg && S.mod?.bg2) {
     const prog =
@@ -199,7 +199,7 @@ function drawBackground(ctx, S, W, H) {
     ctx.stroke()
     const paper = ctx.createLinearGradient(-16, 0, 16, 0)
     if (feverT > 0) {
-      const hue = (S.tick * 3 + i * 90) % 360
+      const hue = S.reducedMotion ? 32 : (S.tick * 3 + i * 90) % 360
       paper.addColorStop(0, `hsl(${hue},58%,39%)`)
       paper.addColorStop(.4, `hsl(${hue},77%,62%)`)
       paper.addColorStop(1, `hsl(${hue},62%,37%)`)
@@ -242,7 +242,40 @@ function drawBackground(ctx, S, W, H) {
 
 // A light ink wash below the clear playing space: distant rooflines
 // and paving meet at a low horizon, leaving the toy and speed gauge legible.
+// The lower market scene depends only on layout and its light/dark palette.
+// Keep one transparent, device-pixel layer per live canvas; animated layers
+// and the full background gradient continue to be drawn every frame.
+const marketCache = new WeakMap()
 function drawMarketDepth(ctx, S, W, H) {
+  const { width, height } = ctx.canvas ?? {}
+  if (typeof OffscreenCanvas !== 'function' || !width || !height) {
+    drawMarketPaths(ctx, S, W, H)
+    return
+  }
+  const dark = !!S.mod?.dark
+  let entry = marketCache.get(ctx)
+  if (!entry || entry.width !== width || entry.height !== height ||
+      entry.W !== W || entry.H !== H || entry.dark !== dark) {
+    const sy = height / H
+    const top = Math.max(0, Math.floor((H * .68 - 110) * sy))
+    entry = { width, height, W, H, dark, sheet: null, y: top / sy, h: (height - top) / sy }
+    marketCache.set(ctx, entry)
+    try {
+      const sheet = new OffscreenCanvas(width, height - top)
+      const paint = sheet.getContext('2d')
+      if (paint) {
+        paint.setTransform(width / W, 0, 0, sy, 0, -top)
+        drawMarketPaths(paint, S, W, H)
+        entry.sheet = sheet
+      }
+    } catch {
+      // Unavailable or memory-constrained canvas: retain the vector path.
+    }
+  }
+  if (entry.sheet) ctx.drawImage(entry.sheet, 0, entry.y, W, entry.h)
+  else drawMarketPaths(ctx, S, W, H)
+}
+function drawMarketPaths(ctx, S, W, H) {
   const dark = !!S.mod?.dark
   const horizon = H * .68
   const left = W * .24, right = W * .76

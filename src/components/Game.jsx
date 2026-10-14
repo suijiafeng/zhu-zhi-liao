@@ -131,9 +131,8 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     if (!S.voice) S.voice = createCicadaVoice()
     const helpers = createEventHelpers(S)
     helpersRef.current = helpers
-    if (S.practice || S.leisure) {
-      (S.practice || S.leisure).reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    }
+    S.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (S.practice || S.leisure) (S.practice || S.leisure).reducedMotion = S.reducedMotion
     if (mode === 'practice') {
       setHud(practiceHud(S))
     } else helpers.addToast(`${mod.icon} 今日彩头：${mod.name}`, true)
@@ -150,10 +149,13 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }
 
   useEffect(() => {
-    if (mode !== 'practice' && mode !== 'leisure') return
     if (mode === 'practice') start()
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const syncMotion = () => { (S.practice || S.leisure).reducedMotion = motion.matches }
+    const syncMotion = () => {
+      S.reducedMotion = motion.matches
+      if (S.practice || S.leisure) (S.practice || S.leisure).reducedMotion = S.reducedMotion
+    }
+    syncMotion()
     motion.addEventListener?.('change', syncMotion)
     return () => motion.removeEventListener?.('change', syncMotion)
   }, [])
