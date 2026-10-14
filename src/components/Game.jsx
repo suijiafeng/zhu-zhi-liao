@@ -131,8 +131,10 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     if (!S.voice) S.voice = createCicadaVoice()
     const helpers = createEventHelpers(S)
     helpersRef.current = helpers
+    if (S.practice || S.leisure) {
+      (S.practice || S.leisure).reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    }
     if (mode === 'practice') {
-      S.practice.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       setHud(practiceHud(S))
     } else helpers.addToast(`${mod.icon} 今日彩头：${mod.name}`, true)
     if (
@@ -148,10 +150,10 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }
 
   useEffect(() => {
-    if (mode !== 'practice') return
-    start()
+    if (mode !== 'practice' && mode !== 'leisure') return
+    if (mode === 'practice') start()
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const syncMotion = () => { if (S.practice) S.practice.reducedMotion = motion.matches }
+    const syncMotion = () => { (S.practice || S.leisure).reducedMotion = motion.matches }
     motion.addEventListener?.('change', syncMotion)
     return () => motion.removeEventListener?.('change', syncMotion)
   }, [])
@@ -209,6 +211,8 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     let ended = false
     const tick = (timestamp) => {
       if (ended) return false
+      const pinchStep = S.practice?.step === 3
+      const hadPinchProgress = pinchStep && S.practice.steady > 0
       const end = stepGame(S, helpers, timestamp, phase === 'playing')
       if (phase === 'playing') {
         if (end.practiceComplete) {
@@ -224,7 +228,8 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
           onGameOver(end.result)
           setPhase('over')
         }
-        if (mode !== 'leisure' && (S.tick % 6 === 0 || end.over || end.practiceComplete)) {
+        if (mode !== 'leisure' && (S.tick % 6 === 0 || end.over || end.practiceComplete ||
+          (pinchStep && (S.pinched || hadPinchProgress || S.practice.step !== 3)))) {
           setHud(mode === 'practice' ? practiceHud(S) : mode === 'classic' ? classicHud(S) : endlessHud(S))
         }
       }
@@ -282,6 +287,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
         {phase === 'playing' && (
           <>
             <PinchButton
+              practice={mode === 'practice' && hud.step === 3 ? hud : undefined}
               onDown={() => {
                 S.pinched = true
               }}

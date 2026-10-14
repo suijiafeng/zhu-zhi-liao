@@ -803,7 +803,19 @@ body,
 .practice-progress { width: min(130px,60%); height: 4px; background:rgba(255,248,234,.30); overflow:hidden; border-radius:4px; margin-top:3px; }
 .practice-progress i { display:block; height:100%; background:#d9e7ab; border-radius:4px; }
 .practice-exit { position:absolute; right:calc(10px + var(--safe-right)); top:calc(10px + var(--safe-top)); min-height:44px; padding:0 10px; border:0; border-radius:10px; color:#fff8ea; background:rgba(42,36,24,.6); pointer-events:auto; font-size:12px; cursor:pointer; }
-.practice-step-3 .pinch-btn { box-shadow:0 0 0 4px #e2b565,0 8px 20px rgba(0,0,0,.2); }
+/* Step four's existing ring follows actual, contiguous simulation progress. */
+.practice-step-3 .pinch-btn::after {
+  --pinch-ring: #a99168;
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(#527c47 0 var(--pinch-progress, 0%), var(--pinch-ring) var(--pinch-progress, 0%) 100%);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  pointer-events: none;
+}
+.practice-step-3 .pinch-btn[data-practice-ready="true"]::after { --pinch-ring: #e2b565; }
+.practice-step-3 .pinch-btn[data-practice-held="true"] { background: var(--lantern); }
 .practice-choices { display:grid; gap:8px; margin:14px 0; }
 .practice-choices button { display:grid; text-align:left; gap:3px; border:1px solid rgba(80,55,20,.2); color:var(--bamboo-deep); background:rgba(255,250,238,.7); border-radius:10px; padding:9px 13px; min-height:56px; cursor:pointer; }
 .practice-choices strong { font-family:var(--font-display); font-size:21px; font-weight:400; }
@@ -816,6 +828,7 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .practice-entry, .practice-choices button { transition:none; }
   .practice-step-3 .pinch-btn, .game-shell--practice .fly-btn { animation:none; }
+  .practice-step-3 .pinch-btn { transition:none; transform:none; }
 }
 
 /* Keep controls reachable on touch screens and compact browser viewports. */

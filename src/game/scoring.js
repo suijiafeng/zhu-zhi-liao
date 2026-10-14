@@ -42,7 +42,7 @@ export function stepScoring(S, { addToast, burstConfetti }) {
         s: pts,
         fever: S.fever > 0,
       })
-      if (S.combo % 6 === 0) addToast(`${S.combo} 连拍！`)
+      if (S.combo % 6 === 0) addToast(`${S.combo} 连拍！`, false, 'celebration')
     }
   } else {
     S.inZoneFrames = 0

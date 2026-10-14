@@ -14,6 +14,10 @@ export function newPractice() {
   return { step: 0, steady: 0, faster: false, launched: false, reducedMotion: false }
 }
 
+export function practicePinchReady(S) {
+  return !S.broken && S.speed > .035
+}
+
 export function practiceHud(S) {
   const p = S.practice
   const step = Math.min(p.step, PRACTICE_STEPS.length - 1)
@@ -24,6 +28,8 @@ export function practiceHud(S) {
     : clamp(S.flyCharge / 100, 0, 1)
   return {
     mode: 'practice', step, progress, faster: p.faster,
+    pinchReady: step === 3 && practicePinchReady(S),
+    pinched: step === 3 && S.pinched,
     fly: step === 4 && S.flyCharge >= 100 && !S.flight && !S.broken,
     launched: p.launched,
   }
@@ -63,7 +69,7 @@ export function stepPractice(S, { addToast }) {
       if (p.steady >= 18) next('找回节奏，手感正好！')
     }
   } else if (p.step === 3) {
-    p.steady = S.pinched && S.speed > .035 ? p.steady + 1 : 0
+    p.steady = S.pinched && practicePinchReady(S) ? p.steady + 1 : 0
     if (p.steady >= 16) next('安静了，松手继续')
   } else if (p.step === 4) {
     if (S.flight > 0) {

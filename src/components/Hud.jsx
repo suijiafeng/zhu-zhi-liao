@@ -2,7 +2,7 @@ export default function Hud({ hud, best }) {
   return (
     <header className={`hud ${hud.fever ? 'hud--fever' : ''}`}>
       <div className="hud-item">
-        <span className="hud-label">得分</span>
+        <span className="hud-label">得分{hud.combo > 15 ? ` · ${hud.combo}连拍` : ''}</span>
         <span className="hud-value">
           {hud.score}
           {hud.combo >= 2 ? ` ×${Math.min(hud.combo, 15)}` : ''}

@@ -3,13 +3,19 @@
 const LISTEN_TICKS = 90
 const REPLY_TICKS = 100
 const COOLDOWN_TICKS = 480
+export const GUIDE_FADE_TICKS = 12
 
 export function newLeisure() {
-  return { steady: 0, armed: false, echo: 0, cooldown: 0 }
+  return { steady: 0, armed: false, echo: 0, cooldown: 0, guide: GUIDE_FADE_TICKS, reducedMotion: false }
 }
 
 export function stepLeisure(S, onReply) {
   const L = S.leisure
+  // A tap isn't a spin. Once effective motion begins, finish fading even
+  // after the player slows down; a fresh session starts with the hint again.
+  if (L.guide > 0 && (S.speed >= .018 || L.guide < GUIDE_FADE_TICKS)) {
+    L.guide = L.reducedMotion ? 0 : L.guide - 1
+  }
   if (L.echo > 0) L.echo--
   if (L.cooldown > 0) L.cooldown--
   if (S.broken > 0) {

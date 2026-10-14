@@ -45,7 +45,7 @@ export function stepPhysics(S, { addToast }) {
         S.stats.shields++
         sndShield()
         S.shake = 8
-        addToast('护盾挡下断线！', true)
+        addToast('护盾挡下断线！', true, 'danger')
       } else {
         S.broken = 70
         S.speed = 0
@@ -55,7 +55,7 @@ export function stepPhysics(S, { addToast }) {
         S.crowd = clamp(S.crowd - 30, 0, 100)
         if (S.mode !== 'leisure') sndSnap()
         S.shake = 14
-        addToast('甩太猛，线断了！', true)
+        addToast('甩太猛，线断了！', true, 'danger')
       }
     }
   } else {
@@ -64,7 +64,7 @@ export function stepPhysics(S, { addToast }) {
 
   if (S.broken > 0) {
     S.broken--
-    if (S.broken === 0 && (S.mode === 'leisure' || S.mode === 'practice')) addToast('重新系上，慢慢甩')
+    if (S.broken === 0 && (S.mode === 'leisure' || S.mode === 'practice')) addToast('重新系上，慢慢甩', false, 'danger')
   }
 
   if (S.flight > 0) {

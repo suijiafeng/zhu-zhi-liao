@@ -1,3 +1,5 @@
+import { GUIDE_FADE_TICKS } from '../modes/leisure.js'
+import { practicePinchReady } from '../modes/practice.js'
 import { stepRope, ropePoints, ropeBead, toyPose } from './rope.js'
 import { clamp } from '../utils.js'
 import { inZone, breakThreshold } from '../physics.js'
@@ -21,7 +23,12 @@ export function drawFrame(ctx, S) {
     ctx.stroke()
   })
   drawEventNPC(ctx, S)
-  if (S.mode === 'practice' && S.practice?.step === 0 && S.speed < .035) drawPracticeGuide(ctx, S)
+  if (S.mode === 'practice' && ((S.practice?.step === 0 && S.speed < .035) ||
+    (S.practice?.step === 3 && !S.broken && !practicePinchReady(S)))) {
+    drawSpinGuide(ctx, S, S.practice.reducedMotion)
+  } else if (S.mode === 'leisure' && S.leisure.guide > 0) {
+    drawSpinGuide(ctx, S, S.leisure.reducedMotion, S.leisure.guide / GUIDE_FADE_TICKS)
+  }
   if (S.flight > 0) drawFlight(ctx, S)
   else drawToy(ctx, S)
   if (S.mode === 'leisure') {
@@ -610,19 +617,22 @@ function drawEventNPC(ctx, S) {
   }
 }
 
-function drawPracticeGuide(ctx, S) {
+function drawSpinGuide(ctx, S, reducedMotion, alpha = 1) {
   const { cx, cy, radius } = S.layout
   const r = radius * .80
-  const a = S.practice.reducedMotion ? -.55 : -Math.PI / 2 + S.tick * .048
+  const a = reducedMotion ? -.55 : -Math.PI / 2 + S.tick * .048
   ctx.save()
-  ctx.strokeStyle = 'rgba(61,107,69,.32)'
+  ctx.globalAlpha = alpha
+  const dark = !!S.mod?.dark
+  const arrow = dark ? '#e8dda7' : '#567f54'
+  ctx.strokeStyle = dark ? 'rgba(232,221,167,.40)' : 'rgba(61,107,69,.32)'
   ctx.lineWidth = 2
   ctx.setLineDash([5, 7])
   ctx.beginPath()
   ctx.arc(cx, cy, r, 0, Math.PI * 2)
   ctx.stroke()
   ctx.setLineDash([])
-  ctx.strokeStyle = '#567f54'
+  ctx.strokeStyle = arrow
   ctx.lineWidth = 3.2
   ctx.lineCap = 'round'
   ctx.beginPath()
@@ -631,7 +641,7 @@ function drawPracticeGuide(ctx, S) {
   const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a)
   ctx.translate(x, y)
   ctx.rotate(a + Math.PI / 2)
-  ctx.fillStyle = '#567f54'
+  ctx.fillStyle = arrow
   ctx.beginPath()
   ctx.moveTo(5, 0)
   ctx.lineTo(-7, -6)
@@ -715,6 +725,47 @@ function drawLeisureEcho(ctx, S, W, H) {
   ctx.restore()
 }
 
+// Keep the current event's objective next to the meter players are watching.
+function eventGaugeHint(S) {
+  const ev = S.event
+  if (!ev) return null
+  const greenGoal = S.pinched ? '松开掐线，回绿区' : '稳住绿区'
+  switch (ev.type) {
+    case 'nap':
+      return S.pinched || S.speed <= .1 ? '老爷爷打盹 · 保持安静' : '打盹中 · 放慢或按住掐线'
+    case 'duet':
+      return ev.stage === 'call' ? '野蝉起调 · 等轮到你' : `轮到你 · ${greenGoal}`
+    case 'gust':
+      return ev.active ? (S.pinched ? '阵风中 · 保持掐线' : '阵风来了 · 按住掐线') : null
+    case 'rosin':
+      return !ev.got ? `松香出现 · ${greenGoal}` : null
+    case 'golden':
+      return !ev.caught ? `金蝉飞过 · ${greenGoal}` : null
+    case 'cat':
+      return ev.stage === 'stalk' ? '冲进橙区吓走野猫！' : null
+    default:
+      return null
+  }
+}
+
+function speedGaugeMessage(S, flyFull, widen) {
+  const challenge = S.mode === 'classic' || S.mode === 'endless'
+  const tooFast = S.speed > breakThreshold(S)
+  if (S.flight > 0 && (!challenge || (!tooFast && !S.broken))) return '飞天表演中——哇！'
+  if (S.broken > 0) return '线断了，正在重新系线'
+  if (challenge && tooFast) return '太快了，线要断！'
+  if (challenge) {
+    const hint = eventGaugeHint(S)
+    if (hint) return hint
+  }
+  if (S.pinched) return '掐线中 · 蝉哑了'
+  if (tooFast) return '太快了，线要断！'
+  if (flyFull) return '满弦！放飞 / F / 摇一摇'
+  if (inZone(S)) return S.fever > 0 ? '狂欢 ×2 · 保持绿区' : '完美节奏！保持住'
+  if (S.speed > S.zone.hi + widen) return '稍慢一点，回到绿区'
+  return S.speed > .035 ? '再加快一点，进入绿区' : '绕竹棒画圈甩起来'
+}
+
 function drawSpeedGauge(ctx, S, W, H, CX) {
   const dark = !!S.mod?.dark
   const gx = CX
@@ -773,25 +824,7 @@ function drawSpeedGauge(ctx, S, W, H, CX) {
   ctx.font = '13px "PingFang SC", sans-serif'
   ctx.textAlign = 'center'
   ctx.fillStyle = dark ? '#dccda4' : '#6b5836'
-  const msg = S.flight > 0
-    ? '飞天表演中——哇！'
-    : S.broken > 0
-      ? '线断了，正在重新系线'
-      : S.pinched
-        ? '掐线中 · 蝉哑了'
-        : S.speed > breakThreshold(S)
-          ? '太快了，线要断！'
-          : S.event?.type === 'cat' && S.event.stage === 'stalk'
-            ? '冲进橙区吓走野猫！'
-            : flyFull
-              ? '满弦！放飞 / F / 摇一摇'
-              : inZone(S)
-                ? S.fever > 0 ? '狂欢 ×2 · 保持绿区' : '完美节奏！保持住'
-                : S.speed > S.zone.hi + widen
-                  ? '稍慢一点，回到绿区'
-                  : S.speed > 0.035
-                    ? '再加快一点，进入绿区'
-                    : '绕竹棒画圈甩起来'
+  const msg = speedGaugeMessage(S, flyFull, widen)
   ctx.fillText(msg, gx, gy + 26)
 }
 

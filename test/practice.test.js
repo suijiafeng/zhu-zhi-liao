@@ -29,3 +29,20 @@ test('practice does not enter regular scoring, events or result persistence',()=
  for(let n=0;n<7200;n++)assert.equal(stepGame(S,helpers,n*1000/60,true).over,false)
  assert.equal(S.timeLeft,3600);assert.equal(S.score,0);assert.equal(S.event,null)
 })
+
+
+test('pinch guidance reflects contiguous valid simulation ticks, not elapsed pressing time',()=>{
+ const S=createGameState('practice'), helpers=createEventHelpers(S)
+ S.practice.step=3
+ const run=(speed,held,n)=>{S.speed=speed;S.pinched=held;for(let i=0;i<n;i++)stepPractice(S,helpers);return practiceHud(S)}
+ let hud=run(.035,true,30);assert.equal(hud.step,3);assert.equal(hud.pinchReady,false);assert.equal(hud.pinched,true);assert.equal(hud.progress,0)
+ hud=run(.12,false,20);assert.equal(hud.pinchReady,true);assert.equal(hud.pinched,false);assert.equal(hud.progress,0)
+ hud=run(.12,true,4);assert.equal(hud.progress,4/16)
+ hud=run(.12,false,1);assert.equal(hud.progress,0);assert.equal(hud.pinched,false)
+ hud=run(.12,true,7);assert.equal(hud.progress,7/16)
+ hud=run(.03,true,1);assert.equal(hud.progress,0);assert.equal(hud.pinchReady,false)
+ hud=run(.12,true,15);assert.equal(hud.step,3);assert.equal(hud.progress,15/16)
+ S.broken=2;hud=run(.12,true,1);assert.equal(hud.progress,0);assert.equal(hud.pinchReady,false)
+ S.broken=0;hud=run(.12,true,15);assert.equal(hud.step,3)
+ hud=run(.12,true,1);assert.equal(hud.step,4);assert.equal(hud.pinchReady,false);assert.equal(hud.pinched,false)
+})
