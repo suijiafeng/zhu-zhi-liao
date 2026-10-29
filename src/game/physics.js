@@ -1,4 +1,4 @@
-import { BREAK_SPEED, CAT_SCARE_LO, COMBO_SHIELD_AT } from './constants.js'
+import { BREAK_SPEED, CAT_SCARE_LO } from './constants.js'
 import { clamp } from './utils.js'
 import { sndSnap, sndShield } from '../audio/sfx.js'
 
@@ -22,7 +22,7 @@ export function stepPhysics(S, { addToast }) {
   if (S.flash < 0.05) S.flash = 0
 
   const gustBoost = S.event?.type === 'gust' && S.event.active ? S.event.force : 0
-  if (gustBoost > 0 && !S.pinched) {
+  if (gustBoost > 0 && !S.pinched && !S.flight) {
     S.speed = Math.max(S.speed, gustBoost)
   }
 
@@ -72,19 +72,23 @@ export function stepPhysics(S, { addToast }) {
     S.flight--
     if (S.flight === 0) addToast('重新系上，接着甩！')
   }
-
-  if (S.combo >= COMBO_SHIELD_AT && !S.shield && S.broken === 0) {
-    S.shield = true
-  }
 }
 
 export function isQuietForNap(S) {
   return S.pinched || S.speed <= 0.1
 }
 
-export function inZone(S) {
+export function zoneBounds(S) {
   const widen = (S.fever > 0 ? 0.05 : 0) + (S.rosinBoost > 0 ? 0.04 : 0)
-  return S.speed >= S.zone.lo - widen && S.speed <= S.zone.hi + widen
+  return {
+    lo: Math.max(0, S.zone.lo - widen),
+    hi: Math.min(S.zone.hi + widen, breakThreshold(S)),
+  }
+}
+
+export function inZone(S) {
+  const { lo, hi } = zoneBounds(S)
+  return S.speed >= lo && S.speed <= hi
 }
 
 export function breakThreshold(S) {

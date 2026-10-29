@@ -1,3 +1,4 @@
+import { COMBO_SHIELD_AT } from './constants.js'
 import { clamp, rand } from './utils.js'
 import {
   beep,
@@ -36,6 +37,8 @@ export function stepScoring(S, { addToast, burstConfetti }) {
       S.inZoneFrames = 0
       S.combo++
       S.comboT = 90
+      // 护盾只随新的一拍发放，抵消断线后剩下的连拍不能直接补盾。
+      if (S.combo >= COMBO_SHIELD_AT) S.shield = true
       if (S.combo > S.maxCombo) S.maxCombo = S.combo
       const mult = S.fever > 0 ? 2 : 1
       const pts = gain(S, 5 * Math.min(S.combo, 15) * mult)

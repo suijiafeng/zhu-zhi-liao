@@ -138,7 +138,7 @@ test('a cat only reacts to the sounding toy in the orange band, including both s
       if (S.speed > upper) assert.equal(gauge(S), '太快了，线要断！')
       const before = S.event.scare
       updateEvent(S, helpers)
-      assert.equal(S.event.scare, Math.max(0, before - .4))
+      assert.equal(S.event.scare, S.flight ? before : Math.max(0, before - .4))
     }
     Object.assign(S, { flight: 0, speed: .33 })
     for (let i = 0; i < 80; i++) updateEvent(S, helpers)

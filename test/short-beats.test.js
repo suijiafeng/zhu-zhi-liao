@@ -44,6 +44,33 @@ test('steady green scoring and established grace are unchanged', () => {
   assert.deepEqual([S.combo, S.comboT, S.inZoneFrames], [0, 0, 0])
 })
 
+test('a shield is earned on the eighth beat and only replenished by a new qualifying beat', () => {
+  for (const streak of [8, 16, 21]) {
+    const { S, helpers, frames } = round()
+    frames(8 * 30 - 1)
+    assert.equal(S.shield, false)
+    frames(1)
+    assert.equal(S.shield, true)
+    frames((streak - 8) * 30)
+    const score = S.score
+    S.speed = .48
+    S.tension = .999
+    stepPhysics(S, helpers)
+    const remaining = Math.floor(streak / 2)
+    assert.deepEqual([S.shield, S.combo, S.stats.shields, S.brokenN], [false, remaining, 1, 0])
+
+    S.speed = 0
+    stepPhysics(S, helpers)
+    assert.equal(S.shield, false)
+    assert.equal(S.score, score)
+    const needed = Math.max(1, 8 - remaining)
+    frames(needed * 30 - 1)
+    assert.equal(S.shield, false)
+    frames(1)
+    assert.deepEqual([S.shield, S.combo], [true, remaining + needed])
+  }
+})
+
 test('tiny, sparse green touches cannot keep rearming first-grace or farm points', () => {
   const { S, frames } = round()
   for (let i = 0; i < 30; i++) { frames(1); frames(90, .15) }
