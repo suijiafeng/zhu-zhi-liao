@@ -39,16 +39,8 @@ export function stepGame(S, helpers, timestamp, playing) {
     w.life--
   })
   S.waves = S.waves.filter((w) => w.life > 0)
-  S.notes.forEach((n) => {
-    n.y += n.vy
-    n.life--
-  })
-  S.notes = S.notes.filter((n) => n.life > 0)
-  S.toasts.forEach((t) => {
-    t.y -= 0.5
-    t.life--
-  })
-  S.toasts = S.toasts.filter((t) => t.life > 0)
+  S.notes = S.notes.filter(n => --n.life > 0)
+  S.toasts = S.toasts.filter(t => --t.life > 0)
   S.confetti.forEach((c) => {
     c.x += c.vx
     c.y += c.vy
