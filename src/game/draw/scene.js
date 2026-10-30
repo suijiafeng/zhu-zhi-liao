@@ -1,4 +1,5 @@
 import { stepRope } from './rope.js'
+import { guideTurn } from '../physics.js'
 import { clamp, visualRand } from '../utils.js'
 import { drawBackground, drawScenery, stepScenery } from './scenery.js'
 import { drawEventNPC, drawLeisureEcho } from './visitors.js'
@@ -71,7 +72,10 @@ export function stepScene(S) {
   } else if (S.broken <= 0) {
     // Keep the projected orbit centred even when the phone rotates.
     // A little angular drag makes acceleration and pinching visible.
-    const phase = S.angle - S.speed * .65
+    const phase = S.angle - S.speed * S.direction * .65
+    if (!S.reducedMotion && !S.pinched && (S.practice || S.leisure?.guide || S.speed < .1)) {
+      S.guideAngle += S.direction * guideTurn(S)
+    }
     const x = Math.cos(phase) * orbitX
     const y = Math.sin(phase) * orbitY
     S.cicVX = x - S.cicX

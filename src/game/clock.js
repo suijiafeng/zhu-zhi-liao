@@ -1,9 +1,11 @@
+import { SPIN_GAIN } from './constants.js'
+
 export const STEP_MS = 1000 / 60
 const MAX_STEPS = 6
 
 // The simulation uses the original 60Hz units. A stalled page may catch up six
 // ticks at most; it never fast-forwards a whole round on returning to the tab.
-export function createClock(now) {
+export function createClock(now, onSkip) {
   let elapsed = 0
   let cursor = now
   let previous = now
@@ -17,6 +19,7 @@ export function createClock(now) {
       previous = now
       const bounded = Math.min(delta, MAX_STEPS * STEP_MS)
       cursor += delta - bounded
+      if (delta > bounded) onSkip?.(cursor)
       elapsed += bounded
       while (elapsed + 1e-7 >= STEP_MS) {
         elapsed -= STEP_MS
@@ -44,15 +47,34 @@ export function queueSpin(S, angle, timestamp) {
     let delta = angle - S.lastPtrAngle
     if (delta > Math.PI) delta -= 2 * Math.PI
     if (delta < -Math.PI) delta += 2 * Math.PI
-    S.spinQueue.push({ timestamp, gain: Math.abs(delta) * 0.09 })
+    const direction = Math.sign(delta)
+    if (!direction) return
+    // Hold the last extremum through small reversals. A deliberate turn
+    // still gets the whole arc, including the part inside this tolerance.
+    const slop = Math.min(.12, 4 / S.lastPtrDistance)
+    if (direction === -S.lastPtrDirection && Math.abs(delta) < slop) return
+    S.lastPtrDirection = direction
+    S.spinQueue.push({ timestamp, delta })
+  } else {
+    S.lastPtrDirection = 0
   }
   S.lastPtrAngle = angle
+}
+
+export function discardSkippedSpin(S, cutoff) {
+  S.spinQueue = S.spinQueue.filter(sample => sample.timestamp > cutoff)
+  if (!S.spinQueue.length) S.lastPtrAngle = null
 }
 
 export function consumeSpin(S, timestamp) {
   let count = 0
   while (count < S.spinQueue.length && S.spinQueue[count].timestamp <= timestamp + 1e-7) {
-    if (!S.broken && !S.flight) S.speed += S.spinQueue[count].gain
+    const { delta } = S.spinQueue[count]
+    if (!S.broken && !S.flight) {
+      // Keep momentum through mid-spin corrections, even if the hand reverses.
+      if (S.speed < .035) S.direction = Math.sign(delta)
+      S.speed += Math.abs(delta) * SPIN_GAIN
+    }
     count++
   }
   if (count) S.spinQueue.splice(0, count)
@@ -78,6 +100,7 @@ export function beginSpinPointer(S, id, point) {
   if (S.spinPointerId != null) return false
   S.spinPointerId = id
   S.ptrActive = true
+  S.lastPtrDirection = 0
   S.lastPtrDistance = point.distance
   S.lastPtrAngle = point.distance >= DEAD_ZONE ? point.angle : null
   return true

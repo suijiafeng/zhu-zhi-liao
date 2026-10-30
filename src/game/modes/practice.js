@@ -21,17 +21,18 @@ export function practicePinchReady(S) {
 export function practiceHud(S) {
   const p = S.practice
   const step = Math.min(p.step, PRACTICE_STEPS.length - 1)
+  const launched = p.launched || S.flight > 0
   const progress = step === 0 ? clamp(p.steady / 12, 0, 1)
     : step === 1 ? clamp(p.steady / 120, 0, 1)
     : step === 2 ? p.faster ? clamp(.55 + p.steady / 40, 0, 1) : clamp((S.speed - .26) / .08, 0, .5)
     : step === 3 ? clamp(p.steady / 16, 0, 1)
-    : clamp(S.flyCharge / 100, 0, 1)
+    : launched ? 1 : clamp(S.flyCharge / 100, 0, 1)
   return {
     mode: 'practice', step, progress, faster: p.faster,
     pinchReady: step === 3 && practicePinchReady(S),
     pinched: step === 3 && S.pinched,
     fly: step === 4 && S.flyCharge >= 100 && !S.flight && !S.broken,
-    launched: p.launched,
+    launched,
   }
 }
 
