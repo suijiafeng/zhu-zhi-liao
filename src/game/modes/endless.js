@@ -1,4 +1,3 @@
-import { getTitle } from '../constants.js'
 import { baseHud } from './hud.js'
 import { finishResult } from './classic.js'
 
@@ -11,7 +10,7 @@ export function endlessTickEnd(S) {
       result: finishResult(S, {
         mode: 'endless',
         survived: Math.floor(S.survived / 60),
-        reason: '断线收工',
+        reason: S.breakReason || '断线',
       }),
     }
   }

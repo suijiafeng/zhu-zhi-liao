@@ -1,5 +1,5 @@
 import { clamp, visualRand } from './utils.js'
-import { COMBO_SHIELD_AT, FEVER_TICKS } from './constants.js'
+import { BEAT_TICKS, COMBO_SHIELD_AT, FEVER_TICKS } from './constants.js'
 import {
   beep,
   sndCombo,
@@ -29,22 +29,22 @@ export function stepScoring(S, { addToast, burstConfetti }) {
     const before = S.flyCharge
     S.flyCharge = clamp(S.flyCharge + (S.fever > 0 ? 0.4 : 0.22), 0, 100)
     if (before < 100 && S.flyCharge >= 100) {
-      addToast('弦满了！放飞它！', true)
       sndCombo(10)
     }
-    if (S.inZoneFrames === 30) {
+    if (S.inZoneFrames === BEAT_TICKS) {
       S.inZoneFrames = 0
       S.combo++
       S.comboT = 90
       // 护盾只随新的一拍发放，抵消断线后剩下的连拍不能直接补盾。
-      if (S.combo >= COMBO_SHIELD_AT) S.shield = true
+      const shieldEarned = !S.shield && S.combo >= COMBO_SHIELD_AT
+      if (shieldEarned) S.shield = true
       if (S.combo > S.maxCombo) S.maxCombo = S.combo
       const mult = S.fever > 0 ? 2 : 1
       const pts = gain(S, 5 * Math.min(S.combo, 15) * mult)
       S.score += pts
-      sndCombo(S.combo)
-      S.notes.push({ life: 50, s: pts })
-      if (S.combo % 6 === 0) addToast(`${S.combo} 连拍！`, false, 'celebration')
+      sndCombo(S.combo, shieldEarned)
+      S.notes.push({ life: 50, s: pts, shieldEarned })
+      if (S.combo % 6 === 0) addToast(`${S.combo} 连击`, false, 'celebration')
     }
   } else {
     if (resting || S.broken || S.pinched || tooFast || S.comboT === 0) S.inZoneFrames = 0
@@ -69,11 +69,11 @@ export function stepScoring(S, { addToast, burstConfetti }) {
         if (S.zone.hi - S.zone.lo - narrow >= 0.08) S.zone.hi -= narrow
         else S.zone.hi = S.zone.lo + 0.08
       }
-      addToast('节奏变了，跟上！')
+      addToast('绿区换位置了')
     }
   } else {
     S.fever--
-    if (S.fever === 0) addToast('狂欢结束，稳住节奏')
+    if (S.fever === 0) addToast('狂欢结束')
   }
 
   const feverAt = S.mod?.feverThreshold ?? 100
@@ -89,7 +89,7 @@ export function stepScoring(S, { addToast, burstConfetti }) {
     sndFanfare()
     S.shake = 10
     burstConfetti(50)
-    addToast('哇声一片！狂欢 ×2', true)
+    addToast('满场喝彩', true)
     S.crowdFaces.forEach((f) => {
       f.jump = visualRand(S, 14, 24)
       f.wa = 40
