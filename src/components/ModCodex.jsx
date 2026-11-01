@@ -10,21 +10,19 @@ export default function ModCodex({ seen }) {
           <details className="collection-group" key={key} open={index === 0}>
             <summary>
               {label}
-              <span>已遇 {count} / {mods.length}</span>
+              <span>已遇 {count}/{mods.length}</span>
             </summary>
             <ul className="collection-list">
-              {mods.map(({ id, name, icon, desc, mult }) => {
+              {mods.map(({ id, name, desc, mult }) => {
                 const collected = seen.has(id)
                 return (
                   <li className="collection-entry" key={id} data-collected={collected}>
-                    <span className="collection-emblem" aria-hidden="true">{icon}</span>
-                    <div>
-                      <div className="collection-name">
-                        <strong>{name}</strong>
-                        <span>{collected ? '已遇' : '未遇'} · ×{mult}</span>
-                      </div>
-                      <p>{desc.split('· 得分')[0].trim()}</p>
+                    <div className="collection-name">
+                      <strong>{name}</strong>
+                      {collected && <span>已遇</span>}
+                      {mult > 1 && <span>得分 ×{mult}</span>}
                     </div>
+                    <p>{desc}</p>
                   </li>
                 )
               })}
