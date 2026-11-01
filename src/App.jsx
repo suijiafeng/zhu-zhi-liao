@@ -64,11 +64,11 @@ export default function App() {
     <div className="app-root">
       {screen === 'select' ? (
         <ModeSelect
-          bestClassic={bestClassic}
-          bestEndless={bestEndless}
           stamps={stamps}
           onSelect={handleSelect}
           practiced={practiced}
+          soundOn={soundOn}
+          onToggleSound={toggleSound}
         />
       ) : (
         <Game

@@ -18,7 +18,7 @@ export function stepGame(S, helpers, timestamp, playing) {
     stepPhysics(S, helpers)
     S.voice?.set(S.broken > 0 || S.flight > 0 ? 0 : Math.min(S.speed * 2, 1), S.pinched, S.angle)
     if (S.mode === 'practice') {
-      end.practiceComplete = stepPractice(S, helpers)
+      end.practiceComplete = stepPractice(S)
     } else if (S.mode === 'leisure') {
       stepLeisure(S, () => {
         S.echoStop?.()

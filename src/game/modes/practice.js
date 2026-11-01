@@ -3,11 +3,11 @@ import { clamp } from '../utils.js'
 import { sndCombo, sndCrowdWa } from '../../audio/sfx.js'
 
 export const PRACTICE_STEPS = [
-  { title: '让竹知了唱起来', detail: '按住画面，沿竹棒中心画圈' },
-  { title: '已经会叫啦！', detail: '稍快一点，绿区稳住两秒，听观众叫好' },
-  { title: '不是越快越好', detail: '冲到橙区，再慢回绿区 · 红区会断线' },
-  { title: '掐线，就安静了', detail: '仍在转动时，按住掐线按钮' },
-  { title: '让竹知了飞一回', detail: '松手，稳住绿区 · 亮起放飞按钮后点它' },
+  '按住画面，绕竹棒画圈',
+  '在绿区保持 2 秒',
+  '甩进橙区',
+  '掐线消音',
+  '蓄力放飞',
 ]
 
 export function newPractice() {
@@ -38,21 +38,20 @@ export function practiceHud(S) {
 
 // Teaching is independent from all three regular game modes: no score,
 // countdown, random events, stamps, or changes to challenge difficulty.
-export function stepPractice(S, { addToast }) {
+export function stepPractice(S) {
   const p = S.practice
   const green = inZone(S) && !S.pinched && !S.broken
   if (S.broken > 0) {
     p.steady = 0
     return false
   }
-  const next = (message) => {
+  const next = () => {
     p.step++
     p.steady = 0
-    if (message) addToast(message)
   }
   if (p.step === 0) {
     p.steady = S.speed >= .035 && !S.pinched ? p.steady + 1 : 0
-    if (p.steady >= 12) next('听，它唱起来了！')
+    if (p.steady >= 12) next()
   } else if (p.step === 1) {
     p.steady = green ? p.steady + 1 : 0
     if (green) S.crowd = clamp(S.crowd + .35, 0, 100)
@@ -62,16 +61,16 @@ export function stepPractice(S, { addToast }) {
       f.jump = 9
       sndCombo(p.steady / 30)
     }
-    if (p.steady >= 120) { sndCrowdWa(); next('好节奏！观众叫好') }
+    if (p.steady >= 120) { sndCrowdWa(); next() }
   } else if (p.step === 2) {
     if (S.speed > S.zone.hi + .035) p.faster = true
     if (p.faster) {
       p.steady = green ? p.steady + 1 : 0
-      if (p.steady >= 18) next('找回节奏，手感正好！')
+      if (p.steady >= 18) next()
     }
   } else if (p.step === 3) {
     p.steady = S.pinched && practicePinchReady(S) ? p.steady + 1 : 0
-    if (p.steady >= 16) next('安静了，松手继续')
+    if (p.steady >= 16) next()
   } else if (p.step === 4) {
     if (S.flight > 0) {
       p.launched = true
