@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { unlockAudio } from '../audio/context.js'
 import { createCicadaVoice } from '../audio/cicadaVoice.js'
 import { sndFly, stopEffects } from '../audio/sfx.js'
-import { createGameState, resetRound, tryFly, updateLayout } from '../game/state.js'
+import { createGameState, resetRound, tryFly } from '../game/state.js'
 import { createEventHelpers } from '../game/events.js'
 import { drawFrame } from '../game/draw/scene.js'
 import { isNightScene } from '../game/draw/lighting.js'
@@ -11,8 +11,8 @@ import { classicHud } from '../game/modes/classic.js'
 import { endlessHud } from '../game/modes/endless.js'
 import { practiceHud } from '../game/modes/practice.js'
 import { pauseLeisure } from '../game/modes/leisure.js'
-import { createClock, discardSkippedSpin, sampleTime, beginSpinPointer, moveSpinPointer, endSpinPointer } from '../game/clock.js'
-import { canShakeToFly, motionEnabled, requiresMotionPermission } from '../game/motion.js'
+import { createClock, discardSkippedSpin } from '../game/clock.js'
+import { canShakeToFly, requiresMotionPermission } from '../game/motion.js'
 import { stepGame } from '../game/simulation.js'
 import Landscape from './Landscape.jsx'
 import { Icon } from './Icon.jsx'
@@ -22,19 +22,15 @@ import PinchButton from './PinchButton.jsx'
 import FlyButton from './FlyButton.jsx'
 import OverlayReady from './OverlayReady.jsx'
 import OverlayResult from './OverlayResult.jsx'
-import SoundToggle from './SoundToggle.jsx'
+import PauseMenu from './PauseMenu.jsx'
+import { useGameCanvas } from './useGameCanvas.js'
+import { useGameInput } from './useGameInput.js'
 import './gamePaper.css'
 
 function readHud(S) {
   if (S.practice) return practiceHud(S)
   if (S.leisure) return { mode: 'leisure' }
   return S.mode === 'classic' ? classicHud(S) : endlessHud(S)
-}
-
-function mapPointer({ clientX, clientY }, rect, { w, h, cx, cy }) {
-  const dx = (clientX - rect.left) * w / rect.width - cx
-  const dy = (clientY - rect.top) * h / rect.height - cy
-  return { angle: Math.atan2(dy, dx), distance: Math.hypot(dx, dy) }
 }
 
 function stopSound(S) {
@@ -57,107 +53,22 @@ function keepDialogFocus(e) {
   }
 }
 
-function PauseMenu({ mode, hud, onResume, onRestart, onBack, soundOn, onToggleSound }) {
-  return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" aria-describedby={mode !== 'leisure' ? 'pause-note' : undefined}>
-      <div className="overlay-card pause-card">
-        <div className="dialog-heading">
-          <h2 id="pause-title">已暂停</h2>
-          <SoundToggle on={soundOn} onToggle={onToggleSound} />
-        </div>
-        {mode === 'classic' || mode === 'endless' ? (
-          <p className="pause-status">
-            得分 {hud.score} · {mode === 'classic' ? '剩余' : '存活'} {hud.time} 秒
-          </p>
-        ) : null}
-        {mode !== 'leisure' && <p id="pause-note">重开或退出会丢失本局进度</p>}
-        <div className="overlay-actions">
-          <button type="button" className="btn btn-primary" autoFocus onClick={onResume}>继续游戏</button>
-          <button type="button" className="btn btn-ghost" onClick={onRestart}>重新开始</button>
-          <button type="button" className="btn btn-ghost" onClick={onBack}>{mode === 'practice' ? '退出练习' : '返回首页'}</button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete, touchDevice, motionPermission, onRequestMotion }) {
-  const canvasRef = useRef(null)
-  const wrapRef = useRef(null)
-  const loadedRef = useRef(false)
-  const pinches = useRef(new Set())
   const stateRef = useRef(null)
   if (!stateRef.current) stateRef.current = createGameState(mode)
   const S = stateRef.current
   const helpers = useMemo(() => createEventHelpers(S), [S])
   const [phase, setPhase] = useState(S.practice || S.leisure ? 'playing' : 'ready')
   const [hud, setHud] = useState(() => readHud(S))
-  const [pinched, setPinched] = useState(false)
   const [result, setResult] = useState(null)
   const isNight = isNightScene(S.mod)
 
   // Stop pending input and animation callbacks immediately, before React commits.
   const currentPhase = useRef(phase)
   const changePhase = (next) => {
-    setPinched(false)
     currentPhase.current = next
     setPhase(next)
   }
-
-  const releaseInputs = () => {
-    const canvas = canvasRef.current
-    const id = S.spinPointerId
-    if (id != null) {
-      endSpinPointer(S, id)
-      if (canvas?.hasPointerCapture?.(id)) canvas.releasePointerCapture(id)
-    }
-    S.spinQueue = []
-    pinches.current.clear()
-    S.pinched = false
-  }
-
-  const holdPinch = (source) => {
-    if (currentPhase.current !== 'playing') return
-    pinches.current.add(source)
-    S.pinched = true
-    setPinched(true)
-  }
-
-  const releasePinch = (source) => {
-    if (!pinches.current.delete(source)) return
-    S.pinched = pinches.current.size > 0
-    setPinched(S.pinched)
-  }
-
-  const onPtrDown = (e) => {
-    if (currentPhase.current !== 'playing' || e.button !== 0) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    if (!beginSpinPointer(S, e.pointerId, mapPointer(e, rect, S.layout))) return
-    e.preventDefault()
-    unlockAudio()
-    e.currentTarget.focus({ preventScroll: true })
-    try {
-      e.currentTarget.setPointerCapture?.(e.pointerId)
-    } catch {
-      // Pointer leave/up also releases an uncaptured gesture.
-    }
-  }
-
-  const onPtrMove = (e) => {
-    if (currentPhase.current !== 'playing' || S.spinPointerId !== e.pointerId) return
-    e.preventDefault()
-    const rect = e.currentTarget.getBoundingClientRect()
-    const batch = e.nativeEvent.getCoalescedEvents?.()
-    const samples = batch?.length ? batch : [e]
-    const now = performance.now()
-    const latest = samples[samples.length - 1].timeStamp
-    for (const sample of samples) {
-      const time = sampleTime(sample.timeStamp, latest, now)
-      moveSpinPointer(S, e.pointerId, mapPointer(sample, rect, S.layout), time)
-    }
-  }
-
-  const onPtrUp = (e) => endSpinPointer(S, e.pointerId)
 
   const doFly = () => {
     if (!canShakeToFly(S, currentPhase.current, document.hidden)) return
@@ -167,7 +78,18 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     }
   }
 
-  const pause = () => {
+  const { canvasRef, wrapRef, loadedRef, refreshLandscape } = useGameCanvas(S, changePhase)
+  const { pinched, holdPinch, releasePinch, releaseInputs, canvasEvents } = useGameInput({
+    S, canvasRef, phase, currentPhase, motionPermission, onFly: doFly, onEscape,
+  })
+
+  function onEscape() {
+    if (phase === 'playing') pause()
+    else if (phase === 'paused') resume()
+    else if (phase === 'ready') onBack()
+  }
+
+  function pause() {
     if (currentPhase.current !== 'playing') return
     changePhase('paused')
     releaseInputs()
@@ -175,7 +97,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     setHud(readHud(S))
   }
 
-  const resume = () => {
+  function resume() {
     if (currentPhase.current !== 'paused' || document.hidden) return
     unlockAudio()
     changePhase('playing')
@@ -220,90 +142,6 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
       stopEffects()
     }
   }, [soundOn])
-
-  useEffect(() => {
-    const down = (e) => {
-      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.key === 'Escape' && !e.repeat) {
-        if (phase === 'playing') pause()
-        else if (phase === 'paused') resume()
-        else if (phase === 'ready') onBack()
-        return
-      }
-      if (phase !== 'playing') return
-      if (e.code === 'Space') {
-        if (e.target.closest?.('button:not(.pinch-btn)')) return
-        e.preventDefault()
-        if (!e.repeat) holdPinch('Space')
-      }
-      if (e.code === 'KeyF' && !e.repeat) {
-        e.preventDefault()
-        doFly()
-      }
-    }
-    const up = (e) => {
-      if (e.code === 'Space') releasePinch('Space')
-    }
-    window.addEventListener('keydown', down)
-    window.addEventListener('keyup', up)
-    return () => {
-      window.removeEventListener('keydown', down)
-      window.removeEventListener('keyup', up)
-    }
-  }, [phase])
-
-  useEffect(() => {
-    if (phase !== 'playing' || S.leisure || !motionEnabled(motionPermission)) return
-    let lastShake = 0
-    const onMotion = (e) => {
-      if (!canShakeToFly(S, currentPhase.current, document.hidden)) return
-      const a = e.accelerationIncludingGravity
-      if (!a) return
-      const mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0)
-      const now = performance.now()
-      if (mag > 28 && now - lastShake > 900) {
-        lastShake = now
-        doFly()
-      }
-    }
-    window.addEventListener('devicemotion', onMotion)
-    return () => window.removeEventListener('devicemotion', onMotion)
-  }, [phase, motionPermission])
-
-  useEffect(() => {
-    const wrap = wrapRef.current
-    const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
-    if (!ctx) {
-      changePhase('unavailable')
-      return
-    }
-    let previousSize
-    const syncSize = () => {
-      const vw = wrap.clientWidth
-      const vh = wrap.clientHeight
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const size = `${vw}x${vh}@${dpr}`
-      if (!vw || !vh || size === previousSize) return
-      previousSize = size
-      const layout = updateLayout(S, vw, vh)
-      const scale = Math.min(dpr, 4096 / Math.max(vw, vh), Math.sqrt(8_000_000 / (vw * vh)))
-      canvas.width = Math.max(1, Math.floor(vw * scale))
-      canvas.height = Math.max(1, Math.floor(vh * scale))
-      ctx.setTransform(canvas.width / layout.w, 0, 0, canvas.height / layout.h, 0, 0)
-      S.lastPtrAngle = null
-      S.spinQueue = []
-      drawFrame(ctx, S, loadedRef.current)
-    }
-    syncSize()
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(syncSize) : null
-    ro?.observe(wrap)
-    window.addEventListener('resize', syncSize)
-    return () => {
-      ro?.disconnect()
-      window.removeEventListener('resize', syncSize)
-    }
-  }, [])
 
   useEffect(() => {
     if (phase !== 'playing') return
@@ -373,12 +211,6 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     }
   }, [phase])
 
-  // The landscape may finish loading while the simulation is stopped.
-  const refreshLandscape = () => {
-    const ctx = canvasRef.current?.getContext('2d')
-    if (ctx) drawFrame(ctx, S, loadedRef.current)
-  }
-
   return (
     <div className={`game-shell ${isNight ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}
       onLoad={refreshLandscape} onError={refreshLandscape}>
@@ -391,13 +223,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
           aria-hidden={phase !== 'playing'}
           aria-label={touchDevice ? '按住画面，绕竹棒画圈' : S.leisure
             ? '绕竹棒画圈，空格掐线，Esc 暂停' : '绕竹棒画圈，空格掐线，F 放飞，Esc 暂停'}
-          onPointerDown={onPtrDown}
-          onPointerMove={onPtrMove}
-          onPointerUp={onPtrUp}
-          onPointerCancel={onPtrUp}
-          onLostPointerCapture={onPtrUp}
-          onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) onPtrUp(e) }}
-          onContextMenu={(e) => e.preventDefault()}
+          {...canvasEvents}
         />
       </div>
       <div className="ui-chrome" onKeyDown={keepDialogFocus}>
