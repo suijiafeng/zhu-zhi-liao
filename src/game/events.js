@@ -210,16 +210,20 @@ export function updateEvent(S, { addToast, burstConfetti }) {
     }
   } else if (ev.type === 'gust') {
     ev.t--
-    if (ev.t <= 90) ev.active = false
-    if (ev.t <= 0) {
+    if (S.broken) ev.snapped = true
+    if (ev.active && ev.t <= 90) {
+      ev.active = false
+      ev.braced = S.pinched && !ev.snapped
+    }
+    if (ev.recovered || ev.t <= 0) {
       S.event = null
       cooldown(S)
-      if (S.broken === 0) {
-        const bonus = gain(S, 120)
+      if (!ev.snapped) {
+        const bonus = gain(S, ev.recovered ? 220 : 120)
         S.score += bonus
         S.stats.gusts++
         sndSuccess()
-        addToast(`扛过阵风 +${bonus}`, true, 'event')
+        addToast(`${ev.recovered ? '借风起拍' : '扛过阵风'} +${bonus}`, true, 'event')
       }
     }
   } else if (ev.type === 'rosin') {

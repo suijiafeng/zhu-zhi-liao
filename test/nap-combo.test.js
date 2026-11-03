@@ -30,11 +30,14 @@ for (const pinched of [true, false]) {
     const { S, frames } = round()
     S.pinched = pinched
     S.speed = pinched ? .24 : .1
+    S.crowd = 20
     S.rosinBoost = 180 // widened green zone includes the natural-quiet boundary at .1
     S.inZoneFrames = 29
     frames(239)
+    assert.equal(S.crowd, 20)
     assert.deepEqual([S.combo, S.comboT, S.inZoneFrames, S.score], [12, 65, 0, 0])
     frames(1)
+    assert.equal(S.crowd, 35)
     assert.equal(S.event, null)
     assert.deepEqual([S.combo, S.comboT, S.stats.naps, S.score], [12, 65, 1, 150])
     S.pinched = false

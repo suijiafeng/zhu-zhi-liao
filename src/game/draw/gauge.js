@@ -1,4 +1,4 @@
-import { CAT_SCARE_LO, DUET_TARGET_TICKS } from '../constants.js'
+import { BEAT_TICKS, CAT_SCARE_LO, DUET_TARGET_TICKS } from '../constants.js'
 import { isLeisureSinging } from '../modes/leisure.js'
 import { practicePinchReady } from '../modes/practice.js'
 import { breakThreshold, inZone, isQuietForNap, isScaringCat, zoneBounds } from '../physics.js'
@@ -170,7 +170,9 @@ function eventHint(S) {
         ? ['先听三声', 1 - ev.calls / 3]
         : [`接唱 · ${green}`, ev.good / DUET_TARGET_TICKS]
     case 'gust':
-      return ev.active ? [S.pinched ? '先别松开' : '按住掐线', (ev.t - 90) / 60] : null
+      if (ev.active) return [S.pinched ? '先别松开' : '按住掐线', (ev.t - 90) / 60]
+      if (!ev.braced || ev.snapped) return null
+      return [S.pinched ? '松开掐线' : '借风 · 绿区一拍', S.inZoneFrames / BEAT_TICKS]
     case 'rosin':
       return !ev.got ? [`蹭松香 · ${green}`, ev.t / 220] : null
     case 'golden':
