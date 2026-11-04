@@ -1,4 +1,5 @@
 import { visualRand } from './utils.js'
+import { swingAxes } from './swing.js'
 import { newPractice } from './modes/practice.js'
 import { newLeisure } from './modes/leisure.js'
 import { DESIGN_W, DESIGN_H, FLIGHT_TICKS, ROUND_TIME } from './constants.js'
@@ -14,18 +15,21 @@ export function createCrowdFaces() {
 function makeLayout(w, h) {
   const portrait = w < h
   const orbitX = Math.min(w * (portrait ? .312 : .266), h * .49)
+  const cy = Math.min(Math.round(h * (portrait ? .41 : .37)), h - 398)
+  const toyWidth = Math.min(w * (portrait ? .277 : .174), h * .28, orbitX * .9)
+  // 给自然悬垂的竹蝉留出一个身位，最低点不碰扇形仪表。
+  const hangLength = Math.min(orbitX * 1.08, (h - 228 - cy - toyWidth * .36) / .95)
   return {
-    w, h, cx: w / 2, cy: Math.round(h * (portrait ? .41 : .385)),
+    w, h, cx: w / 2, cy, hangLength, toyWidth,
     radius: Math.min(DESIGN_W, w, h) * .3,
     orbitX, orbitY: Math.min(h * .135, orbitX * .76),
-    toyWidth: Math.min(w * (portrait ? .277 : .174), h * .28, orbitX * .9),
   }
 }
 
 function baseRoundFields(mode, mod, layout) {
-  const angle = -.76
-  const cicX = Math.cos(angle) * layout.orbitX
-  const cicY = Math.sin(angle) * layout.orbitY
+  const angle = Math.PI * .38
+  const cicX = Math.cos(angle) * layout.hangLength * .9
+  const cicY = Math.sin(angle) * layout.hangLength * .9
   const m = mod || (mode === 'practice' ? MODS[0] : pickMod())
   return {
     mode,
@@ -37,6 +41,7 @@ function baseRoundFields(mode, mod, layout) {
     guideAngle: -Math.PI / 2,
     lastPtrDirection: 0,
     speed: 0,
+    hand: null,
     pinched: false,
     tension: 0,
     broken: 0,
@@ -81,6 +86,7 @@ function baseRoundFields(mode, mod, layout) {
     flight: 0,
     caughtAt: 0,
     rope: null,
+    swing: null,
     cicX,
     cicY,
     cicVX: 0,
@@ -140,8 +146,10 @@ export function updateLayout(S, viewW, viewH) {
   const old = S.layout
   if (old.w === w && old.h === h) return old
   const layout = makeLayout(w, h)
-  for (const key of ['cicX', 'cicVX']) S[key] *= layout.orbitX / old.orbitX
-  for (const key of ['cicY', 'cicVY']) S[key] *= layout.orbitY / old.orbitY
+  const before = swingAxes(S, old)
+  const after = swingAxes(S, layout)
+  for (const key of ['cicX', 'cicVX']) S[key] *= after.rx / before.rx
+  for (const key of ['cicY', 'cicVY']) S[key] *= after.ry / before.ry
   // A rotation also changes the world coordinates of airborne effects and visitors.
   for (const particle of [...S.trail, ...S.scenery, ...S.confetti]) {
     particle.x *= w / old.w

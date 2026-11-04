@@ -3,6 +3,8 @@ import { GUIDE_FADE_TICKS, isLeisureSinging } from '../modes/leisure.js'
 import { practicePinchReady } from '../modes/practice.js'
 import { breakThreshold, inZone, isQuietForNap, isScaringCat } from '../physics.js'
 import { clamp } from '../utils.js'
+import { swingAxes } from '../swing.js'
+import { rodPose } from '../rod.js'
 import { isNightScene } from './lighting.js'
 
 const TAU = Math.PI * 2
@@ -75,7 +77,11 @@ function orbitColor(S, danger) {
 export function drawOrbit(ctx, S) {
   const { cx, cy, orbitX: rx, orbitY: ry } = S.layout
   const danger = S.speed > breakThreshold(S)
-  const phase = Math.atan2(S.cicY / ry, S.cicX / rx)
+  const axes = swingAxes(S)
+  const { dx, dy } = rodPose(S)
+  const x = (S.cicX - dx) / axes.rx
+  const y = (S.cicY - dy) / axes.ry
+  const phase = Math.atan2(y, x)
   const tick = S.reducedMotion ? 0 : S.tick
   const aura = orbitColor(S, danger)
   const intensity = clamp(S.speed / .14, 0, 1) * (S.pinched ? .15 : 1)
@@ -97,12 +103,14 @@ export function drawOrbit(ctx, S) {
   ctx.stroke()
 
   // Draw the short arc behind the toy, whichever way it started.
-  const span = (.88 + Math.min(.38, S.speed) * 4) * intensity
+  const radius = Math.hypot(x, y)
+  const direction = Math.sign(S.swing?.rate || S.direction)
+  const span = radius < .1 ? 0 : (.88 + Math.min(.38, S.speed) * 4) * intensity * axes.orbit
   for (let i = -1; i <= 1 && span > 0; i++) {
     const offset = i * 3
-    const from = phase - S.direction * span * (i ? .78 : 1)
+    const from = phase - direction * span * (i ? .78 : 1)
     ctx.beginPath()
-    ctx.ellipse(0, 0, rx + offset, ry + offset, 0, from, phase, S.direction < 0)
+    ctx.ellipse(dx, dy, axes.rx * radius + offset, axes.ry * radius + offset, 0, from, phase, direction < 0)
     ctx.strokeStyle = i ? aura : '#fffdeb'
     ctx.globalAlpha = intensity * (i ? .86 : .95)
     ctx.lineWidth = i ? 2.4 : 3
@@ -116,14 +124,14 @@ export function drawOrbit(ctx, S) {
     chevrons(ctx, rx, ry, a + Math.PI, S.direction)
   }
   ctx.shadowBlur = 0
-  if (!S.reducedMotion && !S.pinched && intensity > 0) {
+  if (!S.reducedMotion && !S.pinched && span > 0) {
     const sparks = S.fever ? 36 : 18
     for (let i = 0; i < sparks; i++) {
       const age = (i / sparks + tick * .017) % 1
-      const t = phase - S.direction * age * span
+      const t = phase - direction * age * span
       const spread = (6 + age * 18) * Math.sin(i * 17.3)
-      const x = Math.cos(t) * (rx + spread)
-      const y = Math.sin(t) * (ry + spread)
+      const x = dx + Math.cos(t) * (axes.rx * radius + spread)
+      const y = dy + Math.sin(t) * (axes.ry * radius + spread)
       ctx.globalAlpha = (1 - age) * intensity
       ctx.fillStyle = i % 3 ? '#fff1b1' : aura
       glint(ctx, x, y, 1.7 + (1 - age) * (i % 6))

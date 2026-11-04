@@ -1,23 +1,33 @@
 import { clamp } from '../utils.js'
+import { swingAxes } from '../swing.js'
+import { HANDLE_TIE, rodPose } from '../rod.js'
 
-// The string is purely visual. Its sag and sideways lag are integrated on
-// the 60 Hz simulation clock, not by the canvas renderer.
-export const HANDLE_TIE = { x: 8 * Math.sin(0.35), y: -8 * Math.cos(0.35) }
-export const BODY_TIE = { x: 4, y: 13 }
+// 端点跟随绳眼和竹蝉，绳身的位置与动量只在固定的物理步长内更新。
+const LINKS = 14
+const CUT = 6
+export { HANDLE_TIE }
+export const BODY_TIE = { x: -6, y: -5 }
 
 export function toyPose(S, flight) {
-  const depth = Math.sin(S.angle)
+  const angle = S.swing?.angle ?? S.angle
+  const { orbit } = swingAxes(S)
+  const progress = flight?.p ?? 0
+  const depth = Math.sin(angle) * orbit * (1 - progress) + Math.sin(S.angle) * progress
   const lift = flight ? 1 + .28 * Math.sin(flight.p * Math.PI) : 1
-  const scale = S.layout.toyWidth / 64 * (1 + depth * .10) * lift
+  const hanging = (1 - orbit) * (1 - progress) ** 8
+  const scale = S.layout.toyWidth / 64 * (1 + depth * .10) * lift * (1 - .22 * hanging)
   const pitch = 1 + depth * .04
-  const rotation = S.reducedMotion ? 0 : flight ? Math.sin(flight.p * Math.PI * 2) * .24
-    : clamp(S.cicVY / S.layout.orbitY, -.24, .24) - depth * .06
-  const cx = flight ? flight.fx - S.layout.cx : S.cicX
-  const cy = flight ? flight.fy - S.layout.cy : S.cicY
+  // 挂点在竹筒背部。停稳时头部顺着重力下沉，绳结刚好落在铜环正下方。
   const x = BODY_TIE.x * scale
   const y = BODY_TIE.y * scale * pitch
+  const rest = Math.atan2(-x, -y) + Math.asin(HANDLE_TIE.x / Math.hypot(x, y))
+  const tilt = (S.swing?.tilt ?? 0) * (1 - progress) ** 8
+  const roll = S.reducedMotion ? 0 : S.direction * Math.sin(progress * Math.PI * 2) * .24
+  const rotation = tilt + rest * hanging + roll
+  const cx = flight ? flight.fx - S.layout.cx : S.cicX
+  const cy = flight ? flight.fy - S.layout.cy : S.cicY
   return {
-    depth, scale, pitch, rotation,
+    depth, scale, pitch, rotation, hanging,
     tie: {
       x: cx + x * Math.cos(rotation) - y * Math.sin(rotation),
       y: cy + x * Math.sin(rotation) + y * Math.cos(rotation),
@@ -25,51 +35,121 @@ export function toyPose(S, flight) {
   }
 }
 
-export function stepRope(S) {
-  if (S.flight > 0) {
+// 约束相邻绳结之间的距离。两颗漆珠比棉线重，同样的拉力下位移更小。
+function relax(a, b, length) {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const d = Math.sqrt(dx * dx + dy * dy)
+  if (d < .001) return
+  const correction = (1 - length / d) / (a.weight + b.weight)
+  a.x += dx * correction * a.weight
+  a.y += dy * correction * a.weight
+  b.x -= dx * correction * b.weight
+  b.y -= dy * correction * b.weight
+}
+
+function createStrand(dx, dy, sag, across) {
+  const nodes = Array.from({ length: LINKS + 1 }, (_, i) => {
+    const t = i / LINKS
+    return {
+      x: dx * t, y: dy * t + sag * across * 4 * t * (1 - t),
+      vx: 0, vy: 0,
+      weight: i === 0 || i === LINKS ? 0 : i === 5 || i === 10 ? .4 : 1,
+    }
+  })
+  return { nodes, dx, dy, sag, sagV: 0 }
+}
+
+export function stepRope(S, flight) {
+  if (S.flight && !flight) {
     S.rope = null
     return
   }
-  if (S.broken > 0) return
-  const taut = clamp(S.speed / .34, 0, 1)
-  const ease = taut * taut * (3 - 2 * taut)
-  const targetSag = 3 + (1 - ease) * 34
-  const pose = toyPose(S)
-  const dx = pose.tie.x - HANDLE_TIE.x
-  const dy = pose.tie.y - HANDLE_TIE.y
+  const pose = toyPose(S, flight)
+  const { eye } = rodPose(S)
+  const dx = pose.tie.x - eye.x
+  const dy = pose.tie.y - eye.y
   const dist = Math.max(1, Math.hypot(dx, dy))
-  const transverseSpeed = (S.cicVX * -dy + S.cicVY * dx) / dist
-  const targetLag = clamp(-transverseSpeed * (.95 - .87 * ease), -16, 16)
-  if (!S.rope) S.rope = { sag: targetSag, sagV: 0, lag: targetLag, lagV: 0 }
+  const taut = S.swing && !flight ? clamp(Math.sqrt(S.swing.pull / .11), 0, 1) : clamp(S.speed / .34, 0, 1)
+  const ease = taut * taut * (3 - 2 * taut)
+  const slack = S.swing && !flight ? Math.max(0, S.swing.lineLength - S.swing.radius) : 0
+  const targetSag = Math.min(45, (S.pinched ? 8 : 37 - ease * 34) + slack * 55)
+  const across = Math.abs(dx) / dist
+  if (!S.rope || (S.rope.cut && !S.broken)) S.rope = createStrand(dx, dy, targetSag, across)
   const r = S.rope
-  // The delayed response supplies the little trailing motion as tension
-  // changes. Gravity points down on screen; inertia bends across the chord.
   r.sagV = (r.sagV + (targetSag - r.sag) * .14) * .77
-  r.lagV = (r.lagV + (targetLag - r.lag) * .24) * .72
   r.sag = clamp(r.sag + r.sagV, 0, 45)
-  r.lag = clamp(r.lag + r.lagV, -20, 20)
+
+  // 近乎垂直悬挂时，重力已沿绳方向；横向时才需要较多的弧长余量。
+  const sag = r.sag * across
+  // 竖直掉落时，多出的线会在旁边形成一个弯，吃力后被拉直。
+  const fold = S.direction * Math.min(slack * S.layout.hangLength * .42, 32) * (1 - across)
+  const end = S.broken ? CUT : LINKS
+  const nodes = r.nodes
+  if (!S.broken) {
+    r.length = Math.hypot(dist, 2.3 * sag, 2.3 * fold) / LINKS
+    nodes[end].x = dx
+    nodes[end].y = dy
+  } else if (!r.cut) {
+    r.cut = true
+    r.length = Math.min(12, dist / LINKS)
+    for (let i = 1; i <= end; i++) {
+      nodes[i].vx = -dx * i / LINKS * .14
+      nodes[i].vy = -dy * i / LINKS * .14
+    }
+  }
+
+  const damping = S.reducedMotion ? 0 : S.broken ? .93 : .72
+  const lastFree = S.broken ? end : end - 1
+  for (let i = 1; i <= lastFree; i++) {
+    const p = nodes[i]
+    const t = i / LINKS
+    // 扣除端点投影的位移，只积分相对于直绳的速度。横屏高速转动时
+    // 端点一帧可跨过好几个绳结，直接按屏幕位移积分会把整根线甩出界。
+    p.prevX = p.x + (dx - r.dx) * t
+    p.prevY = p.y + (dy - r.dy) * t
+    p.x = p.prevX + p.vx * damping
+    p.y = p.prevY + p.vy * damping
+    if (S.broken) {
+      p.y += .62
+    } else {
+      const bow = 4 * t * (1 - t)
+      const spring = (.10 + ease * .27) * p.weight
+      const drag = S.reducedMotion ? 0 : bow * (.065 - .05 * ease)
+      p.x += (dx * t + fold * bow - p.x) * spring - (dx - r.dx) * drag
+      p.y += (dy * t + sag * bow - p.y) * spring - (dy - r.dy) * drag
+    }
+  }
+  r.dx = dx
+  r.dy = dy
+  // 交替从两端收紧，避免始终偏向最后修正的端点。
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < end; i++) relax(nodes[i], nodes[i + 1], r.length)
+    for (let i = end; i > 0; i--) relax(nodes[i - 1], nodes[i], r.length)
+  }
+  for (let i = 1; i <= lastFree; i++) {
+    const p = nodes[i]
+    p.vx = clamp(p.x - p.prevX, -10, 10)
+    p.vy = clamp(p.y - p.prevY, -10, 10)
+  }
 }
 
-// Curve samples have a shared projected position/depth. Beads are placed
-// along cumulative arc length, so they cannot separate from the string.
+// 渲染只读。转屏或初次绘制时用静态绳形，下一帧再从新布局开始积分。
 export function ropePoints(S, pose = toyPose(S)) {
-  const dx = pose.tie.x - HANDLE_TIE.x
-  const dy = pose.tie.y - HANDLE_TIE.y
-  const dist = Math.max(1, Math.hypot(dx, dy))
-  const nx = -dy / dist, ny = dx / dist
-  const sag = S.rope?.sag ?? 37
-  const lag = S.rope?.lag ?? 0
+  const { eye } = rodPose(S)
+  const dx = pose.tie.x - eye.x
+  const dy = pose.tie.y - eye.y
+  const sag = 37 * Math.abs(dx) / Math.max(1, Math.hypot(dx, dy))
+  const end = S.broken ? CUT : LINKS
   const points = []
   let length = 0
-  for (let i = 0; i <= 32; i++) {
-    const t = i / 32
-    const bow = 4 * t * (1 - t)
-    const wave = bow * (.64 + .72 * t)
-    const x = HANDLE_TIE.x + dx * t + nx * lag * wave
-    const y = HANDLE_TIE.y + dy * t + sag * bow + ny * lag * wave
-    const z = pose.depth * t + lag * .014 * Math.sin(Math.PI * t)
+  for (let i = 0; i <= end; i++) {
+    const t = i / LINKS
+    const p = S.rope?.nodes[i]
+    const x = i === LINKS ? pose.tie.x : eye.x + (p?.x ?? dx * t)
+    const y = i === LINKS ? pose.tie.y : eye.y + (p?.y ?? dy * t + sag * 4 * t * (1 - t))
     if (i) length += Math.hypot(x - points[i - 1].x, y - points[i - 1].y)
-    points.push({ x, y, z, length })
+    points.push({ x, y, z: pose.depth * t, length })
   }
   return points
 }

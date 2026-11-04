@@ -161,5 +161,27 @@ export function drawCicada(c, S, x, y, rot, alpha, opts = {}) {
     c.arc(ex - .65, ey - .75, .9, 0, Math.PI * 2)
     c.fill()
   }
+
+  // 竹筒下方的红色装饰结。
+  c.translate(4, 13)
+  c.lineCap = 'round'
+  c.beginPath()
+  c.moveTo(-1, -4.5)
+  c.quadraticCurveTo(-1.6, -2, 0, 0)
+  c.quadraticCurveTo(1.6, -2, 1, -4.5)
+  for (const side of [-1, 1]) {
+    c.moveTo(0, -3.8)
+    c.bezierCurveTo(5 * side, -9, 6 * side, -1, 0, -3.8)
+  }
+  c.strokeStyle = '#782712'
+  c.lineWidth = 1.75
+  c.stroke()
+  c.strokeStyle = '#ed5030'
+  c.lineWidth = .98
+  c.stroke()
+  c.fillStyle = '#ffb956'
+  c.beginPath()
+  c.arc(0, -3.8, .83, 0, Math.PI * 2)
+  c.fill()
   c.restore()
 }

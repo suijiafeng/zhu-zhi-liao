@@ -42,23 +42,30 @@ export function sampleTime(timestamp, latest, now) {
   return Math.max(0, now - age)
 }
 
-export function queueSpin(S, angle, timestamp) {
+function spinDelta(S, angle) {
+  let delta = 0
   if (S.lastPtrAngle !== null) {
-    let delta = angle - S.lastPtrAngle
+    delta = angle - S.lastPtrAngle
     if (delta > Math.PI) delta -= 2 * Math.PI
     if (delta < -Math.PI) delta += 2 * Math.PI
     const direction = Math.sign(delta)
-    if (!direction) return
+    if (!direction) return 0
     // Hold the last extremum through small reversals. A deliberate turn
     // still gets the whole arc, including the part inside this tolerance.
     const slop = Math.min(.12, 4 / S.lastPtrDistance)
-    if (direction === -S.lastPtrDirection && Math.abs(delta) < slop) return
+    if (direction === -S.lastPtrDirection && Math.abs(delta) < slop) return 0
     S.lastPtrDirection = direction
-    S.spinQueue.push({ timestamp, delta })
   } else {
     S.lastPtrDirection = 0
   }
   S.lastPtrAngle = angle
+  return delta
+}
+
+export function queueSpin(S, angle, timestamp, point) {
+  // 径向拖动和经过圆心也要移动杆梢，但不计入有效转角。
+  const delta = angle == null ? 0 : spinDelta(S, angle)
+  if (point || delta) S.spinQueue.push({ timestamp, point, delta })
 }
 
 export function discardSkippedSpin(S, cutoff) {
@@ -68,16 +75,20 @@ export function discardSkippedSpin(S, cutoff) {
 
 export function consumeSpin(S, timestamp) {
   let count = 0
+  let turn = 0
   while (count < S.spinQueue.length && S.spinQueue[count].timestamp <= timestamp + 1e-7) {
-    const { delta } = S.spinQueue[count]
-    if (!S.broken && !S.flight) {
+    const { delta, point } = S.spinQueue[count]
+    if (point && S.ptrActive) S.hand.point = point
+    if (delta && !S.broken && !S.flight) {
       // Keep momentum through mid-spin corrections, even if the hand reverses.
       if (S.speed < .035) S.direction = Math.sign(delta)
       S.speed += Math.abs(delta) * SPIN_GAIN
+      turn += Math.abs(delta)
     }
     count++
   }
   if (count) S.spinQueue.splice(0, count)
+  if (S.hand) S.hand.turn = S.ptrActive ? S.hand.turn * .65 + Math.min(turn, .18) * .35 : 0
 }
 
 // The smallest intentional circle has a radius of 16 design units.
@@ -100,6 +111,8 @@ export function beginSpinPointer(S, id, point) {
   if (S.spinPointerId != null) return false
   S.spinPointerId = id
   S.ptrActive = true
+  S.hand ??= { x: 0, y: 0, turn: 0, hold: 0 }
+  S.hand.point = point
   S.lastPtrDirection = 0
   S.lastPtrDistance = point.distance
   S.lastPtrAngle = point.distance >= DEAD_ZONE ? point.angle : null
@@ -108,21 +121,20 @@ export function beginSpinPointer(S, id, point) {
 
 export function moveSpinPointer(S, id, point, timestamp) {
   if (S.spinPointerId !== id) return
-  if (S.broken || S.flight || point.distance < DEAD_ZONE) {
-    S.lastPtrAngle = null
-    return
-  }
-  if (S.lastPtrAngle !== null && skipsAcrossPivot(S.lastPtrAngle, S.lastPtrDistance, point, DEAD_ZONE)) {
+  const blocked = S.broken || S.flight || point.distance < DEAD_ZONE
+  if (blocked || (S.lastPtrAngle !== null && skipsAcrossPivot(S.lastPtrAngle, S.lastPtrDistance, point, DEAD_ZONE))) {
     S.lastPtrAngle = null
   }
   S.lastPtrDistance = point.distance
-  queueSpin(S, point.angle, timestamp)
+  queueSpin(S, blocked ? null : point.angle, timestamp, point)
 }
 
 export function endSpinPointer(S, id) {
   if (S.spinPointerId !== id) return false
   S.spinPointerId = null
   S.ptrActive = false
+  S.hand.point = null
+  S.hand.turn = 0
   S.lastPtrAngle = null
   return true
 }

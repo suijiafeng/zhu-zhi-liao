@@ -1,4 +1,5 @@
 import { stepRope } from './rope.js'
+import { stepSwing } from '../swing.js'
 import { guideTurn } from '../physics.js'
 import { clamp, visualRand } from '../utils.js'
 import { drawBackground, drawScenery, stepScenery } from './scenery.js'
@@ -29,8 +30,10 @@ export function drawFrame(ctx, S, illustrated = false) {
   if (S.flight > 0) drawFlight(ctx, S)
   else {
     if (!S.broken) drawOrbit(ctx, S)
-    drawEventNPC(ctx, S)
+    const cat = S.event?.type === 'cat'
+    if (!cat) drawEventNPC(ctx, S)
     drawToy(ctx, S)
+    if (cat) drawEventNPC(ctx, S)
   }
   if (S.mode === 'leisure') {
     drawLeisureGauge(ctx, S, CX, H)
@@ -59,31 +62,22 @@ export function drawFrame(ctx, S, illustrated = false) {
 }
 
 export function stepScene(S) {
-  const { w, h, orbitX, orbitY } = S.layout
+  const { w, h } = S.layout
   const rand = (a, b) => visualRand(S, a, b)
   S.shakeX = S.shake > 0 ? rand(-S.shake / 2, S.shake / 2) : 0
   S.shakeY = S.shake > 0 ? rand(-S.shake / 2, S.shake / 2) : 0
   stepScenery(S, w, h)
-  if (S.flight > 0) {
-    const { fx, fy } = flightPosition(S)
+  stepSwing(S)
+  const flight = S.flight > 0 ? flightPosition(S) : null
+  if (flight) {
+    const { fx, fy } = flight
     S.trail.push({ x: fx + rand(-3, 3), y: fy + 10 + rand(-3, 3), life: 26 })
     S.trail.forEach(t => t.life--)
     S.trail = S.trail.filter(t => t.life > 0)
-  } else if (S.broken <= 0) {
-    // Keep the projected orbit centred even when the phone rotates.
-    // A little angular drag makes acceleration and pinching visible.
-    const phase = S.angle - S.speed * S.direction * .65
-    if (!S.reducedMotion && !S.pinched && (S.practice || S.leisure?.guide || S.speed < .1)) {
-      S.guideAngle += S.direction * guideTurn(S)
-    }
-    const x = Math.cos(phase) * orbitX
-    const y = Math.sin(phase) * orbitY
-    S.cicVX = x - S.cicX
-    S.cicVY = y - S.cicY
-    S.cicX = x
-    S.cicY = y
+  } else if (!S.broken && !S.reducedMotion && !S.pinched && (S.practice || S.leisure?.guide || S.speed < .1)) {
+    S.guideAngle += S.direction * guideTurn(S)
   }
-  stepRope(S)
+  stepRope(S, S.caughtAt ? flight : null)
   S.crowdFaces.forEach((f) => {
     if (f.wa > 0) f.wa--
     if (f.jump > 0) f.jump *= 0.85
