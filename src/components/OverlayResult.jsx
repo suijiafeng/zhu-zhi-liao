@@ -11,6 +11,8 @@ export default function OverlayResult({ result, onRetry, onBack }) {
     ['吓退野猫', stats.cats],
     ['接住金蝉', stats.golden],
     ['放飞', stats.flights],
+    ['接蝉', stats.catches],
+    ['金区妙接', stats.goldCatches],
     ['狂欢', stats.feverN],
   ].filter(([, count]) => count > 0)
 

@@ -1,4 +1,5 @@
-import { BEAT_TICKS, CAT_SCARE_LO, DUET_TARGET_TICKS } from '../constants.js'
+import { BEAT_TICKS, CAT_SCARE_LO, DUET_TARGET_TICKS, FLIGHT_TICKS } from '../constants.js'
+import { CATCH_TICKS, GOLD_TICKS, catchStage } from '../flight.js'
 import { isLeisureSinging } from '../modes/leisure.js'
 import { practicePinchReady } from '../modes/practice.js'
 import { breakThreshold, inZone, isQuietForNap, isScaringCat, zoneBounds } from '../physics.js'
@@ -89,12 +90,20 @@ function dial(ctx, S, leisure) {
   bamboo(ctx, -1)
 
   const limit = breakThreshold(S)
-  const speed = leisure ? (S.pinched ? 0 : S.speed / limit) : S.speed / .5
+  const stage = catchStage(S)
+  const pointer = stage ? 1 - (S.caughtAt || S.flight) / FLIGHT_TICKS
+    : leisure ? (S.pinched ? 0 : S.speed / limit) : S.speed / .5
   band(ctx, 139, 30, '#251f15')
   band(ctx, 139, 27, leisure ? '#316a6c' : '#4680bf')
-  if (leisure) {
+  if (stage) {
+    const green = 1 - CATCH_TICKS / FLIGHT_TICKS
+    const yellow = 1 - GOLD_TICKS / FLIGHT_TICKS
+    band(ctx, 139, 27, '#256575', 0, green)
+    band(ctx, 139, 27, stage === 'green' ? '#80ff8c' : '#24c979', green, yellow)
+    band(ctx, 139, 27, stage === 'gold' ? '#fff9a2' : '#ffc42d', yellow, 1)
+  } else if (leisure) {
     // The relaxed mode follows the voice without targets or a danger zone.
-    band(ctx, 139, 27, S.leisure.armed ? '#f2c654' : '#66e3b4', 0, speed)
+    band(ctx, 139, 27, S.leisure.armed ? '#f2c654' : '#66e3b4', 0, pointer)
   } else {
     const { lo, hi } = zoneBounds(S)
     band(ctx, 139, 27, 'rgba(90,170,90,0.85)', lo / .5, hi / .5)
@@ -132,7 +141,7 @@ function dial(ctx, S, leisure) {
   }
 
   // The hinge sits above the folds. Aim at the actual point on the outer arc.
-  const a = angle(speed)
+  const a = angle(pointer)
   const dx = 146 * Math.cos(a)
   const dy = 146 * Math.sin(a) + 68
   const length = Math.hypot(dx, dy)
@@ -188,7 +197,14 @@ function eventHint(S) {
 function speedHint(S) {
   const challenge = S.mode === 'classic' || S.mode === 'endless'
   const tooFast = S.speed > breakThreshold(S)
-  if (S.flight && (!challenge || (!tooFast && !S.broken))) return ['放飞中']
+  if (S.flight && (!challenge || (!tooFast && !S.broken))) {
+    switch (catchStage(S)) {
+      case 'green': return ['点接蝉']
+      case 'gold': return ['接蝉双倍']
+      case 'caught': return ['收线中']
+      default: return ['放飞中']
+    }
+  }
   if (S.broken) return [S.mode === 'endless' ? '本场结束' : '正在重新系线', 1 - S.broken / 70]
   if (tooFast && (challenge || !S.pinched)) return ['线太紧，慢一点', S.tension, '#ff9279']
   const hint = challenge && eventHint(S)

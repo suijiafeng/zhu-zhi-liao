@@ -5,18 +5,22 @@ import { clamp } from '../utils.js'
 export const HANDLE_TIE = { x: 8 * Math.sin(0.35), y: -8 * Math.cos(0.35) }
 export const BODY_TIE = { x: 4, y: 13 }
 
-export function toyPose(S) {
+export function toyPose(S, flight) {
   const depth = Math.sin(S.angle)
-  const scale = S.layout.toyWidth / 64 * (1 + depth * .10)
+  const lift = flight ? 1 + .28 * Math.sin(flight.p * Math.PI) : 1
+  const scale = S.layout.toyWidth / 64 * (1 + depth * .10) * lift
   const pitch = 1 + depth * .04
-  const rotation = S.reducedMotion ? 0 : clamp(S.cicVY / S.layout.orbitY, -.24, .24) - depth * .06
+  const rotation = S.reducedMotion ? 0 : flight ? Math.sin(flight.p * Math.PI * 2) * .24
+    : clamp(S.cicVY / S.layout.orbitY, -.24, .24) - depth * .06
+  const cx = flight ? flight.fx - S.layout.cx : S.cicX
+  const cy = flight ? flight.fy - S.layout.cy : S.cicY
   const x = BODY_TIE.x * scale
   const y = BODY_TIE.y * scale * pitch
   return {
     depth, scale, pitch, rotation,
     tie: {
-      x: S.cicX + x * Math.cos(rotation) - y * Math.sin(rotation),
-      y: S.cicY + x * Math.sin(rotation) + y * Math.cos(rotation),
+      x: cx + x * Math.cos(rotation) - y * Math.sin(rotation),
+      y: cy + x * Math.sin(rotation) + y * Math.cos(rotation),
     },
   }
 }
@@ -48,8 +52,7 @@ export function stepRope(S) {
 
 // Curve samples have a shared projected position/depth. Beads are placed
 // along cumulative arc length, so they cannot separate from the string.
-export function ropePoints(S) {
-  const pose = toyPose(S)
+export function ropePoints(S, pose = toyPose(S)) {
   const dx = pose.tie.x - HANDLE_TIE.x
   const dy = pose.tie.y - HANDLE_TIE.y
   const dist = Math.max(1, Math.hypot(dx, dy))

@@ -154,6 +154,16 @@
   left: max(calc(var(--safe-left) + 6px), 3vw);
   --enamel: radial-gradient(ellipse at 48% 0, #fff5ba, #eb6027 9%, #bf3211 23%, #901506 55%, #771407 77%, #b82c11);
 }
+.fly-btn[data-catch="green"] {
+  --enamel: radial-gradient(ellipse at 48% 0, #c4ffc1, #228956 28%, #00533d 72%, #168b56);
+}
+.fly-btn[data-catch="gold"] {
+  --enamel: radial-gradient(ellipse at 48% 10%, #fff8b1, #ffcb49 62%, #e38713);
+  color: #602800;
+  text-shadow: 0 1px #fffab0;
+}
+.fly-btn[data-catch="gold"] .fly-charge { color: inherit; }
+.fly-btn[data-catch]:disabled { transform: none; pointer-events: auto; }
 
 .play-action > * { position: absolute; pointer-events: none; }
 .action-label, .fly-charge { inset-inline: 0; text-align: center; }

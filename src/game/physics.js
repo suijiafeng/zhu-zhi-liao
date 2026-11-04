@@ -75,7 +75,10 @@ export function stepPhysics(S, { addToast }) {
   if (S.flight > 0) {
     S.lastPtrAngle = null
     S.flight--
-    if (S.flight === 0 && !S.practice) addToast('竹蝉回来了')
+    if (S.flight === 0) {
+      if (!S.practice && !S.caughtAt) addToast('竹蝉回来了')
+      S.caughtAt = 0
+    }
   }
 }
 

@@ -11,6 +11,7 @@ export const STAMPS = [
   { id: 'golden', seal: '蝉', name: '金蝉知己', desc: '接住金蝉', test: (r) => r.stats.golden >= 1 },
   { id: 'fever2', seal: '欢', name: '狂欢之王', desc: '一局触发两次狂欢', test: (r) => r.stats.feverN >= 2 },
   { id: 'fly', seal: '飞', name: '飞天一回', desc: '放飞一次竹知了', test: (r) => r.stats.flights >= 1 },
+  { id: 'catch', seal: '接', name: '妙手接蝉', desc: '放飞后在金区接住竹蝉', test: (r) => r.stats.goldCatches >= 1 },
   {
     id: 'nosnap',
     seal: '惜',

@@ -25,25 +25,32 @@ function Wings() {
   )
 }
 
-export default function FlyButton({ onFly, ready = true, charge = 0 }) {
+export default function FlyButton({ onFly, ready, charge, catchStage, catchBonus }) {
   const percent = Math.min(100, Math.max(0, Math.floor(charge)))
+  const enabled = ready || catchBonus > 0
+  const label = catchStage === 'caught' ? '接住' : catchStage ? '接蝉' : '放飞'
+  const hint = catchStage === 'caught' ? '已接住竹蝉'
+    : catchStage === 'waiting' ? '等指针进绿区再接蝉'
+    : catchBonus ? `接蝉，加 ${catchBonus} 分`
+    : ready ? '放飞' : `放飞充能 ${percent}%`
   return (
     <button
       type="button"
       className="play-action fly-btn"
-      aria-label={ready ? '放飞' : `放飞充能 ${percent}%`}
+      data-catch={catchStage}
+      aria-label={hint}
       aria-keyshortcuts="F"
-      title={ready ? '放飞（F）' : '稳住绿区，蓄满后放飞'}
-      disabled={!ready}
-      onClick={(e) => { if (e.detail === 0 && ready) onFly() }}
+      title={enabled ? `${hint}（F）` : hint}
+      disabled={!enabled}
+      onClick={(e) => { if (e.detail === 0 && enabled) onFly() }}
       onPointerDown={(e) => {
         if (e.button !== 0) return
         e.preventDefault()
-        if (ready) onFly()
+        if (enabled) onFly()
       }}
     >
-      <span className="action-label">放飞</span>
-      {ready ? <Wings /> : (
+      <span className="action-label">{label}</span>
+      {catchBonus > 0 ? <span className="fly-charge">+{catchBonus}</span> : ready || catchStage ? <Wings /> : (
         <>
           <span className="fly-charge">{percent}%</span>
           <svg className="action-ring" viewBox="0 0 100 100" aria-hidden="true">
