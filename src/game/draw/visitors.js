@@ -1,233 +1,296 @@
 import { DUET_TARGET_TICKS } from '../constants.js'
-import { isScaringCat } from '../physics.js'
+import { isQuietForNap } from '../physics.js'
 import { clamp } from '../utils.js'
-import { roundRect } from './paths.js'
+import { drawCat } from './cat.js'
 import { isNightScene } from './lighting.js'
+
+const ink = '#4a2b22'
+const ivory = '#fff6d6'
+
+function stroke(ctx, color, width = 1.5) {
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.stroke()
+}
+
+function paint(ctx, color, edge) {
+  ctx.fillStyle = color
+  ctx.fill()
+  if (edge) stroke(ctx, edge)
+}
+
+function oval(ctx, x, y, rx, ry, color, edge, angle = 0) {
+  ctx.beginPath()
+  ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2)
+  paint(ctx, color, edge)
+}
+
+function meter(ctx, x, y, w, h, fraction, color) {
+  ctx.fillStyle = '#271909a8'
+  ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2)
+  ctx.fillStyle = color
+  ctx.fillRect(x - w / 2, y, w * clamp(fraction, 0, 1), h)
+}
+
+function drawSleeper(ctx, S, ev) {
+  const noisy = !isQuietForNap(S)
+  const breath = S.reducedMotion || noisy ? 0 : Math.sin(ev.t * .072)
+  const alert = noisy ? clamp(1 - ev.warn / 60, 0, 1) : 0
+  ctx.save()
+  ctx.translate(ev.x, 150)
+  ctx.rotate(breath * .06)
+  // 两道弯木和扶手随椅身一起摇，进度条固定。
+  ctx.beginPath()
+  ctx.moveTo(-31, 22)
+  ctx.quadraticCurveTo(-4, 42, 30, 23)
+  ctx.moveTo(-16, 29)
+  ctx.lineTo(-11, 18)
+  ctx.lineTo(16, 18)
+  ctx.lineTo(25, -15)
+  ctx.moveTo(10, 18)
+  ctx.lineTo(16, 29)
+  stroke(ctx, ink, 6)
+  stroke(ctx, '#de9b47', 3.2)
+  oval(ctx, -21, 17, 9, 5, '#303747', ivory, .5)
+  oval(ctx, -3, 8, 19, 12, '#326185', ink, -.2)
+  oval(ctx, 9, 6, 7, 12, '#548cb1', ink, .65)
+  oval(ctx, 2, 12, 5, 4, '#ffcc90', ink)
+  ctx.beginPath()
+  ctx.moveTo(-3, 16)
+  ctx.lineTo(20, 12)
+  stroke(ctx, ink, 6)
+  stroke(ctx, '#ecac5c', 3)
+  ctx.translate(3 - 4 * alert, -11 + breath)
+  ctx.rotate(.18 - alert * .32)
+  oval(ctx, 1, -1, 17, 15, ivory, ink)
+  oval(ctx, -2, -1, 14, 14, '#ffc283', ink)
+  oval(ctx, 12, 3, 4, 5, '#f9a274', ink)
+  oval(ctx, 10, -5, 4, 8, ivory, null, -.4)
+  ctx.beginPath()
+  ctx.moveTo(-15, 4)
+  ctx.quadraticCurveTo(-7, 8, 8, 3)
+  ctx.quadraticCurveTo(6, 19, -13, 21)
+  ctx.quadraticCurveTo(-10, 17, -15, 4)
+  paint(ctx, ivory, ink)
+  oval(ctx, -6, 10, 3, noisy ? 1 : 2.5 + breath, '#a84b36')
+  for (const side of [-1, 1]) {
+    const x = -5 + side * 5.6
+    oval(ctx, x, -5 - alert * 2, 4, 1.9, ivory, null, side * -.26)
+    if (noisy) oval(ctx, x, 0, 1.7, 1 + 1.8 * alert, ink)
+    else {
+      ctx.beginPath()
+      ctx.moveTo(x - 2.4, -.5)
+      ctx.quadraticCurveTo(x, 2, x + 2.4, -.5)
+      stroke(ctx, ink, 1.8)
+    }
+    oval(ctx, x, 6, 6.7, 2.8, '#fffdfa', '#b88255', side * .27)
+  }
+  oval(ctx, -6, 2.5, 3.8, 2.9, '#ec885b')
+  ctx.restore()
+  if (noisy) meter(ctx, ev.x, 106, 48, 6, ev.warn / 60, '#ef5534')
+  meter(ctx, ev.x, 188, 48, 5, ev.t / 240, '#8cd475')
+}
+
+function leaf(ctx, x, y, rotation, fill, scale = 1) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(rotation)
+  ctx.scale(scale, scale)
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.quadraticCurveTo(7, -10, 26, -3)
+  ctx.quadraticCurveTo(16, -4, 9, 1)
+  ctx.quadraticCurveTo(5, 3, 0, 0)
+  paint(ctx, fill, '#385430')
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.quadraticCurveTo(9, -5, 21, -4)
+  stroke(ctx, '#ebef9f', 1)
+  ctx.restore()
+}
+
+// 野蝉收翅伏枝，金蝉展开薄翅。两侧的翅脉随翅根转动。
+function cicada(ctx, golden, spread) {
+  const body = golden ? '#f6a014' : '#53402b'
+  const rim = golden ? '#874412' : '#291f19'
+  oval(ctx, -4, 0, 12, 5.5, body, rim)
+  for (const x of [-11, -7, -3]) {
+    ctx.beginPath()
+    ctx.moveTo(x, -4)
+    ctx.quadraticCurveTo(x - 2.5, 0, x, 4)
+    stroke(ctx, golden ? '#fff297' : '#d39844', 1.4)
+  }
+  for (const side of [-1, 1]) {
+    ctx.save()
+    ctx.translate(5, side * 2)
+    ctx.scale(1, side)
+    ctx.rotate(-spread)
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.bezierCurveTo(-7, 10, -25, 9, -28, 4)
+    ctx.quadraticCurveTo(-25, -2, 0, 0)
+    paint(ctx, golden ? '#ffed8edb' : '#d5e4aca6', golden ? '#fff9c8' : '#ffdf88')
+    ctx.beginPath()
+    ctx.moveTo(-1, 1)
+    ctx.lineTo(-15, 3)
+    ctx.lineTo(-26, 4)
+    ctx.moveTo(-15, 3)
+    ctx.lineTo(-20, 7)
+    stroke(ctx, golden ? '#c97812' : '#544126', 1)
+    ctx.restore()
+  }
+  oval(ctx, 5, 0, 6, 6.5, body, rim)
+  oval(ctx, 10, 0, 5, 5, golden ? '#ffe378' : '#b58237', rim)
+  for (const side of [-1, 1]) {
+    oval(ctx, 11, side * 4, 2.7, 2.7, '#28170f', '#ffdf77')
+    oval(ctx, 12, side * 4 - .7, .9, .9, ivory)
+  }
+}
+
+function drawPerch(ctx, S, x, y, pulse, facing) {
+  const night = isNightScene(S.mod)
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(facing, 1)
+  ctx.beginPath()
+  ctx.moveTo(-65, 27)
+  ctx.quadraticCurveTo(-24, 20, 30, -2)
+  ctx.moveTo(-27, 17)
+  ctx.lineTo(-39, -5)
+  stroke(ctx, ink, 6)
+  stroke(ctx, night ? '#e8ba6b' : '#af733c', 3.4)
+  leaf(ctx, -38, -4, -1.95, '#6eac53')
+  leaf(ctx, -38, -4, -2.78, '#aac34b')
+  leaf(ctx, -22, 15, 2.7, '#7ca83b')
+  leaf(ctx, 21, 2, .55, '#a3c950')
+  leaf(ctx, 25, 1, -.15, '#62a34b', .82)
+  ctx.rotate(-.32)
+  cicada(ctx, false, S.reducedMotion ? .1 : .08 + pulse * .21)
+  if (pulse > 0) {
+    const reach = S.reducedMotion ? 11 : 8 + 10 * (1 - pulse)
+    for (const r of [reach, reach + 6]) {
+      ctx.beginPath()
+      ctx.arc(13, -2, r, -1.2, .45)
+      stroke(ctx, '#69461f', 3.8)
+      stroke(ctx, night ? '#fff5aa' : '#ffe980', 2.2)
+    }
+  }
+  ctx.restore()
+}
+
+function drawGust(ctx, S, ev) {
+  const { cx, cy, orbitX } = S.layout
+  const t = S.reducedMotion ? .2 : 1 - ev.t / 150
+  const drift = 1 - (1 - t) ** 2
+  const night = isNightScene(S.mod)
+  const strength = ev.active ? .92 : .65 * ev.t / 90
+  for (let i = 0; i < 4; i++) {
+    const p = (drift * 1.45 + i * .38) % 1
+    ctx.globalAlpha = strength * Math.min(1, p * 9, (1 - p) * 9)
+    const curl = p * Math.PI * 2 + i
+    const x = cx + (p - .5) * orbitX * 2.7
+    const y = cy - 84 + i * 52 + Math.sin(curl) * 14
+    ctx.beginPath()
+    ctx.moveTo(x - 74, y + 6)
+    ctx.bezierCurveTo(x - 43, y - 7, x - 29, y + 13, x, y)
+    stroke(ctx, night ? '#d4f4d4c7' : '#477d72ab', 1.8)
+    leaf(ctx, x, y, Math.sin(curl * 2) * .7, i % 2 ? '#87b43a' : '#e7bf45', .65 + i * .09)
+  }
+}
+
+function drawRosin(ctx, S, ev) {
+  ctx.translate(ev.x, ev.y)
+  if (!S.reducedMotion) ctx.rotate(Math.sin(ev.t * .07) * .13)
+  ctx.beginPath()
+  ctx.moveTo(-17, 2)
+  ctx.lineTo(-10, -12)
+  ctx.lineTo(5, -15)
+  ctx.lineTo(17, -3)
+  ctx.lineTo(11, 12)
+  ctx.lineTo(-6, 15)
+  ctx.closePath()
+  paint(ctx, '#d56c0c', '#71360d')
+  ctx.beginPath()
+  ctx.moveTo(-17, 2)
+  ctx.lineTo(-10, -12)
+  ctx.lineTo(5, -15)
+  ctx.lineTo(8, -5)
+  ctx.lineTo(-7, 2)
+  paint(ctx, '#ffdf67')
+  ctx.beginPath()
+  ctx.moveTo(-7, 2)
+  ctx.lineTo(8, -5)
+  ctx.lineTo(11, 12)
+  ctx.lineTo(-6, 15)
+  paint(ctx, '#ffa213')
+  ctx.beginPath()
+  ctx.moveTo(-14, 1)
+  ctx.lineTo(-9, -9)
+  ctx.lineTo(1, -12)
+  stroke(ctx, ivory, 2.5)
+  oval(ctx, 4, 5, 2, 2.8, '#ffed93')
+  oval(ctx, 0, 8, 1.2, 1.2, ivory)
+}
+
+function drawGolden(ctx, S, ev) {
+  const { w } = S.layout
+  const p = S.reducedMotion ? .28 : 1 - ev.t / 100
+  const x = -25 + p * (w + 50)
+  ctx.translate(ev.fromLeft ? x : w - x, 110 + Math.sin(Math.PI * p) * 42)
+  ctx.scale(ev.fromLeft ? 1 : -1, 1)
+  ctx.rotate(.25 * Math.cos(Math.PI * p))
+  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 37)
+  glow.addColorStop(0, '#fff5ae')
+  glow.addColorStop(.45, '#ffd44bab')
+  glow.addColorStop(1, '#ffda4d00')
+  oval(ctx, 0, 0, 37, 37, glow)
+  if (ev.caught) {
+    for (let i = 0; i < 4; i++) {
+      oval(ctx, 0, 0, 2, i % 2 ? 9 : 16, ivory)
+      ctx.rotate(Math.PI / 4)
+    }
+  } else {
+    cicada(ctx, true, S.reducedMotion ? .62 : .64 + .28 * Math.sin(ev.t * .7))
+  }
+}
+
+// 竖屏让出顶部灯笼和连击数，横屏利用轨道两边的留白。
+function perchHeight({ w, h, cy, orbitY }) {
+  return w < h ? cy + orbitY : cy + 12
+}
 
 export function drawEventNPC(ctx, S) {
   const ev = S.event
   if (!ev) return
-
-  if (ev.type === 'nap') {
-    const x = ev.x
-    const y = 150
-    ctx.strokeStyle = '#8a6a3c'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.arc(x, y + 22, 20, 0.2, Math.PI - 0.2)
-    ctx.stroke()
-    ctx.fillStyle = '#6b6b6b'
-    ctx.beginPath()
-    ctx.arc(x, y, 12, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#eee'
-    ctx.fillRect(x - 8, y + 4, 16, 3)
-    ctx.fillStyle = '#5b7fa6'
-    roundRect(ctx, x - 12, y + 10, 24, 20, 4)
-    ctx.fill()
-    const noisy = S.speed > 0.1 && !S.pinched
-    ctx.font = 'bold 16px sans-serif'
-    ctx.textAlign = 'center'
-    if (noisy) {
-      ctx.fillStyle = '#d9463e'
-      ctx.fillText('嗯？', x, y - 22 - Math.sin(S.tick * 0.3) * 3)
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'
-      ctx.fillRect(x - 24, y - 44, 48, 6)
-      ctx.fillStyle = '#d9463e'
-      ctx.fillRect(x - 24, y - 44, 48 * (ev.warn / 60), 6)
-    } else {
-      ctx.fillStyle = '#5b7fa6'
-      ctx.fillText('呼…', x + 14, y - 18 - (S.tick % 60) * 0.2)
-    }
-    ctx.fillStyle = 'rgba(0,0,0,0.15)'
-    ctx.fillRect(x - 24, y + 38, 48, 5)
-    ctx.fillStyle = '#5aaa5a'
-    ctx.fillRect(x - 24, y + 38, 48 * (ev.t / 240), 5)
-  } else if (ev.type === 'duet') {
-    const x = ev.x
-    const y = 130
-    ctx.fillStyle = '#8a6a3c'
-    ctx.fillRect(x - 4, y + 10, 8, 40)
-    ctx.fillStyle = '#5f8a4a'
-    ctx.beginPath()
-    ctx.arc(x, y, 26, 0, Math.PI * 2)
-    ctx.arc(x - 18, y + 12, 18, 0, Math.PI * 2)
-    ctx.arc(x + 18, y + 12, 18, 0, Math.PI * 2)
-    ctx.fill()
-    const pulse = ev.pulse > 0 ? 1 + ev.pulse * 0.02 : 1
-    ctx.save()
-    ctx.translate(x + 6, y - 2)
-    ctx.scale(pulse, pulse)
-    ctx.fillStyle = '#4a3a2a'
-    ctx.beginPath()
-    ctx.ellipse(0, 0, 8, 5, 0.4, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-    if (ev.pulse > 12) {
-      ctx.font = 'bold 15px sans-serif'
-      ctx.fillStyle = '#7a5a2a'
-      ctx.textAlign = 'center'
-      ctx.fillText('哇', x + 26, y - 12)
-    }
-    if (ev.stage === 'answer') {
-      ctx.fillStyle = 'rgba(0,0,0,0.15)'
-      ctx.fillRect(x - 26, y + 56, 52, 6)
-      const progress = clamp(ev.good / DUET_TARGET_TICKS, 0, 1)
-      ctx.fillStyle = progress === 1 ? '#5aaa5a' : '#f2b632'
-      ctx.fillRect(x - 26, y + 56, 52 * progress, 6)
-    }
-  } else if (ev.type === 'gust') {
-    const { cx, cy } = S.layout
-    ctx.save()
-    ctx.globalAlpha = 0.35 + (ev.active ? 0.25 : 0)
-    ctx.strokeStyle = '#7a9ab8'
-    ctx.lineWidth = 3
-    for (let i = 0; i < 5; i++) {
-      const y = cy - 80 + i * 36 + Math.sin(S.tick * 0.2 + i) * 8
-      ctx.beginPath()
-      ctx.moveTo(cx - 100, y)
-      ctx.bezierCurveTo(cx - 40, y - 12, cx + 40, y + 12, cx + 100, y)
-      ctx.stroke()
-    }
-    ctx.restore()
-    ctx.font = '14px "PingFang SC", sans-serif'
-    ctx.fillStyle = '#4a6a88'
-    ctx.textAlign = 'center'
-    if (!ev.active) ctx.fillText('风小了', cx, cy - 150)
-  } else if (ev.type === 'rosin') {
-    ctx.fillStyle = ev.got ? '#f2b632' : 'rgba(242,182,50,0.9)'
-    ctx.beginPath()
-    ctx.arc(ev.x, ev.y, 10 + Math.sin(S.tick * 0.15) * 2, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#fff6'
-    ctx.beginPath()
-    ctx.arc(ev.x - 3, ev.y - 3, 3, 0, Math.PI * 2)
-    ctx.fill()
-  } else if (ev.type === 'cat') {
-    const { cy } = S.layout
-    const x = ev.px
-    const y = cy + 128
-    const dirC = ev.fromLeft ? 1 : -1
-    const bob = Math.sin(S.tick * 0.25) * (ev.stage === 'flee' ? 4 : 1.5)
-    ctx.save()
-    ctx.translate(x, y + bob)
-    ctx.scale(dirC, 1)
-    ctx.strokeStyle = '#4c4c56'
-    ctx.lineWidth = 4
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(-16, -2)
-    ctx.quadraticCurveTo(-30, -8 - Math.sin(S.tick * 0.15) * 6, -26, -20)
-    ctx.stroke()
-    ctx.fillStyle = '#565660'
-    ctx.beginPath()
-    ctx.ellipse(-4, -6, 16, 10, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.arc(12, -14, 9, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.moveTo(6, -20)
-    ctx.lineTo(8, -28)
-    ctx.lineTo(12, -21)
-    ctx.closePath()
-    ctx.moveTo(14, -21)
-    ctx.lineTo(18, -28)
-    ctx.lineTo(19, -19)
-    ctx.closePath()
-    ctx.fill()
-    ctx.fillStyle = '#ffd76b'
-    ctx.beginPath()
-    ctx.ellipse(10, -14, 2.2, 3, 0, 0, Math.PI * 2)
-    ctx.ellipse(16, -13, 2.2, 3, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#222'
-    ctx.fillRect(9.4, -16.5, 1.4, 5)
-    ctx.fillRect(15.4, -15.5, 1.4, 5)
-    ctx.restore()
-    const scaring = ev.stage === 'stalk' && isScaringCat(S)
-    ctx.font = 'bold 15px sans-serif'
-    ctx.textAlign = 'center'
-    if (ev.stage === 'flee') ctx.fillText('喵', x - dirC * 18, y - 34)
-    else if (scaring) ctx.fillText('喵？', x, y - 36 - Math.sin(S.tick * 0.4) * 2)
-    if (ev.stage === 'stalk') {
-      ctx.fillStyle = 'rgba(0,0,0,0.18)'
-      ctx.fillRect(x - 22, y + 16, 44, 5)
-      ctx.fillStyle = '#f2a232'
-      ctx.fillRect(x - 22, y + 16, 44 * clamp(ev.scare / 80, 0, 1), 5)
-    }
-  } else if (ev.type === 'golden') {
-    const { w } = S.layout
-    const p = 1 - ev.t / 100
-    const gx = ev.fromLeft ? -20 + p * (w + 40) : w + 20 - p * (w + 40)
-    const gy = 96 + Math.sin(p * Math.PI) * 46
-    const glow = ctx.createRadialGradient(gx, gy, 2, gx, gy, ev.caught ? 30 : 20)
-    glow.addColorStop(0, `rgba(255,224,120,${ev.caught ? 0.5 : 0.9})`)
-    glow.addColorStop(1, 'rgba(255,224,120,0)')
-    ctx.fillStyle = glow
-    ctx.beginPath()
-    ctx.arc(gx, gy, ev.caught ? 30 : 20, 0, Math.PI * 2)
-    ctx.fill()
-    if (!ev.caught) {
-      ctx.save()
-      ctx.translate(gx, gy)
-      ctx.rotate(Math.sin(S.tick * 0.5) * 0.3)
-      ctx.fillStyle = '#ffd76b'
-      ctx.beginPath()
-      ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#fff3c4'
-      ctx.beginPath()
-      ctx.ellipse(-(ev.fromLeft ? 1 : -1) * 10, 0, 5, 2.4, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.restore()
-    }
+  ctx.save()
+  ctx.lineCap = ctx.lineJoin = 'round'
+  switch (ev.type) {
+    case 'nap':
+      ctx.translate(0, perchHeight(S.layout) - 150)
+      drawSleeper(ctx, S, ev)
+      break
+    case 'duet':
+      ctx.translate(0, perchHeight(S.layout) - 147)
+      drawPerch(ctx, S, ev.x, 147, (ev.pulse || 0) / 20, 1)
+      if (ev.stage === 'answer') {
+        const progress = ev.good / DUET_TARGET_TICKS
+        meter(ctx, ev.x, 186, 52, 6, progress, progress >= 1 ? '#5aaa5a' : '#f2b632')
+      }
+      break
+    case 'gust': drawGust(ctx, S, ev); break
+    case 'rosin': drawRosin(ctx, S, ev); break
+    case 'cat': drawCat(ctx, S, ev); break
+    case 'golden': drawGolden(ctx, S, ev); break
   }
+  ctx.restore()
 }
 
 export function drawLeisureEcho(ctx, S, W, H) {
-  const life = S.leisure?.echo || 0
+  const life = S.leisure?.echo
   if (!life) return
-  const progress = 1 - life / 100
-  const x = W * .76
-  const y = Math.min(H * .28, 190)
-  const opacity = Math.min(1, life / 25, progress * 10)
   ctx.save()
-  ctx.translate(x, y)
-  ctx.globalAlpha = opacity * .8
-  const dark = isNightScene(S.mod)
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = dark ? '#c1b788' : '#8b7e50'
-  ctx.lineWidth = 1.7
-  ctx.beginPath()
-  ctx.moveTo(-18, 13)
-  ctx.quadraticCurveTo(6, 3, 25, -17)
-  ctx.stroke()
-  ctx.fillStyle = dark ? '#9eaf79' : '#688956'
-  for (const [lx, ly, rot] of [[-7,3,-.6],[7,-3,.55],[16,-10,-.75]]) {
-    ctx.save()
-    ctx.translate(lx, ly)
-    ctx.rotate(rot)
-    ctx.beginPath()
-    ctx.ellipse(0, -5, 3, 10, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-  }
-  ctx.fillStyle = dark ? '#d7c5a0' : '#806b44'
-  ctx.beginPath()
-  ctx.ellipse(4, -10, 7, 3.6, -.45, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.strokeStyle = dark ? '#c1cfa2' : '#6f925d'
-  ctx.globalAlpha = opacity * .55 * (1 - progress)
-  for (let i = 0; i < 2; i++) {
-    ctx.beginPath()
-    ctx.arc(4, -10, 8 + progress * 26 + i * 9, -Math.PI * .9, -.16)
-    ctx.stroke()
-  }
-  ctx.globalAlpha = opacity
-  ctx.font = '12px "PingFang SC", sans-serif'
-  ctx.fillStyle = dark ? '#dccda4' : '#6b5836'
-  ctx.textAlign = 'center'
-  ctx.fillText('哇——', 4, 32)
+  ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.globalAlpha = Math.min(1, life / 25, (100 - life) / 10)
+  drawPerch(ctx, S, W - 60, perchHeight(S.layout), life / 100, -1)
   ctx.restore()
 }

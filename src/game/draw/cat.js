@@ -1,0 +1,186 @@
+import { isScaringCat } from '../physics.js'
+import { clamp } from '../utils.js'
+import { isNightScene } from './lighting.js'
+import { roundRect } from './paths.js'
+
+const ink = '#572b24'
+const cream = '#fff4d6'
+const ginger = '#ef9138'
+const stripe = '#b65122'
+
+function stroke(c, color, width) {
+  c.strokeStyle = color
+  c.lineWidth = width
+  c.stroke()
+}
+
+function fill(c, color, edge = 0) {
+  c.fillStyle = color
+  c.fill()
+  if (edge) stroke(c, ink, edge)
+}
+
+function oval(c, x, y, rx, ry, color, edge, tilt = 0) {
+  c.beginPath()
+  c.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2)
+  fill(c, color, edge)
+}
+
+function tail(c, phase, alert, running) {
+  // 尾梢比尾根慢半拍。受惊时先竖起，跑开后往身后拖。
+  const sway = Math.sin(phase - 1.1)
+  const x = -48 + alert * 18 + sway * 4
+  const y = -26 - alert * 21 + Math.sin(phase) * 6
+  c.save()
+  c.beginPath()
+  c.moveTo(-21, -18)
+  c.bezierCurveTo(-47, -8 - alert * 14, x + (running ? 4 : 11), y - 13, x, y)
+  stroke(c, ink, 11)
+  stroke(c, ginger, 8)
+  c.lineCap = 'butt'
+  c.setLineDash([4, 6])
+  stroke(c, stripe, 8)
+  c.restore()
+  oval(c, x, y, 4, 4, cream)
+}
+
+function leg(c, front, near, phase, running, raised) {
+  const root = front ? 9 : -18
+  const reach = Math.sin(phase) * (running ? 11 : 6)
+  const lift = Math.max(0, Math.cos(phase)) * (running ? 7 : 4)
+  const x = root + (raised ? 13 : reach) + (near ? 0 : 4)
+  const y = (near ? -3 : -5) - (raised ? 11 : lift)
+  c.beginPath()
+  c.moveTo(root, -16)
+  c.quadraticCurveTo(root + (front ? -3 : -7), -7, x, y)
+  stroke(c, ink, 10)
+  stroke(c, near ? ginger : '#bd612c', 7)
+  oval(c, x + 1, y, 5.4, raised ? 5.4 : 3.5, near ? cream : '#f3cf9e', 1.2)
+  if (raised) {
+    oval(c, x + 1, y + 1.3, 2.6, 1.9, '#d67568')
+    for (const dx of [-2.4, 0, 2.4]) oval(c, x + 1 + dx, y - 1.8, .9, 1.2, '#ed9988')
+  }
+}
+
+function face(c, alert, blink, night) {
+  c.save()
+  c.translate(16, -23 - alert * 5)
+  c.rotate(-.1 - alert * .13)
+  for (const side of [-1, 1]) {
+    c.save()
+    c.scale(side, 1)
+    c.beginPath()
+    c.moveTo(4, -10)
+    c.quadraticCurveTo(10, -16 - alert * 7, 15 - alert * 3, -17 - alert * 5)
+    c.quadraticCurveTo(18, -14, 15, -1)
+    c.closePath()
+    fill(c, ginger, 1.7)
+    c.beginPath()
+    c.moveTo(8, -9)
+    c.lineTo(14 - alert * 3, -14 - alert * 5)
+    c.lineTo(14, -5)
+    fill(c, '#f38e82')
+    c.restore()
+  }
+  oval(c, 0, 0, 17, 13.5, cream, 1.8)
+  c.save()
+  c.clip()
+  // 虎斑从额头分开，鼻梁和下巴留白。
+  c.beginPath()
+  c.moveTo(-18, 5)
+  c.quadraticCurveTo(-1, 4, 2, -7)
+  c.quadraticCurveTo(6, 3, 18, 4)
+  c.lineTo(18, -15)
+  c.lineTo(-18, -15)
+  fill(c, ginger)
+  for (const x of [-6, 0, 6]) oval(c, x, -13, 1.9, 5, stripe, 0, x * .055)
+  c.restore()
+  for (const side of [-1, 1]) {
+    const x = 1.8 + side * 7
+    if (blink) {
+      c.beginPath()
+      c.moveTo(x - 3, 0)
+      c.quadraticCurveTo(x, 2.5, x + 3, 0)
+      stroke(c, ink, 1.6)
+    } else {
+      oval(c, x, -.4, 3.8, 4 + alert, '#b9d876', 1.4)
+      oval(c, x + .6, -1, 2.1 + alert * .8, 3.5 + alert, '#241b20')
+      oval(c, x - .4, -2.8, 1.2, 1.2, '#fff')
+    }
+    oval(c, side * 11, 4, 3.3, 1.5, '#f5ac93')
+    c.beginPath()
+    for (const slope of [-1, 1]) {
+      c.moveTo(side * 10, 5 + slope)
+      c.quadraticCurveTo(side * 17, 4 + slope * 2, side * 23, 5 + slope * 4)
+    }
+    stroke(c, ink, 1.4)
+    if (night) stroke(c, cream, .8)
+  }
+  if (alert) oval(c, 2, 7.5, 2.5, 2.6, '#963c36', 1.2)
+  else {
+    c.beginPath()
+    c.moveTo(-2, 6)
+    c.quadraticCurveTo(0, 9, 2, 5)
+    c.quadraticCurveTo(4, 9, 6, 6)
+    stroke(c, ink, 1.2)
+  }
+  oval(c, 2, 4.5, 2.1, 1.3, '#df7861', 1)
+  c.restore()
+}
+
+export function drawCat(ctx, S, ev) {
+  const { w, h, cy, cx } = S.layout
+  const running = ev.stage === 'flee'
+  const startled = !running && isScaringCat(S)
+  const progress = clamp(ev.scare / 80, 0, 1)
+  const alert = running || startled ? 1 : 0
+  const night = isNightScene(S.mod)
+  const side = ev.fromLeft ? 1 : -1
+  const scale = clamp(h / 760, 1, 1.25)
+  // 刚探头就能看到眼睛。宽屏上补足最后一跃，避免在半路消失。
+  const edge = ev.fromLeft ? ev.px : w - ev.px
+  const lead = 45 * clamp(1 - edge / (cx - 55), 0, 1)
+  const exit = running ? Math.max(0, cx - 230) * (1 - ev.t / 44) ** 2 : 0
+  const x = ev.px + side * (lead - exit)
+  const y = Math.min(h - 252, cy + h * .27)
+  const phase = S.reducedMotion ? .8 : running ? (44 - ev.t) * .45 : S.tick * .12
+  const bob = S.reducedMotion ? 0 : Math.sin(phase * 2) * (running ? 4 : 1.2)
+
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(scale, scale)
+  ctx.lineJoin = ctx.lineCap = 'round'
+  oval(ctx, 0, 0, 31, 4, night ? '#25172a88' : '#512e1e55')
+  if (!running) {
+    roundRect(ctx, -23, 7, 46, 6, 3)
+    ctx.fillStyle = '#422520'
+    ctx.fill()
+    stroke(ctx, '#ffe7ab', 1)
+    ctx.clip()
+    ctx.fillStyle = startled ? '#ffdf58' : '#ffa03e'
+    ctx.fillRect(-23, 7, 46 * progress, 6)
+  }
+  ctx.restore()
+
+  ctx.save()
+  ctx.translate(x, y + bob - (running ? 5 : 0))
+  ctx.scale(side * (running ? -scale : scale), scale)
+  ctx.lineJoin = ctx.lineCap = 'round'
+  tail(ctx, phase * .65, running ? .28 : Math.max(progress, alert), running)
+  leg(ctx, true, false, phase + Math.PI, running, false)
+  leg(ctx, false, false, phase, running, false)
+  const coat = ctx.createLinearGradient(0, -31, 0, -5)
+  coat.addColorStop(0, night ? '#ffe290' : '#ffc367')
+  coat.addColorStop(.55, ginger)
+  coat.addColorStop(1, '#ca5d21')
+  oval(ctx, -6, -17, 22, 13, coat, 1.9)
+  oval(ctx, -2, -11, 15, 6, cream)
+  for (const dx of [-15, -8, -1]) oval(ctx, dx, -24, 2.1, 5, stripe, 0, -.31)
+  leg(ctx, false, true, phase + Math.PI, running, false)
+  oval(ctx, 7, -14, 4, 9, '#c23421', 1, .38)
+  oval(ctx, 6, -8, 3.8, 3.8, '#ffc544', 1.1)
+  oval(ctx, 5, -9, 1.2, 1.1, cream)
+  face(ctx, alert, !S.reducedMotion && !alert && S.tick % 169 < 6, night)
+  leg(ctx, true, true, phase, running, startled)
+  ctx.restore()
+}

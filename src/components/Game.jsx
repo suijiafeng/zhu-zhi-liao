@@ -220,7 +220,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   return (
     <div className={`game-shell ${isNight ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}
       onLoad={refreshLandscape} onError={refreshLandscape}>
-      <Landscape night={isNight} loadedRef={loadedRef} />
+      <Landscape night={isNight} loadedRef={loadedRef} game={S} active={phase === 'playing'} />
       <div className="playfield" ref={wrapRef}>
         <canvas
           ref={canvasRef}
