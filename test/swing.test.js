@@ -4,6 +4,7 @@ import { createGameState, resetRound, updateLayout } from '../src/game/state.js'
 import { stepScene } from '../src/game/draw/scene.js'
 import { HANDLE_TIE, ropePoints, toyPose } from '../src/game/draw/rope.js'
 import { rodPose } from '../src/game/rod.js'
+import { REST_ROTATION } from '../src/game/balance.js'
 import { stepPhysics } from '../src/game/physics.js'
 import { flightPosition } from '../src/game/draw/toy.js'
 import { FLIGHT_TICKS } from '../src/game/constants.js'
@@ -12,6 +13,55 @@ import { beginSpinPointer, consumeSpin, endSpinPointer, moveSpinPointer } from '
 function advance(S, n) {
   for (let i = 0; i < n; i++) stepScene(S)
 }
+
+test('the body swings about the knot and gravity brings its mass directly beneath it', () => {
+  for (const [w, h] of [[390, 844], [1280, 720]]) {
+    const S = createGameState('leisure')
+    updateLayout(S, w, h)
+    advance(S, 360)
+    const rest = toyPose(S)
+    assert.ok(rest.center.y > rest.tie.y + 10)
+    assert.ok(Math.abs(rest.center.x - rest.tie.x) < .1)
+    for (const side of [-1, 1]) {
+      const { tie } = toyPose(S)
+      S.swing.bodyAngle = REST_ROTATION + side * .55
+      S.swing.bodyRate = 0
+      const displaced = toyPose(S)
+      assert.deepEqual(displaced.tie, tie)
+      assert.ok(side * (displaced.center.x - tie.x) < -4)
+      advance(S, 1)
+      assert.ok(side * S.swing.bodyRate < 0)
+      advance(S, 180)
+      assert.ok(Math.abs(S.swing.bodyAngle - REST_ROTATION) < .002)
+    }
+  }
+})
+
+test('a slack falling cord applies no torque and a snap frees the center of mass', () => {
+  const S = createGameState()
+  S.cicX = 0
+  S.cicY = -.65 * S.layout.hangLength
+  advance(S, 1)
+  S.swing.bodyAngle = .38
+  advance(S, 6)
+  assert.equal(S.swing.pull, 0)
+  assert.equal(S.swing.bodyAngle, .38)
+  S.speed = .31
+  advance(S, 45)
+  const release = toyPose(S)
+  S.flight = FLIGHT_TICKS
+  const launch = toyPose(S, flightPosition(S))
+  assert.ok(Math.hypot(launch.x - release.x, launch.y - release.y) < 1e-8)
+  assert.equal(launch.rotation, release.rotation)
+  S.flight = 0
+  S.broken = 69
+  advance(S, 1)
+  const falling = toyPose(S)
+  S.swing.loose.rotation += 1
+  const rotated = toyPose(S)
+  assert.ok(Math.hypot(falling.center.x - rotated.center.x, falling.center.y - rotated.center.y) < 1e-8)
+  assert.notDeepEqual(rotated.tie, falling.tie)
+})
 
 test('the hand leads the eyelet around both axes and the cicada settles below the held tip', () => {
   for (const [w, h, direction] of [[390, 844, 1], [1280, 720, -1]]) {

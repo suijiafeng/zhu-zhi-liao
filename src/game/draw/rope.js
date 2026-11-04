@@ -1,38 +1,47 @@
 import { clamp } from '../utils.js'
 import { swingAxes } from '../swing.js'
 import { HANDLE_TIE, rodPose } from '../rod.js'
+import { BODY_CENTER, BODY_TIE, REST_ROTATION, rotatePoint } from '../balance.js'
+import { FLIGHT_TICKS } from '../constants.js'
 
 // 端点跟随绳眼和竹蝉，绳身的位置与动量只在固定的物理步长内更新。
 const LINKS = 14
 const CUT = 6
 export { HANDLE_TIE }
-export const BODY_TIE = { x: -6, y: -5 }
 
 export function toyPose(S, flight) {
   const angle = S.swing?.angle ?? S.angle
-  const { orbit } = swingAxes(S)
+  const { orbit, rx, ry } = swingAxes(S)
   const progress = flight?.p ?? 0
   const depth = Math.sin(angle) * orbit * (1 - progress) + Math.sin(S.angle) * progress
   const lift = flight ? 1 + .28 * Math.sin(flight.p * Math.PI) : 1
   const hanging = (1 - orbit) * (1 - progress) ** 8
   const scale = S.layout.toyWidth / 64 * (1 + depth * .10) * lift * (1 - .22 * hanging)
   const pitch = 1 + depth * .04
-  // 挂点在竹筒背部。停稳时头部顺着重力下沉，绳结刚好落在铜环正下方。
-  const x = BODY_TIE.x * scale
-  const y = BODY_TIE.y * scale * pitch
-  const rest = Math.atan2(-x, -y) + Math.asin(HANDLE_TIE.x / Math.hypot(x, y))
-  const tilt = (S.swing?.tilt ?? 0) * (1 - progress) ** 8
+  const body = S.swing
+  const loose = S.broken && body?.loose
+  const initial = body?.bodyAngle ?? REST_ROTATION * (1 - orbit)
+  const drift = (body?.bodyRate ?? 0) * 5 * (1 - Math.exp(-progress * FLIGHT_TICKS / 5))
   const roll = S.reducedMotion ? 0 : S.direction * Math.sin(progress * Math.PI * 2) * .24
-  const rotation = tilt + rest * hanging + roll
-  const cx = flight ? flight.fx - S.layout.cx : S.cicX
-  const cy = flight ? flight.fy - S.layout.cy : S.cicY
-  return {
-    depth, scale, pitch, rotation, hanging,
-    tie: {
-      x: cx + x * Math.cos(rotation) - y * Math.sin(rotation),
-      y: cy + x * Math.sin(rotation) + y * Math.cos(rotation),
-    },
+  const rotation = loose ? loose.rotation : (initial + drift) * (1 - progress) ** 8 + roll
+
+  // 绳长约束决定背扣位置，再从背扣反推贴图原点。身体转动不再拖动绳头。
+  const tie = {
+    x: HANDLE_TIE.x + (flight ? flight.fx - S.layout.cx : S.cicX),
+    y: HANDLE_TIE.y + (flight ? flight.fy - S.layout.cy : S.cicY),
   }
+  const pin = rotatePoint(BODY_TIE.x * scale, BODY_TIE.y * scale * pitch, rotation)
+  const armX = (BODY_CENTER.x - BODY_TIE.x) * scale
+  const armY = (BODY_CENTER.y - BODY_TIE.y) * scale * pitch
+  const arm = rotatePoint(armX, armY, rotation)
+  if (loose) {
+    // 断线后重心沿抛物线移动，竹筒绕自身重心旋转。
+    const release = rotatePoint(armX, armY, initial)
+    tie.x += loose.x * rx + release.x - arm.x
+    tie.y += loose.y * ry + release.y - arm.y
+  }
+  const center = { x: tie.x + arm.x, y: tie.y + arm.y }
+  return { depth, scale, pitch, rotation, hanging, tie, center, x: tie.x - pin.x, y: tie.y - pin.y }
 }
 
 // 约束相邻绳结之间的距离。两颗漆珠比棉线重，同样的拉力下位移更小。

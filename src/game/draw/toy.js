@@ -1,5 +1,6 @@
 import { FLIGHT_TICKS } from '../constants.js'
 import { swingAxes } from '../swing.js'
+import { rodPose } from '../rod.js'
 import { drawCicada } from './cicada.js'
 import { drawBamboo } from './bamboo.js'
 import { ropePoints, ropeBead, toyPose } from './rope.js'
@@ -85,43 +86,69 @@ function drawString(ctx, S, pose) {
   ctx.restore()
 }
 
+function drawFastening(ctx, pose) {
+  ctx.save()
+  ctx.translate(pose.tie.x, pose.tie.y)
+  ctx.rotate(pose.rotation)
+  ctx.scale(pose.scale, pose.scale * pose.pitch)
+  // 红线束在竹筒上，铜眼中心就是棉线的末端。
+  ctx.lineCap = 'round'
+  for (const u of [-.9, .9]) {
+    ctx.beginPath()
+    ctx.moveTo(u - .5, -1)
+    ctx.quadraticCurveTo(u - 1, 2, u + 1.5, 4.2)
+    ctx.lineWidth = 1.45
+    ctx.strokeStyle = '#a32e11'
+    ctx.stroke()
+    ctx.lineWidth = .45
+    ctx.strokeStyle = '#f78b46'
+    ctx.stroke()
+  }
+  ctx.beginPath()
+  ctx.arc(0, 0, 2.15, 0, TAU)
+  ctx.fillStyle = '#542909'
+  ctx.fill()
+  ctx.lineWidth = .9
+  ctx.strokeStyle = '#edab48'
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(0, 0, 2.1, Math.PI, Math.PI * 1.6)
+  ctx.strokeStyle = '#fff2b9'
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawBody(ctx, S, pose, attached) {
+  // 绳子从翅根一侧过来时压在纸翅上方，从头部一侧过来时绕到背后。
+  const { eye } = rodPose(S)
+  const along = (eye.x - pose.tie.x) * Math.cos(pose.rotation) +
+    (eye.y - pose.tie.y) * Math.sin(pose.rotation)
+  if (S.broken || (attached && along > 0)) drawString(ctx, S, pose)
+  const opacity = S.broken ? S.broken / 70 : 1
+  drawCicada(ctx, S, pose.x, pose.y, pose.rotation, opacity, pose)
+  if (attached && along <= 0) drawString(ctx, S, pose)
+  ctx.save()
+  ctx.globalAlpha = opacity
+  drawFastening(ctx, pose)
+  ctx.restore()
+}
+
 export function drawToy(ctx, S) {
   const { cx, cy } = S.layout
   const pose = toyPose(S)
   ctx.save()
   ctx.translate(cx, cy)
   drawBamboo(ctx, S)
-  const hanging = !S.broken && pose.hanging > .55 && S.cicY > 0
-  if (!hanging) drawString(ctx, S, pose)
-  if (S.broken > 0) {
-    const loose = S.reducedMotion ? null : S.swing?.loose
-    const { rx, ry } = swingAxes(S)
-    const fx = S.cicX + (loose?.x ?? 0) * rx
-    const fy = S.cicY + (loose?.y ?? 0) * ry
-    drawCicada(ctx, S, fx, fy, loose?.rotation ?? 0, S.broken / 70, pose)
-  } else {
-    if (S.shield) {
-      ctx.beginPath()
-      ctx.ellipse(S.cicX, S.cicY, 35 * pose.scale, 24 * pose.scale, pose.rotation, 0, TAU)
-      ctx.fillStyle = '#61ffde22'
-      ctx.fill()
-      ctx.strokeStyle = '#a6fff4'
-      ctx.lineWidth = 1.8
-      ctx.stroke()
-    }
-    drawCicada(ctx, S, S.cicX, S.cicY, pose.rotation, 1, pose)
-    if (hanging) {
-      // 悬挂时棉线垂在翅膀前面，从背部的铜扣穿过。
-      drawString(ctx, S, pose)
-      ctx.beginPath()
-      ctx.arc(pose.tie.x, pose.tie.y, 2.1 * pose.scale, 0, TAU)
-      ctx.fillStyle = '#8e311a'
-      ctx.fill()
-      ctx.strokeStyle = '#ffd676'
-      ctx.lineWidth = 1.5
-      ctx.stroke()
-    }
+  if (!S.broken && S.shield) {
+    ctx.beginPath()
+    ctx.ellipse(pose.x, pose.y, 35 * pose.scale, 24 * pose.scale, pose.rotation, 0, TAU)
+    ctx.fillStyle = '#61ffde22'
+    ctx.fill()
+    ctx.strokeStyle = '#a6fff4'
+    ctx.lineWidth = 1.8
+    ctx.stroke()
   }
+  drawBody(ctx, S, pose, !S.broken)
   ctx.restore()
 }
 
@@ -149,7 +176,6 @@ export function drawFlight(ctx, S) {
   ctx.save()
   ctx.translate(S.layout.cx, S.layout.cy)
   drawBamboo(ctx, S)
-  if (S.caughtAt) drawString(ctx, S, pose)
   ctx.restore()
   if (!S.reducedMotion) {
     for (const t of S.trail) {
@@ -161,5 +187,8 @@ export function drawFlight(ctx, S) {
     }
     ctx.globalAlpha = 1
   }
-  drawCicada(ctx, S, flight.fx, flight.fy, pose.rotation, 1, pose)
+  ctx.save()
+  ctx.translate(S.layout.cx, S.layout.cy)
+  drawBody(ctx, S, pose, !!S.caughtAt)
+  ctx.restore()
 }

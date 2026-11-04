@@ -1,5 +1,6 @@
 import { clamp } from './utils.js'
 import { rodPose, stepHand } from './rod.js'
+import { REST_ROTATION, stepBalance } from './balance.js'
 
 const GRAVITY = .0058
 const SUBSTEPS = 4
@@ -36,7 +37,7 @@ function newSwing(S) {
   return {
     x, y, vx: 0, vy: 0, angle: Math.atan2(y, x), rate: 0,
     radius: Math.hypot(x, y), lineLength: .90, pull: 0, orbit: driveWeight(S),
-    bend: 0, bendSpeed: 0, tilt: 0, tiltSpeed: 0,
+    bend: 0, bendSpeed: 0, bodyAngle: REST_ROTATION, bodyRate: 0,
     loose: null, airborne: false,
   }
 }
@@ -80,8 +81,11 @@ function integrateSwing(m, S) {
     // 松绳、按住不动或放开时都只剩惯性、重力与绳子的拉力。
     const tangent = nx * m.vy - ny * m.vx
     const impulse = pull > 0 ? (target * r - tangent) * coupling : 0
-    m.vx = m.vx * drag - ny * impulse - nx * pull * dt
-    m.vy = m.vy * drag + nx * impulse + (GRAVITY - ny * pull) * dt
+    const ax = -ny * impulse / dt - nx * pull
+    const ay = nx * impulse / dt + GRAVITY - ny * pull
+    m.vx = m.vx * drag + ax * dt
+    m.vy = m.vy * drag + ay * dt
+    stepBalance(m, S.layout, GRAVITY, ax, ay, dt)
     x += (m.vx - tipVX) * dt
     y += (m.vy - tipVY) * dt
     m.radius = Math.hypot(x, y)
@@ -114,7 +118,7 @@ function stepLooseEnd(m, S) {
     const factor = .075 / Math.max(.075, Math.hypot(m.vx, m.vy))
     m.loose = {
       x: 0, y: 0, vx: m.vx * factor, vy: m.vy * factor,
-      rotation: m.tilt, spin: clamp(m.rate, -.075, .075) * 1.75,
+      rotation: m.bodyAngle, spin: m.bodyRate,
     }
   }
   const p = m.loose
@@ -154,7 +158,7 @@ export function stepSwing(S) {
       m.radius = m.lineLength = m.orbit = 1
       m.airborne = false
       m.loose = null
-      m.tilt = m.tiltSpeed = 0
+      m.bodyAngle = m.bodyRate = 0
     }
     integrateSwing(m, S)
   }
@@ -168,9 +172,4 @@ export function stepSwing(S) {
   S.cicVY = y - S.cicY
   S.cicX = x
   S.cicY = y
-  if (m) {
-    const tilt = clamp(S.cicVY / ry - .07 * m.y * orbit - .45 * (m.x - dx / rx) * (1 - orbit), -.36, .36)
-    m.tiltSpeed = (m.tiltSpeed + (tilt - m.tilt) * .31) * .59
-    m.tilt = clamp(m.tilt + m.tiltSpeed, -.31, .31)
-  }
 }
