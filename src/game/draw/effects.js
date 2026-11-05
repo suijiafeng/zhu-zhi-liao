@@ -4,6 +4,7 @@ import { practicePinchReady } from '../modes/practice.js'
 import { breakThreshold, inZone, isQuietForNap, isScaringCat } from '../physics.js'
 import { clamp } from '../utils.js'
 import { swingAxes } from '../swing.js'
+import { orbitAxes } from '../orbit.js'
 import { rodPose } from '../rod.js'
 import { isNightScene } from './lighting.js'
 
@@ -46,7 +47,7 @@ function chevrons(ctx, rx, ry, a, direction) {
 // Mouse and touch turns use the polar angle, not the ellipse parameter.
 // This keeps the pace reproducible even on a very wide landscape screen.
 export function guidePhase(S) {
-  const { orbitX, orbitY } = S.layout
+  const { orbitX, orbitY } = orbitAxes(S)
   return Math.atan2(orbitX * Math.sin(S.guideAngle), orbitY * Math.cos(S.guideAngle))
 }
 
@@ -75,7 +76,8 @@ function orbitColor(S, danger) {
 }
 
 export function drawOrbit(ctx, S) {
-  const { cx, cy, orbitX: rx, orbitY: ry } = S.layout
+  const { cx, cy } = S.layout
+  const { orbitX: rx, orbitY: ry } = orbitAxes(S)
   const danger = S.speed > breakThreshold(S)
   const axes = swingAxes(S)
   const { dx, dy } = rodPose(S)

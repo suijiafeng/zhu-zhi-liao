@@ -11,12 +11,12 @@ export { HANDLE_TIE }
 
 export function toyPose(S, flight) {
   const angle = S.swing?.angle ?? S.angle
-  const { orbit, rx, ry } = swingAxes(S)
+  const { orbit, rx, ry, toyWidth } = swingAxes(S)
   const progress = flight?.p ?? 0
   const depth = Math.sin(angle) * orbit * (1 - progress) + Math.sin(S.angle) * progress
   const lift = flight ? 1 + .28 * Math.sin(flight.p * Math.PI) : 1
   const hanging = (1 - orbit) * (1 - progress) ** 8
-  const scale = S.layout.toyWidth / 64 * (1 + depth * .10) * lift * (1 - .22 * hanging)
+  const scale = toyWidth / 64 * (1 + depth * .10) * lift * (1 - .22 * hanging)
   const pitch = 1 + depth * .04
   const body = S.swing
   const loose = S.broken && body?.loose

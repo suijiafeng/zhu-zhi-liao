@@ -1,4 +1,4 @@
-import { SPIN_GAIN } from './constants.js'
+import { applyTurn } from './orbit.js'
 
 export const STEP_MS = 1000 / 60
 const MAX_STEPS = 6
@@ -64,11 +64,13 @@ function spinDelta(S, angle) {
 
 export function queueSpin(S, angle, timestamp, point) {
   // 径向拖动和经过圆心也要移动杆梢，但不计入有效转角。
+  const start = S.lastPtrAngle === null || !S.lastPtrDirection
   const delta = angle == null ? 0 : spinDelta(S, angle)
-  if (point || delta) S.spinQueue.push({ timestamp, point, delta })
+  if (point || delta) S.spinQueue.push({ timestamp, point, delta, start })
 }
 
 export function discardSkippedSpin(S, cutoff) {
+  S.stroke = null
   S.spinQueue = S.spinQueue.filter(sample => sample.timestamp > cutoff)
   if (!S.spinQueue.length) S.lastPtrAngle = null
 }
@@ -77,12 +79,11 @@ export function consumeSpin(S, timestamp) {
   let count = 0
   let turn = 0
   while (count < S.spinQueue.length && S.spinQueue[count].timestamp <= timestamp + 1e-7) {
-    const { delta, point } = S.spinQueue[count]
+    const { delta, point, start } = S.spinQueue[count]
+    if (start) S.stroke = null
     if (point && S.ptrActive) S.hand.point = point
     if (delta && !S.broken && !S.flight) {
-      // Keep momentum through mid-spin corrections, even if the hand reverses.
-      if (S.speed < .035) S.direction = Math.sign(delta)
-      S.speed += Math.abs(delta) * SPIN_GAIN
+      applyTurn(S, delta, point)
       turn += Math.abs(delta)
     }
     count++

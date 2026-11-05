@@ -1,4 +1,5 @@
 import { clamp } from './utils.js'
+import { orbitAxes } from './orbit.js'
 import { rodPose, stepHand } from './rod.js'
 import { REST_ROTATION, stepBalance } from './balance.js'
 
@@ -18,7 +19,8 @@ function driveWeight(S) {
 }
 
 export function swingAxes(S, layout = S.layout) {
-  const { orbitX, orbitY, hangLength, cx, toyWidth } = layout
+  const { hangLength, cx, toyWidth } = layout
+  const { orbitX, orbitY, toyWidth: orbitWidth } = orbitAxes(S, layout)
   const orbit = S.swing?.orbit ?? (S.reducedMotion ? driveWeight(S) : 0)
   // 向上翻过杆眼时仍受原轨道的透视压缩，给顶部计时器留出空间。
   const above = clamp(-(S.swing?.y ?? 0), 0, 1)
@@ -27,6 +29,7 @@ export function swingAxes(S, layout = S.layout) {
   return {
     rx: Math.min(room, hangLength + (orbitX - hangLength) * orbit),
     ry: orbitY * (1 - .17 * reach * orbit) + (hangLength - orbitY) * (1 - orbit) * (1 - above),
+    toyWidth: toyWidth + (orbitWidth - toyWidth) * orbit,
     orbit,
   }
 }
@@ -57,7 +60,8 @@ function integrateSwing(m, S) {
   // 铜环移动改变绳长和拉力方向，竹蝉本身保留在惯性坐标中。
   const before = rodPose(S)
   stepHand(S)
-  const { rx, ry } = swingAxes(S)
+  const { rx, ry, toyWidth } = swingAxes(S)
+  const relativeWidth = toyWidth / S.layout.hangLength
   const lateral = m.pull * Math.cos(m.angle - before.angle) - GRAVITY * Math.sin(before.angle)
   bendRod(m, S, 245 * lateral)
   const after = rodPose(S)
@@ -85,7 +89,7 @@ function integrateSwing(m, S) {
     const ay = nx * impulse / dt + GRAVITY - ny * pull
     m.vx = m.vx * drag + ax * dt
     m.vy = m.vy * drag + ay * dt
-    stepBalance(m, S.layout, GRAVITY, ax, ay, dt)
+    stepBalance(m, relativeWidth, GRAVITY, ax, ay, dt)
     x += (m.vx - tipVX) * dt
     y += (m.vy - tipVY) * dt
     m.radius = Math.hypot(x, y)
@@ -132,6 +136,10 @@ function stepLooseEnd(m, S) {
 }
 
 export function stepSwing(S) {
+  if (!S.flight && !S.broken) {
+    const target = S.vertical ? 1 : 0
+    S.orbitTilt += clamp(target - S.orbitTilt, -1 / 16, 1 / 16)
+  }
   if (S.reducedMotion) S.swing = null
   else S.swing ??= newSwing(S)
   const m = S.swing
