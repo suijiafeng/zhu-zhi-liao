@@ -5,7 +5,7 @@ import { drawFrame } from '../game/draw/scene.js'
 export function useGameCanvas(S, changePhase) {
   const canvasRef = useRef(null)
   const wrapRef = useRef(null)
-  const loadedRef = useRef(false)
+  const landscapeReady = useRef(false)
 
   useEffect(() => {
     const wrap = wrapRef.current
@@ -30,7 +30,7 @@ export function useGameCanvas(S, changePhase) {
       ctx.setTransform(canvas.width / layout.w, 0, 0, canvas.height / layout.h, 0, 0)
       S.lastPtrAngle = null
       S.spinQueue = []
-      drawFrame(ctx, S, loadedRef.current)
+      drawFrame(ctx, S, landscapeReady.current)
     }
     syncSize()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(syncSize) : null
@@ -42,11 +42,5 @@ export function useGameCanvas(S, changePhase) {
     }
   }, [])
 
-  // The landscape may finish loading while the simulation is stopped.
-  const refreshLandscape = () => {
-    const ctx = canvasRef.current?.getContext('2d')
-    if (ctx) drawFrame(ctx, S, loadedRef.current)
-  }
-
-  return { canvasRef, wrapRef, loadedRef, refreshLandscape }
+  return { canvasRef, wrapRef, landscapeReady }
 }

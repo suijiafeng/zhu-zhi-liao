@@ -182,7 +182,6 @@ function drawGust(ctx, S, ev) {
   const { cx, cy, orbitX } = S.layout
   const t = S.reducedMotion ? .2 : 1 - ev.t / 150
   const drift = 1 - (1 - t) ** 2
-  const night = isNightScene(S.mod)
   const strength = ev.active ? .92 : .65 * ev.t / 90
   for (let i = 0; i < 4; i++) {
     const p = (drift * 1.45 + i * .38) % 1
@@ -190,10 +189,6 @@ function drawGust(ctx, S, ev) {
     const curl = p * Math.PI * 2 + i
     const x = cx + (p - .5) * orbitX * 2.7
     const y = cy - 84 + i * 52 + Math.sin(curl) * 14
-    ctx.beginPath()
-    ctx.moveTo(x - 74, y + 6)
-    ctx.bezierCurveTo(x - 43, y - 7, x - 29, y + 13, x, y)
-    stroke(ctx, night ? '#d4f4d4c7' : '#477d72ab', 1.8)
     leaf(ctx, x, y, Math.sin(curl * 2) * .7, i % 2 ? '#87b43a' : '#e7bf45', .65 + i * .09)
   }
 }

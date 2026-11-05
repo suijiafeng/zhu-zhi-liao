@@ -130,16 +130,6 @@
   transform: rotate(-4deg);
 }
 
-.breeze {
-  position: absolute;
-  pointer-events: none;
-  width: 100%;
-  top: 10%;
-  left: 2%;
-  overflow: visible;
-  filter: drop-shadow(0 0 .5em #fff9d4);
-}
-
 .chirp {
   position: absolute;
   right: -21%;
@@ -243,7 +233,6 @@
   .brand h1 { width: 76em; }
   .toy-stage { height: 50em; width: 96em; margin-block: 5em; }
   .toy-stage .home-toy { width: 74%; top: 0; }
-  .breeze { top: 22%; width: 104%; left: -1%; }
   .chirp { font-size: 6em; right: -12%; }
   .challenge { grid-template-columns: 1fr .88fr; width: 94em; margin-top: 0; }
   .mode-face { aspect-ratio: 400 / 160; padding-inline: 10%; }

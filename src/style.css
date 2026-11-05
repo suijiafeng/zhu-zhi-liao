@@ -48,11 +48,7 @@ button:focus-visible, summary:focus-visible {
   position: absolute;
   inset: 0;
 }
-.landscape-art { z-index: -1; pointer-events: none; }
-.landscape-art :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
-@media (min-aspect-ratio: 22/10), (max-aspect-ratio: 2/5) {
-  .landscape-art :is(img, canvas) { object-fit: cover; }
-}
+.landscape-art { width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .playfield { top: var(--safe-top); bottom: var(--safe-bottom); }
 .game-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .game-canvas:active { cursor: grabbing; }

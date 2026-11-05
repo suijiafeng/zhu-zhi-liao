@@ -83,7 +83,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     }
   }
 
-  const { canvasRef, wrapRef, loadedRef, refreshLandscape } = useGameCanvas(S, changePhase)
+  const { canvasRef, wrapRef, landscapeReady } = useGameCanvas(S, changePhase)
   const { pinched, holdPinch, releasePinch, releaseInputs, canvasEvents } = useGameInput({
     S, canvasRef, phase, currentPhase, motionPermission, onFly: doFly, onEscape,
   })
@@ -201,7 +201,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
       if (currentPhase.current !== 'playing') return
       const lastTick = S.tick
       clock.advance(now, tick)
-      if (lastTick !== S.tick) drawFrame(ctx, S, loadedRef.current)
+      if (lastTick !== S.tick) drawFrame(ctx, S, landscapeReady.current)
       if (currentPhase.current === 'playing') raf = requestAnimationFrame(loop)
     }
 
@@ -218,9 +218,8 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }, [phase])
 
   return (
-    <div className={`game-shell ${isNight ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}
-      onLoad={refreshLandscape} onError={refreshLandscape}>
-      <Landscape night={isNight} loadedRef={loadedRef} game={S} active={phase === 'playing'} />
+    <div className={`game-shell ${isNight ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}>
+      <Landscape night={isNight} readyRef={landscapeReady} game={S} active={phase === 'playing' || phase === 'ready'} />
       <div className="playfield" ref={wrapRef}>
         <canvas
           ref={canvasRef}

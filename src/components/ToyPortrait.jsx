@@ -77,10 +77,6 @@ export default function ToyPortrait({ soundOn }) {
   }
   return (
     <div className="toy-stage">
-      <svg className="breeze" viewBox="0 0 660 230" fill="none" aria-hidden="true">
-        <path d="M180 199C-32 190 -37 122 151 74C-15 127 -21 175 180 199M410 191C672 152 720 -13 523 61C703 -23 706 157 410 191" fill="#fffbe1"/>
-        <path d="M21 167Q-19 121 156 72M362 201C580 164 699 58 614 47" stroke="#fff" strokeWidth="2" strokeDasharray="68 6 24 2"/>
-      </svg>
       <button type="button" className="home-toy" aria-label="逗逗竹知了" title="点按听蝉鸣，按住拖动"
         onPointerDown={press} onPointerMove={move} onPointerUp={release}
         onLostPointerCapture={release} onPointerCancel={release}

@@ -1,71 +1,71 @@
-import { useEffect, useRef } from 'react'
-import { drawWaterside, skyBehindFlock } from '../game/draw/waterside.js'
-import summer from '../assets/summer.webp'
-import summerPortrait from '../assets/summer-portrait.webp'
-import evening from '../assets/night.webp'
-import eveningPortrait from '../assets/night-portrait.webp'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { createWaterside } from '../game/draw/waterside.js'
 
-export default function Landscape({ night = false, loadedRef, game, active = true }) {
-  const image = useRef(null)
+const FRAME_MS = 1000 / 24
+
+export default function Landscape({ night = false, readyRef, game, active = true }) {
   const layer = useRef(null)
+  const paint = useRef(null)
+  const time = useRef(0)
+
+  useLayoutEffect(() => {
+    const canvas = layer.current
+    const ctx = canvas.getContext('2d', { alpha: false })
+    if (!ctx) return
+    function resize() {
+      const { clientWidth: w, clientHeight: h } = canvas
+      if (!w || !h) return
+      // 给前景的输入和物理模拟留出帧预算，背景独立限制像素数。
+      const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_000_000 / (w * h)), 4096 / Math.max(w, h))
+      const width = Math.max(1, Math.round(w * scale))
+      const height = Math.max(1, Math.round(h * scale))
+      if (paint.current && canvas.width === width && canvas.height === height) return
+      canvas.width = width
+      canvas.height = height
+      paint.current = createWaterside(ctx, night)
+      paint.current(time.current, game)
+      if (readyRef) readyRef.current = true
+    }
+    resize()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null
+    observer?.observe(canvas)
+    window.addEventListener('resize', resize)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', resize)
+      paint.current = null
+      if (readyRef) readyRef.current = false
+    }
+  }, [night, game, readyRef])
 
   useEffect(() => {
     if (!active) return
-    const canvas = layer.current
-    const img = image.current
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let frame
-    let sky
-    let last = -Infinity
-    const start = performance.now()
-    const paint = now => {
-      // 小景只需 24 帧，对局里直接沿用模拟时间。
-      if (now - last >= 1000 / 24) {
-        const t = game ? game.tick / 60 : (now - start) / 1000
-        const alert = game?.flight ? 1 : Math.min(1, (game?.speed ?? 0) / .35)
-        drawWaterside(ctx, sky, t, night, alert)
+    let frame, last, next
+    function animate(now) {
+      if (now >= next) {
+        time.current += Math.min(.1, (now - last) / 1000)
         last = now
+        next = now + FRAME_MS - (now - next) % FRAME_MS
+        paint.current?.(time.current, game)
       }
-      frame = requestAnimationFrame(paint)
+      frame = requestAnimationFrame(animate)
     }
-    const sync = () => {
+    function sync() {
       cancelAnimationFrame(frame)
-      canvas.width = 0
-      if (motion.matches || !img.naturalWidth || !img.complete) return
-      canvas.width = img.naturalWidth
-      canvas.height = img.naturalHeight
-      sky = skyBehindFlock(img)
-      last = -Infinity
-      frame = requestAnimationFrame(paint)
+      if (motion.matches || document.hidden) return
+      last = next = performance.now()
+      frame = requestAnimationFrame(animate)
     }
-    img.addEventListener('load', sync)
-    img.addEventListener('error', sync)
-    motion.addEventListener?.('change', sync)
     sync()
+    motion.addEventListener?.('change', sync)
+    document.addEventListener('visibilitychange', sync)
     return () => {
       cancelAnimationFrame(frame)
-      img.removeEventListener('load', sync)
-      img.removeEventListener('error', sync)
       motion.removeEventListener?.('change', sync)
+      document.removeEventListener('visibilitychange', sync)
     }
-  }, [night, active, game])
+  }, [active, game])
 
-  function setReady(img, ready) {
-    if (loadedRef) loadedRef.current = ready
-    img.hidden = !ready
-  }
-
-  return (
-    <div className="landscape-art" aria-hidden="true">
-      <picture>
-        <source media="(orientation: portrait)" srcSet={night ? eveningPortrait : summerPortrait} />
-        <img ref={image} alt="" draggable="false" fetchpriority="high" src={night ? evening : summer}
-          onLoad={e => setReady(e.currentTarget, true)}
-          onError={e => setReady(e.currentTarget, false)} />
-      </picture>
-      <canvas ref={layer} hidden={!active} />
-    </div>
-  )
+  return <canvas ref={layer} className="landscape-art" aria-hidden="true" />
 }

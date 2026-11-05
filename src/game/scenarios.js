@@ -7,7 +7,7 @@ import { rand } from './utils.js'
 //   startCrowd 起始欢呼度 · feverThreshold 狂欢触发阈值 · eventCooldownStart 首个事件冷却
 //   eventFreqMult 事件冷却倍率（<1 更频繁）· napWeightBonus/duetWeightBonus 事件权重偏移
 //   napBonusMult/duetMultBonus 对应事件的奖励倍率 · dark 深色配色 · stars 星空 · moon 月亮
-//   particle 环境粒子 {kind, rate, color}（新增 kind：wave 水波 / star 星点 / spark 电光碎屑）
+//   particle 环境粒子 {kind, rate, color}（如 star 星点 / spark 电光碎屑）
 //   bg2 第二组背景色，与 bg 随局内进度插值（晨昏过渡）
 //   thunder 定时轻微震屏+雷声（纯氛围）· lightning 定时全屏闪光（纯氛围）
 export const ZODIAC_IDS = [
@@ -51,17 +51,13 @@ export const MODS = [
 
   // ------- 江河湖海：老街尽头那条河，四种水情 -------
   { id: 'river', name: '大江奔流', desc: '转速降得慢，绿区变换频繁', mult: 1.3, w: 1.4,
-    bg: { top: '#c9dde0', bottom: '#7fa3ac' }, decayMult: 0.75, driftFrames: 200,
-    particle: { kind: 'wave', rate: 0.35, color: '210,230,232' } },
+    bg: { top: '#c9dde0', bottom: '#7fa3ac' }, decayMult: 0.75, driftFrames: 200 },
   { id: 'stream', name: '小河潺潺', desc: '绿区更宽，变化慢', mult: 1, w: 1.3,
-    bg: { top: '#dcebdf', bottom: '#a9c9b4' }, zoneWidthMult: 1.35, driftFrames: 400,
-    particle: { kind: 'wave', rate: 0.2, color: '220,240,225' } },
+    bg: { top: '#dcebdf', bottom: '#a9c9b4' }, zoneWidthMult: 1.35, driftFrames: 400 },
   { id: 'lake', name: '静湖泛舟', desc: '湖上常有对唱，奖励更高', mult: 1.15, w: 1.4,
-    bg: { top: '#d6e6ee', bottom: '#9db8c9' }, duetWeightBonus: 0.16, duetMultBonus: 1.4,
-    particle: { kind: 'wave', rate: 0.2, color: '215,232,238' } },
+    bg: { top: '#d6e6ee', bottom: '#9db8c9' }, duetWeightBonus: 0.16, duetMultBonus: 1.4 },
   { id: 'sea', name: '潮起潮涌', desc: '开场欢呼高，线更容易断', mult: 1.35, w: 1.2,
-    dark: true, bg: { top: '#22405a', bottom: '#3f6f78' }, snapMult: 1.35, startCrowd: 15,
-    particle: { kind: 'wave', rate: 0.5, color: '180,220,225' } },
+    dark: true, bg: { top: '#22405a', bottom: '#3f6f78' }, snapMult: 1.35, startCrowd: 15 },
 
   // ------- 星辰：日月已有场景，这里只补星与辰 -------
   { id: 'star', name: '满天星斗', desc: '星空下，野蝉更常来对唱', mult: 1.2, w: 1.3,

@@ -265,8 +265,6 @@ export function stepScenery(S, W, H) {
       S.scenery.push({ kind, x: rand(-20, W + 20), y: -10, vy: rand(9, 14), len: rand(14, 22), life: 90 })
     } else if (kind === 'fogpuff') {
       S.scenery.push({ kind, x: rand(0, W), y: rand(40, 300), r: rand(50, 100), vx: rand(-0.15, 0.15), a: rand(0.05, 0.12), life: 500 })
-    } else if (kind === 'wave') {
-      S.scenery.push({ kind, x: rand(-30, W + 30), y: rand(H * 0.65, H * 0.92), vx: rand(0.3, 0.8), amp: rand(4, 10), w: rand(50, 100), life: rand(200, 320) })
     } else if (kind === 'star') {
       S.scenery.push({ kind, x: rand(0, W), y: rand(20, 300), ph: rand(0, 6), life: rand(300, 500) })
     } else if (kind === 'spark') {
@@ -288,7 +286,7 @@ export function stepScenery(S, W, H) {
   S.scenery.forEach((s) => {
     s.life--
     if (s.kind === 'rain') s.y += s.vy
-    else if (s.kind === 'firefly' || s.kind === 'fogpuff' || s.kind === 'wave') s.x += s.vx
+    else if (s.kind === 'firefly' || s.kind === 'fogpuff') s.x += s.vx
     else if (s.kind === 'spark') {
       s.x += s.vx
       s.y += s.vy
@@ -325,14 +323,6 @@ export function drawScenery(ctx, S, W, H) {
       ctx.beginPath()
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2)
       ctx.fill()
-    } else if (s.kind === 'wave') {
-      ctx.strokeStyle = `rgba(${col},0.4)`
-      ctx.lineWidth = 1.6
-      ctx.beginPath()
-      for (let i = 0; i <= s.w; i += 6) {
-        ctx.lineTo(s.x + i, s.y + Math.sin((i + S.tick * 2) * 0.15) * s.amp)
-      }
-      ctx.stroke()
     } else if (s.kind === 'star') {
       const a = 0.3 + 0.5 * Math.abs(Math.sin(S.tick * 0.06 + s.ph))
       ctx.fillStyle = `rgba(${col},${a})`
