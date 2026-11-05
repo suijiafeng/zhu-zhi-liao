@@ -1,123 +1,144 @@
 import { getCtx, isMuted } from './context.js'
-import { clamp, visualRand } from '../game/utils.js'
+import { visualRand } from '../game/utils.js'
+import { cicadaTone, swingTone } from './cicadaTone.js'
 
-/** 黏—滑脉冲式蝉鸣：锯齿 → 失真 → LFO 调幅 → 哇音带通 → 共振峰 → 噪声 → 压限 */
+// 只合成摩擦的原始振动。每次黏住和滑脱的时间略有差别，末尾刚好回到周期起点。
+const BASE_HZ = 128
+function frictionSource(ctx, seed) {
+  const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  let start = 0
+  for (let i = 1; i <= BASE_HZ; i++) {
+    const offset = i === BASE_HZ ? 0 : visualRand(seed, -.04, .04)
+    const end = Math.round((i + offset) * data.length / BASE_HZ)
+    for (let j = start; j < end; j++) {
+      const phase = (j - start) / (end - start)
+      const slip = Math.min(1, phase * 28)
+      const grain = (1 - 2 * phase) * slip * slip * (3 - 2 * slip)
+      data[j] = grain + .5 * Math.sin(2 * Math.PI * phase)
+    }
+    start = end
+  }
+  return buffer
+}
+
 export function createCicadaVoice() {
   const ctx = getCtx()
   if (!ctx) return null
-
-  const osc = ctx.createOscillator()
-  osc.type = 'sawtooth'
-  osc.frequency.value = 70
-
-  const shaper = ctx.createWaveShaper()
-  {
-    const n = 1024
-    const curve = new Float32Array(n)
-    for (let i = 0; i < n; i++) {
-      const x = (i / (n - 1)) * 2 - 1
-      curve[i] = Math.tanh(x * 3)
-    }
-    shaper.curve = curve
-    shaper.oversample = '2x'
+  const seed = { visualSeed: 8424 }
+  function loop(buffer) {
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.loop = true
+    return source
   }
-  osc.connect(shaper)
+  function band(hz, q) {
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = hz
+    filter.Q.value = q
+    return filter
+  }
 
-  const am = ctx.createGain()
-  am.gain.value = 0.6
-  const lfo = ctx.createOscillator()
-  lfo.type = 'sine'
-  lfo.frequency.value = 24
-  const lfoAmt = ctx.createGain()
-  lfoAmt.gain.value = 0.35
-  lfo.connect(lfoAmt).connect(am.gain)
-  shaper.connect(am)
+  const wood = loop(frictionSource(ctx, seed))
+  const tremolo = ctx.createOscillator()
+  tremolo.frequency.value = 24
+  const depth = ctx.createGain()
+  depth.gain.value = .25
+  const grain = ctx.createGain()
+  tremolo.connect(depth).connect(grain.gain)
+  wood.connect(grain)
 
-  const nBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
-  const nd = nBuf.getChannelData(0)
-  const noiseState = { visualSeed: 0x1c0a }
-  for (let i = 0; i < nd.length; i++) nd[i] = visualRand(noiseState, -1, 1)
-  const noise = ctx.createBufferSource()
-  noise.buffer = nBuf
-  noise.loop = true
-  const nFil = ctx.createBiquadFilter()
-  nFil.type = 'bandpass'
-  nFil.frequency.value = 2500
-  nFil.Q.value = 0.7
-  const nGain = ctx.createGain()
-  nGain.gain.value = 0
-  noise.connect(nFil).connect(nGain)
+  const air = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+  const samples = air.getChannelData(0)
+  for (let i = 0; i < samples.length; i++) samples[i] = visualRand(seed, -1, 1)
+  const noise = loop(air)
+  const friction = ctx.createGain()
+  friction.gain.value = .13
+  const breath = band(1400, 1.3)
+  noise.connect(friction).connect(breath)
+  const source = ctx.createGain()
+  grain.connect(source)
+  breath.connect(source)
 
-  const bus = ctx.createGain()
-  bus.gain.value = 0.9
-  am.connect(bus)
-  nGain.connect(bus)
+  // 两道变化的共振峰塑造「哇」，另两道固定共鸣保留竹筒和纸膜的质感。
+  const mix = ctx.createGain()
+  function resonance(input, hz, q, amount) {
+    const filter = band(hz, q)
+    const volume = ctx.createGain()
+    volume.gain.value = amount
+    input.connect(filter).connect(volume).connect(mix)
+    return filter.frequency
+  }
+  const throat = resonance(source, 418, 5.5, 1)
+  const mouth = resonance(source, 980, 6, .74)
+  resonance(source, 1120, 9.5, .88)
+  const rasp = ctx.createGain()
+  grain.connect(rasp)
+  friction.connect(rasp)
+  resonance(rasp, 2160, 7, .35)
 
-  const wah = ctx.createBiquadFilter()
-  wah.type = 'bandpass'
-  wah.frequency.value = 900
-  wah.Q.value = 2.2
-  bus.connect(wah)
-
-  const sum = ctx.createGain()
-  sum.gain.value = 1
-  ;[[1050, 9, 0.9], [2150, 11, 0.6], [3350, 13, 0.4]].forEach(([f, q, g]) => {
-    const bp = ctx.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.frequency.value = f
-    bp.Q.value = q
-    const fg = ctx.createGain()
-    fg.gain.value = g
-    wah.connect(bp).connect(fg).connect(sum)
-  })
-  const bleed = ctx.createGain()
-  bleed.gain.value = 0.08
-  wah.connect(bleed).connect(sum)
-
-  const hp = ctx.createBiquadFilter()
-  hp.type = 'highpass'
-  hp.frequency.value = 360
+  const saturate = ctx.createWaveShaper()
+  saturate.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 2.6))
   const master = ctx.createGain()
   master.gain.value = 0
-  const comp = ctx.createDynamicsCompressor()
-  comp.threshold.value = -18
-  comp.ratio.value = 8
-  comp.attack.value = 0.004
-  comp.release.value = 0.18
-  sum.connect(hp).connect(master).connect(comp).connect(ctx.destination)
+  mix.connect(saturate).connect(master).connect(ctx.destination)
 
-  osc.start()
-  lfo.start()
-  noise.start()
+  const sources = [wood, tremolo, noise]
+  const controls = [wood.playbackRate, tremolo.frequency, throat, mouth, breath.frequency, friction.gain, master.gain]
+  let quiet = true
+  function play(tone, t) {
+    // 控制量在音频线程内平滑过渡，掐线时只需几毫秒即可收住。
+    wood.playbackRate.setTargetAtTime(tone.pitch / BASE_HZ, t, .024)
+    tremolo.frequency.setTargetAtTime(19 + tone.pitch * .045, t, .04)
+    throat.setTargetAtTime(tone.throat, t, .012)
+    mouth.setTargetAtTime(tone.mouth, t, .012)
+    breath.frequency.setTargetAtTime(tone.throat + 780, t, .018)
+    friction.gain.setTargetAtTime(tone.friction, t, .025)
+    master.gain.setTargetAtTime(tone.gain, t, .012)
+    quiet = false
+  }
+
+  function silence() {
+    if (quiet) return
+    const now = ctx.currentTime
+    for (const param of controls) param.cancelScheduledValues(now)
+    master.gain.setTargetAtTime(0, now, .004)
+    quiet = true
+  }
+
+  function stop() {
+    master.disconnect()
+    for (const node of sources) {
+      try { node.stop() } catch { /* 部分音源可能尚未启动。 */ }
+    }
+  }
+
+  try {
+    for (const node of sources) node.start()
+  } catch {
+    stop()
+    return null
+  }
 
   return {
-    set(speed, pinched, theta = 0) {
-      const t = ctx.currentTime
-      if (isMuted()) {
-        master.gain.setTargetAtTime(0, t, 0.02)
-        return
+    set(state) {
+      const tone = !isMuted() && swingTone(state)
+      if (!tone) return silence()
+      play(tone, ctx.currentTime)
+    },
+    // 首页没有物理时钟，点按时按同一条发声曲线走完一圈。
+    chirp(drive) {
+      silence()
+      if (isMuted()) return
+      const start = ctx.currentTime
+      const duration = .43 - drive * .2
+      for (let i = 0; i < 24; i++) {
+        play(cicadaTone(i / 24, drive, drive), start + duration * i / 24)
       }
-      const active = pinched ? 0 : clamp(speed, 0, 1)
-      master.gain.setTargetAtTime(0.8 * Math.pow(active, 1.3), t, pinched ? 0.015 : 0.07)
-      const f0 = clamp(55 + speed * 140, 50, 195)
-      osc.frequency.setTargetAtTime(f0, t, 0.06)
-      osc.detune.setTargetAtTime(46 * Math.sin(theta + 0.9) * clamp(active * 1.6, 0, 1), t, 0.03)
-      lfo.frequency.setTargetAtTime(20 + speed * 22, t, 0.1)
-      const wf = 760 + 520 * active + (430 + 330 * active) * Math.sin(theta - 0.7)
-      wah.frequency.setTargetAtTime(Math.max(320, wf), t, 0.025)
-      nGain.gain.setTargetAtTime(0.03 + 0.16 * active, t, 0.08)
+      master.gain.setTargetAtTime(0, start + duration, .006)
     },
-    silence() {
-      const t = ctx.currentTime
-      master.gain.cancelScheduledValues(t)
-      master.gain.setValueAtTime(0, t)
-    },
-    stop() {
-      try {
-        osc.stop()
-        lfo.stop()
-        noise.stop()
-      } catch {}
-    },
+    silence,
+    stop,
   }
 }

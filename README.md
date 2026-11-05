@@ -21,7 +21,7 @@
 
 ## 声音是怎么做的
 
-真实的竹知了靠线在松香上"黏—滑"交替摩擦,经过竹筒开口的薄膜共鸣放大。代码里用一个低频锯齿波过失真,叠加一个 LFO 调幅模拟这个黏滑脉冲,再过几层带通滤波模拟腔体共振,转速慢时听着像蛙鸣,甩快了才变成"嘎哇"的知了声。具体实现在 [cicadaVoice.js](src/audio/cicadaVoice.js) 里的 `createCicadaVoice`。
+竹知了的线在松香上交替黏住、滑开，振动经竹筒和纸膜放大。游戏用 Web Audio 合成这种细碎的摩擦声。竹知了绕杆梢转一圈，叫一声“哇”。绳子拉紧时声音更亮，松手后随惯性渐弱，掐线时迅速收声。转角和拉力如何影响声音见 [cicadaTone.js](src/audio/cicadaTone.js)，发声和共鸣见 [cicadaVoice.js](src/audio/cicadaVoice.js)。
 
 ## 跑起来
 

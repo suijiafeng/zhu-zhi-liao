@@ -37,12 +37,9 @@ export default function ToyPortrait({ soundOn }) {
     if (!soundOn) return
     try {
       voice.current ??= createCicadaVoice()
-      voice.current?.set(speed, false)
+      voice.current?.chirp(speed)
       clearTimeout(timer.current)
-      timer.current = setTimeout(() => {
-        voice.current?.set(0, true)
-        timer.current = setTimeout(silence, 120)
-      }, 230)
+      timer.current = setTimeout(silence, 500)
     } catch {
       silence()
     }
@@ -70,8 +67,8 @@ export default function ToyPortrait({ soundOn }) {
     el.style.setProperty('--dx', clamp(dx, -d.w * .8, d.w * .8) + 'px')
     el.style.setProperty('--dy', clamp(dy, -d.w * .38, d.w * .38) + 'px')
     el.style.setProperty('--tilt', clamp(dx * .1, -16, 16) + 'deg')
-    if (e.timeStamp - d.t > 45) {
-      sing(clamp(Math.hypot(dx - (d.dx || 0), dy - (d.dy || 0)) / d.w * 3, .14, .7))
+    if (e.timeStamp - d.t > 245) {
+      sing(clamp(Math.hypot(dx - (d.dx || 0), dy - (d.dy || 0)) / d.w * 2, .24, .7))
       Object.assign(d, { t: e.timeStamp, dx, dy })
     }
   }

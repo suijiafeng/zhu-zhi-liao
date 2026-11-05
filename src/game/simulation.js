@@ -16,7 +16,6 @@ export function stepGame(S, helpers, timestamp, playing) {
     consumeSpin(S, timestamp)
     if (S.mode === 'leisure') softenLeisureSpeed(S)
     stepPhysics(S, helpers)
-    S.voice?.set(S.broken > 0 || S.flight > 0 ? 0 : Math.min(S.speed * 2, 1), S.pinched, S.angle)
     if (S.mode === 'practice') {
       end.practiceComplete = stepPractice(S)
     } else if (S.mode === 'leisure') {
@@ -50,5 +49,6 @@ export function stepGame(S, helpers, timestamp, playing) {
   S.confetti = S.confetti.filter((c) => c.life > 0 && c.y < S.layout.h + 20)
 
   stepScene(S)
+  if (playing) S.voice?.set(S)
   return end
 }
