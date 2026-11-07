@@ -2,7 +2,7 @@
 
 [返回项目首页与玩法说明](../README.md)
 
-画圈时，同一个手势会影响两件事。游戏用转速判断指针有没有落在绿区，用竹蝉相对杆梢的实际转角决定什么时候发出一声“哇”。松手后，竹蝉还能凭惯性荡过一段弧线。理解这两套量的区别，就能分别调整得分难度和甩动手感。
+画圈时，同一个手势会影响两件事。游戏用转速判断光点有没有落在绿区，用竹蝉相对杆梢的实际转角决定什么时候发出一声“哇”。松手后，竹蝉还能凭惯性荡过一段弧线。理解这两套量的区别，就能分别调整得分难度和甩动手感。
 
 ## 一次画圈如何变成一帧画面
 
@@ -14,7 +14,7 @@ flowchart TD
     speed --> rules["计分、事件和模式结算"]
     rules --> swing["更新杆梢、竹蝉姿态和绳结"]
     swing --> voice["实际转角和拉力 → 蝉鸣"]
-    swing --> frame["前景画布 → 竹竿、绳子、竹蝉和扇面"]
+    swing --> frame["前景画布 → 竹竿、绳子、竹蝉和速度弧线"]
     rules --> ui["React → 分数、按钮和结算界面"]
     rules --> landscape["开局场景与阵风 → 水乡背景，目标每秒 24 帧"]
 ```
@@ -44,7 +44,7 @@ flowchart TD
 
 调试时要区分三个量。
 
-- `S.speed` 表示游戏转速，影响扇面指针、绿区判定和断线风险。
+- `S.speed` 表示游戏转速，影响弧线光点、绿区判定和断线风险。
 - `S.swing.pull` 表示当前模拟步的平均拉力，影响杆身弯曲、绳子下垂和音色。
 - `S.tension` 记录超速积累的断线风险。达到阈值时，优先消耗护盾，否则断线。
 
@@ -83,7 +83,7 @@ flowchart TD
 
 ### 组合与扩展
 
-[natureLayers](../src/game/environment/nature.js) 按顺序抽取，每层都能读取前面已经选定的条件。天象、岸边细节和动物各自最多一项，也可以留空。例如同一场春雨过后，天上出现虹，屋檐仍在滴水，燕子掠过河面衔泥。首页按时间表淡入淡出，闲甩展示完整近景。
+[natureLayers](../src/game/environment/nature.js) 按顺序抽取，每层都能读取前面已经选定的条件。天象、岸边细节和动物各自最多一项，也可以留空。例如同一场春雨过后，天上出现虹，屋檐仍在滴水，燕子掠过河面衔泥。首页按时间表淡入淡出，闲甩展示完整近景。经典、无尽和练习会收起码头与动物，留出操作空间。
 
 - 新增天气时，在天气表配置强度和时段，再为适合的季节填写权重。
 - 新增景物时，在对应类别填写唯一的 `id`、名称、相对权重 `weight` 和条件 `when(scene)`。例如增加一种鸟，还需在[绘制表](../src/game/draw/wildlife.js)登记它在水面或近景的绘制函数。需要影响后续类别时，可用 `effects` 写入环境值，例如太阳雨会改变降水强度。
@@ -109,7 +109,7 @@ flowchart TD
 
 [计分逻辑](../src/game/scoring.js) 每累计 30 个有效绿区步记一拍。一次完整的拍子会刷新连击宽限时间。掐线挡风、安静守盹和在亮橙区驱猫会保护已有连击，但不会凭空续上一拍。
 
-[放飞](../src/game/state.js) 持续 170 步。飞行期间暂停常规计分和当前事件，经典模式的倒计时仍在走。[接蝉判定](../src/game/flight.js) 在最后 48 步开放，最后 18 步进入金区。扇面、按钮和加分共用这套判定，避免显示可接时按下却无效。
+[放飞](../src/game/state.js) 持续 170 步。飞行期间暂停常规计分和当前事件，经典模式的倒计时仍在走。[接蝉判定](../src/game/flight.js) 在最后 48 步开放，最后 18 步进入金区。速度弧线、按钮和加分共用这套判定，避免显示可接时按下却无效。
 
 [彩头](../src/game/scenarios.js) 决定本局的倍率、绿区宽度、漂移间隔和天气等参数。[随机事件](../src/game/events.js) 在局内触发。经典与无尽共用 [结算逻辑](../src/game/modes/classic.js)，先登记本局彩头，再检查 [印章](../src/game/stamps.js)，因此集齐最后一个生肖的当局就能获得「十二生肖·集福」。
 
@@ -122,4 +122,4 @@ flowchart TD
 | 竹蝉的起音、亮度和尾音 | [cicadaTone.js](../src/audio/cicadaTone.js)、[cicadaVoice.js](../src/audio/cicadaVoice.js) | [cicada-tone.test.js](../test/cicada-tone.test.js)、[audio-capability.test.js](../test/audio-capability.test.js) |
 | 绿区节拍、放飞和接蝉 | [scoring.js](../src/game/scoring.js)、[flight.js](../src/game/flight.js) | [short-beats.test.js](../test/short-beats.test.js)、[flight.test.js](../test/flight.test.js) |
 
-在仓库根目录可用 `node --test test/cicada-tone.test.js` 单独检查音色参数，或用 `npm test` 运行全部测试。实际听感可以在「闲甩」里比较慢甩、加速、松手和掐线。检查画面时，横屏和竖屏都要看杆梢与绳端是否相接、竹蝉下垂后是否遮挡扇面。
+在仓库根目录可用 `node --test test/cicada-tone.test.js` 单独检查音色参数，或用 `npm test` 运行全部测试。实际听感可以在「闲甩」里比较慢甩、加速、松手和掐线。检查画面时，横屏和竖屏都要看杆梢与绳端是否相接、竹蝉下垂后是否遮挡速度弧线。
