@@ -5,18 +5,23 @@ function smooth(x) {
   return p * p * (3 - 2 * p)
 }
 
-// 每圈从低沉的「呜」打开到「哇」，先收音，再等下一圈。
-// 竹筒的固有共鸣保持不变，拉力只影响激励的强弱、音高和摩擦声。
+// A1「轻摩擦」试听最快时每步转 .352 弧度。再快只加密节奏，保留音高和力度上限。
+const MAX_DRIVE = 2 * .352
+const OUTPUT_GAIN = .831
+
 export function cicadaTone(phase, drive, load) {
-  const swell = smooth(phase / .23) * (1 - smooth((phase - .34) / .36))
-  const open = smooth((phase - .035) / .31) * (1 - smooth((phase - .41) / .48))
-  const energy = drive ** .79 * smooth((drive - .042) / .175)
+  const swell = smooth(phase / .23) * (1 - smooth((phase - .34) / .58))
+  const open = smooth((phase - .035) / .29) * (1 - smooth((phase - .41) / .48))
+  const effort = clamp(drive, 0, MAX_DRIVE)
+  const energy = effort ** .79 * smooth((effort - .042) * 5.7)
+  const angle = phase * 2 * Math.PI - Math.PI / 2
   return {
-    pitch: (86 + 118 * drive + 13 * load) * (1 + .035 * Math.sin(phase * 2 * Math.PI - 2.07)),
-    throat: 418 + (620 + 68 * load) * open,
-    mouth: 980 + 525 * open,
-    friction: .13 + .15 * load,
-    gain: .72 * energy * (.06 + .94 * swell) * (.56 + .44 * load),
+    pitch: (86 + 117 * effort) * (1 + .035 * Math.sin(angle - .5)),
+    tremolo: 26 + .7 * 30 * effort / (2 * Math.PI),
+    throat: 418 + 640 * open,
+    mouth: 980 + 558 * open,
+    friction: .085 * (.8 + .2 * load),
+    gain: OUTPUT_GAIN * energy * (.14 + .86 * swell) * (.9 + .1 * load),
   }
 }
 

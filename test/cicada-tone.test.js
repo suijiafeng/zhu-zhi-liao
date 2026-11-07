@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { swingTone } from '../src/audio/cicadaTone.js'
+import { cicadaTone, swingTone } from '../src/audio/cicadaTone.js'
 import { createGameState } from '../src/game/state.js'
 import { stepPhysics } from '../src/game/physics.js'
 import { stepSwing } from '../src/game/swing.js'
@@ -9,6 +9,22 @@ const spinning = {
   speed: .2, angle: -Math.PI / 2, direction: 1,
   swing: { angle: 0, rate: .2, radius: .94, lineLength: .9, pull: .04 },
 }
+
+test('A1 轻摩擦保留余音，超过试听最高转速时音高和增益不再上升', () => {
+  const normal = cicadaTone(.32, .4, .6)
+  const fast = cicadaTone(.32, 1, 1)
+  assert.ok(fast.gain > normal.gain && fast.gain < normal.gain * 1.7)
+  assert.ok(fast.pitch > normal.pitch)
+  assert.equal(fast.friction, .085)
+  assert.ok(Math.abs(cicadaTone(0, 1, 1).gain / fast.gain - .14) < 1e-6)
+  for (let i = 0; i < 120; i++) {
+    const phase = i / 120
+    const tone = cicadaTone(phase, 1, 1)
+    assert.deepEqual(tone, cicadaTone(phase, .704, 1))
+    assert.ok(tone.pitch <= 175)
+    assert.ok(tone.gain <= .64)
+  }
+})
 
 test('顺甩、反甩每圈都只开口一次，越过角度边界时不重触发', () => {
   for (const direction of [-1, 1]) {
