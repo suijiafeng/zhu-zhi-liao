@@ -38,7 +38,7 @@ function spawn(roll, mode = 'classic') {
   return { S, helpers }
 }
 
-test('nap meter directs quiet participants and noisy participants, then restores the regular hint on success or failure', () => {
+test('nap meter directs quiet participants and noisy participants, then clears the hint on success or failure', () => {
   for (const success of [true, false]) {
     const { S, helpers } = spawn(.22)
     assert.equal(S.event.type, 'nap')
@@ -50,7 +50,7 @@ test('nap meter directs quiet participants and noisy participants, then restores
     assert.equal(S.event, null)
     assert.equal(S.stats.naps, success ? 1 : 0)
     S.pinched = false
-    assert.equal(gauge(S), '保持这个速度')
+    assert.equal(gauge(S), undefined)
   }
   const { S } = spawn(.22)
   S.speed = .08
@@ -72,7 +72,7 @@ test('duet call and answer are distinct: call does not require silence, answer n
     assert.equal(S.event, null)
     assert.equal(S.stats.duets, success ? 1 : 0)
     S.pinched = false
-    assert.equal(gauge(S), '保持这个速度')
+    assert.equal(gauge(S), undefined)
   }
 })
 
@@ -95,7 +95,7 @@ test('other event hints exist only during actionable stages', () => {
   assert.equal(gauge(S), '接金蝉 · 稳住绿区')
   S.speed = .2; updateEvent(S, helpers)
   assert.equal(S.event.caught, true)
-  assert.equal(gauge(S), '保持这个速度')
+  assert.equal(gauge(S), undefined)
   ;({ S, helpers } = spawn(.75))
   assert.equal(gauge(S), '稳住亮橙区')
   S.speed = .33

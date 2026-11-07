@@ -1,6 +1,5 @@
 import { mixColor, mixPalette } from './color.js'
 import { drawSeasonLayers } from './foliage.js'
-import { drawWaterFeatures } from './vegetation.js'
 import { bead, glint } from './waterDrops.js'
 import { snowLoad, snowFall, frostTwig } from './branchSnow.js'
 
@@ -372,7 +371,6 @@ export function drawCanopy(ctx, scene, t, wind) {
 }
 
 export function drawFallingLeaves(ctx, scene, t, wind) {
-  drawWaterFeatures(ctx, scene, t)
   drawSeasonLayers(ctx, scene, season => fallingLeaves(ctx, scene, season, t, wind))
 }
 

@@ -1,10 +1,12 @@
 import { clamp } from '../utils.js'
+import { mixColor } from './color.js'
 import { homeEnvironment } from '../environment/home.js'
 import { createSky, celestialPosition } from './sky.js'
 import { drawHaze, drawWeather } from './weather.js'
 import { drawVillage, drawWillows } from './village.js'
 import { drawRiver } from './river.js'
 import { dockLayout, drawDock } from './dock.js'
+import { drawWaterFeatures } from './vegetation.js'
 import { drawCanopy, drawFallingLeaves } from './canopy.js'
 import { drawShoreAir, drawWaterAir } from './atmosphere.js'
 import { createWildlife, hasSkyBirds } from './wildlife.js'
@@ -122,8 +124,9 @@ export function createWaterside(ctx, view) {
   const unit = Math.min(width / 850, height / 1000)
   const w = width / unit
   const h = height / unit
-  // 长屏上给主匾下方的屋檐留出位置，旋转屏幕时保持同一条水岸。
-  const shore = Math.round(h * (.766 + .055 * clamp(h / w - 1, 0, 1)))
+  // 对局稍微抬高水岸，让倒影和速度弧之间留出一片水面。
+  const tall = clamp(h / w - 1, 0, 1)
+  const shore = Math.round(h * (view?.quiet ? .761 + .048 * tall : .766 + .055 * tall))
   ctx.setTransform(unit, 0, 0, unit, 0, 0)
   const scene = { w, h, shore, dock: dockLayout(w, h, shore), eaves: [] }
   const sky = createSky(ctx, scene)
@@ -132,6 +135,7 @@ export function createWaterside(ctx, view) {
   return (t, game) => {
     const mod = game?.mod
     Object.assign(scene, game?.environment ?? homeEnvironment(t))
+    scene.quiet = view?.quiet ?? (!!game && game.mode !== 'leisure')
     scene.sun = celestialPosition(scene)
     scene.motion = projectReactions(game, t, scene, view)
     const { windStrength } = scene
@@ -146,18 +150,35 @@ export function createWaterside(ctx, view) {
     }
     const alert = game?.flight ? 1 : Math.min(1, (game?.speed ?? 0) / .35)
     sky(t, mod)
-    swallows(ctx, scene, t)
+    if (!scene.quiet) swallows(ctx, scene, t)
     village()
     drawHaze(ctx, scene, t)
     drawShoreAir(ctx, scene, t)
     drawWillows(ctx, scene, t, wind)
+    if (scene.quiet) {
+      // 让薄雾进入倒影，夜间只保留一层很淡的蓝灰色。
+      ctx.save()
+      const mist = ctx.createLinearGradient(0, shore - 330, 0, shore)
+      const tint = mixColor('#ffedcd', '#8da8ce', scene.darkness)
+      mist.addColorStop(0, tint + '00')
+      mist.addColorStop(.72, tint + '43')
+      mist.addColorStop(1, tint + '57')
+      ctx.globalAlpha = (1 - .7 * scene.darkness) * (1 - .7 * scene.fog)
+      ctx.fillStyle = mist
+      ctx.fillRect(0, shore - 330, w, 330)
+      ctx.restore()
+    }
     drawRiver(ctx, scene, t, wind)
     drawWaterAir(ctx, scene, t)
-    wildlife.water(ctx, t)
-    drawFallingLeaves(ctx, scene, t, wind)
-    drawDock(ctx, scene, t, wind, alert)
-    wildlife.near(ctx, t, wind)
-    drawCanopy(ctx, scene, t, wind)
+    // 近岸动物依赖栈桥和荷叶的位置，与栖息地一起显隐。
+    if (!scene.quiet) wildlife.water(ctx, t)
+    drawWaterFeatures(ctx, scene, t)
+    if (!scene.quiet) {
+      drawFallingLeaves(ctx, scene, t, wind)
+      drawDock(ctx, scene, t, wind, alert)
+      wildlife.near(ctx, t, wind)
+      drawCanopy(ctx, scene, t, wind)
+    }
     drawWeather(ctx, scene, t)
   }
 }

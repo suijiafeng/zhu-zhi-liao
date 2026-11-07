@@ -241,7 +241,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
                 <header className="leisure-header">
                   <div className="leisure-heading"><strong>闲甩</strong><span>{hud.scene}</span></div>
                 </header>
-              ) : <Hud hud={hud} best={best} />}
+              ) : <Hud hud={hud} />}
               <div className="play-tools">
                 <button type="button" className="round-btn" aria-label="暂停" title="暂停（Esc）"
                   aria-keyshortcuts="Escape" onClick={pause}>

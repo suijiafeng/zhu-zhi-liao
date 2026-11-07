@@ -70,7 +70,7 @@ function orbitColor(S, danger) {
     return isScaringCat(S) ? '#ff851b' : '#ffd697'
   }
   if (S.event?.type === 'nap' && isQuietForNap(S)) return '#8cd5cf'
-  return inZone(S) ? '#52ffb1' : '#ffab39'
+  return inZone(S) ? '#9fffd3' : '#ffce82'
 }
 
 export function drawOrbit(ctx, S) {
@@ -84,47 +84,49 @@ export function drawOrbit(ctx, S) {
   const tick = S.reducedMotion ? 0 : S.tick
   const aura = orbitColor(S, danger)
   const intensity = clamp(S.speed / .14, 0, 1) * (S.pinched ? .15 : 1)
-  const night = S.environment.night
+  const guide = guideOpacity(S)
   ctx.save()
   ctx.translate(cx, cy)
   ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.ellipse(0, 0, rx, ry, 0, 0, TAU)
-  ctx.strokeStyle = night ? '#ffbd5155' : '#9a541677'
-  ctx.lineWidth = 3.8
-  ctx.stroke()
-  ctx.shadowColor = aura
-  ctx.shadowBlur = 3 + 8 * intensity
-  ctx.lineWidth = 1.5
-  ctx.strokeStyle = danger ? '#ff8a55' : S.pinched ? '#a4cfc9' : '#ffdf95'
-  ctx.stroke()
-  ctx.shadowBlur = 6
-  ctx.stroke()
-
-  // Draw the short arc behind the toy, whichever way it started.
-  const radius = Math.hypot(x, y)
-  const direction = Math.sign(S.swing?.rate || S.direction)
-  const span = radius < .1 ? 0 : (.88 + Math.min(.38, S.speed) * 4) * intensity * axes.orbit
-  for (let i = -1; i <= 1 && span > 0; i++) {
-    const offset = i * 3
-    const from = phase - direction * span * (i ? .78 : 1)
-    ctx.beginPath()
-    ctx.ellipse(dx, dy, axes.rx * radius + offset, axes.ry * radius + offset, 0, from, phase, direction < 0)
-    ctx.strokeStyle = i ? aura : '#fffdeb'
-    ctx.globalAlpha = intensity * (i ? .86 : .95)
-    ctx.lineWidth = i ? 2.4 : 3
-    ctx.stroke()
-  }
-  const guide = guideOpacity(S)
+  // 起手时给出画圈方向，甩起来后只留下蝉翼扫过的一段光。
   if (guide > 0) {
     ctx.globalAlpha = guide
+    ctx.beginPath()
+    ctx.ellipse(0, 0, rx, ry, 0, 0, TAU)
+    ctx.strokeStyle = '#fffce6ae'
+    ctx.lineWidth = 1.6
+    ctx.shadowColor = '#305b6988'
+    ctx.shadowBlur = 3
+    ctx.stroke()
     const a = guidePhase(S)
     chevrons(ctx, rx, ry, a, S.direction)
     chevrons(ctx, rx, ry, a + Math.PI, S.direction)
   }
+  ctx.shadowColor = aura
+  ctx.shadowBlur = 5
+  // Draw the short arc behind the toy, whichever way it started.
+  const radius = Math.hypot(x, y)
+  const direction = Math.sign(S.swing?.rate || S.direction)
+  const span = radius < .1 ? 0 : (.88 + Math.min(.38, S.speed) * 4) * intensity * axes.orbit
+  if (span > 0) {
+    const from = phase - direction * span
+    const trail = ctx.createLinearGradient(
+      dx + axes.rx * radius * Math.cos(from), dy + axes.ry * radius * Math.sin(from),
+      S.cicX, S.cicY,
+    )
+    trail.addColorStop(0, aura + '00')
+    trail.addColorStop(.62, aura + '99')
+    trail.addColorStop(1, '#fffce6')
+    ctx.beginPath()
+    ctx.ellipse(dx, dy, axes.rx * radius, axes.ry * radius, 0, from, phase, direction < 0)
+    ctx.strokeStyle = trail
+    ctx.globalAlpha = intensity
+    ctx.lineWidth = 2.6
+    ctx.stroke()
+  }
   ctx.shadowBlur = 0
   if (!S.reducedMotion && !S.pinched && span > 0) {
-    const sparks = S.fever ? 36 : 18
+    const sparks = S.fever ? 16 : 5
     for (let i = 0; i < sparks; i++) {
       const age = (i / sparks + tick * .017) % 1
       const t = phase - direction * age * span
@@ -135,35 +137,6 @@ export function drawOrbit(ctx, S) {
       ctx.fillStyle = i % 3 ? '#fff1b1' : aura
       glint(ctx, x, y, 1.7 + (1 - age) * (i % 6))
     }
-  }
-  const count = S.reducedMotion || S.pinched || !intensity ? 0 : S.fever ? 72 : 24
-  for (let i = 0; i < count; i++) {
-    const theta = i * 2.4 + tick * .003
-    const flicker = .5 + .5 * Math.sin(i * 13.42 + tick * .092)
-    const radius = 4 + 14 * flicker
-    const x = Math.cos(theta) * rx + Math.cos(i * 73.1) * radius
-    const y = Math.sin(theta) * ry + Math.sin(i * 29.4) * radius
-    ctx.globalAlpha = intensity * (.23 + flicker * .76)
-    ctx.fillStyle = i % 4 ? '#ffedaa' : '#aefce2'
-    if (i % 7) ctx.fillRect(x, y, 1.6, 1.6)
-    else glint(ctx, x, y, 2 + 4 * flicker)
-  }
-  ctx.globalAlpha = 1
-  for (const theta of [.27, .67, 2.74, 3.03]) {
-    const t = theta + .055 * Math.sin(theta * 13 + tick * .05)
-    ctx.save()
-    ctx.translate((rx + 14) * Math.cos(t), (ry + 15) * Math.sin(t))
-    ctx.rotate(t > 2 ? .8 : -.65)
-    ctx.beginPath()
-    ctx.moveTo(-12, 0)
-    ctx.quadraticCurveTo(1, -6, 12, 0)
-    ctx.quadraticCurveTo(-2, 5, -12, 0)
-    ctx.fillStyle = night ? '#a0d34b' : '#649827'
-    ctx.fill()
-    ctx.strokeStyle = '#fff99f'
-    ctx.lineWidth = .85
-    ctx.stroke()
-    ctx.restore()
   }
   ctx.restore()
 }
@@ -203,55 +176,12 @@ export function drawFireworks(ctx, S) {
 }
 
 export function drawFeedback(ctx, S) {
-  const { cx, cy, w, h, orbitX, orbitY, toyWidth } = S.layout
+  const { cx, cy, w, h, orbitY } = S.layout
   ctx.save()
   ctx.textAlign = 'center'
   ctx.lineJoin = 'round'
-  if (S.combo && !S.flight && !S.broken) {
-    ctx.save()
-    const last = S.notes.at(-1)
-    const beat = last && !S.reducedMotion ? clamp((last.life - 37) / 13, 0, 1) : 0
-    const pulse = 1 + .12 * beat
-    const size = Math.min(.78, w / 900) * pulse
-    // Put the count to the left of a wide orbit, above a narrow one.
-    const wide = w / h >= 1.4
-    const x = wide ? Math.max(135, cx - orbitX - toyWidth * .7) : w * .23
-    const y = cy - orbitY - (wide ? 24 : h > w ? 60 : 36)
-    ctx.translate(x, y)
-    ctx.scale(size, size)
-    ctx.rotate(-.09)
-    ctx.shadowBlur = 14
-    ctx.shadowColor = '#ff7f00'
-    ctx.textAlign = 'right'
-    ctx.strokeStyle = '#b64a0a'
-    ctx.lineWidth = 5
-    ctx.font = 'italic bold 78px Georgia, serif'
-    ctx.strokeText(S.combo, -10, 17)
-    ctx.fillStyle = '#ffdb47'
-    ctx.strokeStyle = '#fff8be'
-    ctx.lineWidth = 2
-    ctx.strokeText(S.combo, -10, 17)
-    ctx.fillText(S.combo, -10, 17)
-    ctx.textAlign = 'left'
-    ctx.font = 'bold 46px ' + display
-    ctx.strokeStyle = '#bf4b0a'
-    ctx.lineWidth = 4
-    ctx.strokeText('连击', -3, 0)
-    ctx.fillStyle = '#fff4ac'
-    ctx.fillText('连击', -3, 0)
-    if (last) {
-      ctx.font = 'italic bold 32px Georgia, serif'
-      ctx.fillStyle = beat > 0 ? '#fffbd6' : '#c8ffcb'
-      ctx.strokeStyle = '#0f6546'
-      ctx.shadowColor = '#22bb79'
-      ctx.shadowBlur = 3 + beat * 12
-      ctx.strokeText('+' + last.s, 0, 32)
-      ctx.fillText('+' + last.s, 0, 32)
-    }
-    ctx.restore()
-  }
   for (const toast of S.toasts) {
-    // The glowing counter already shows the number. Keep this lane clear for event cues.
+    // The score already shows the combo. Keep this lane clear for event cues.
     if (toast.level === 'celebration' && S.combo) continue
     const y = cy + orbitY + clamp((h - 220 - cy - orbitY) / 2, 40, 92)
     const maxWidth = Math.min(w * .83, 510)

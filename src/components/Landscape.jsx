@@ -12,7 +12,7 @@ export default function Landscape({ readyRef, fieldRef, game, active = true }) {
     const canvas = layer.current
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
-    const view = { top: 0, height: 1 }
+    const view = { top: 0, height: 1, quiet: !!game && game.mode !== 'leisure' }
     function resize() {
       const { clientWidth: w, clientHeight: h } = canvas
       if (!w || !h) return

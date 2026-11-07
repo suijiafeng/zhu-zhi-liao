@@ -247,6 +247,11 @@ export function createSky(ctx, scene) {
     }
     const position = scene.sun
     const radius = Math.min(w, h) * .04
+    if (scene.quiet && position.visibility > 0) {
+      // 微亮的天空从日月一侧渐变到背光一侧。
+      glow(ctx, position.x, position.y, Math.min(w, h) * .64,
+        position.night ? '#859bfa' : '#ffefb5', position.visibility * .21)
+    }
     if (position.night) orb(ctx, scene, radius * (mod?.moon ? 1.45 : 1), twilight)
     // 对风速积分，阵风开始和结束时云的位置保持连续。
     drift += (t - last) * (1 + windStrength)
@@ -278,14 +283,14 @@ export function createSky(ctx, scene) {
       ctx.save()
       ctx.translate(x + w * .24 * side, shore * .766)
       ctx.scale(1, .61)
-      cloud(ctx, layer, 64 * Math.sin(phase * 2), 10 * Math.sin(phase * 4), bank * .81, side, opacity * .74)
+      cloud(ctx, layer, 64 * Math.sin(phase * 2), 10 * Math.sin(phase * 4), bank * .81, side, opacity * (scene.quiet ? .12 : .74))
       ctx.restore()
       for (let i = 0; i < 2; i++) {
         const age = (phase + .5 + i * .5) % 1
         const altitude = (side === 1 ? .53 : .58) - .1 * (age - .5) + i * .052
         const strength = Math.min(1, age * 3.6, (1 - age) * 3.6)
         cloud(ctx, layer, x + w * .13 * side + (age - .5) * bank * .54,
-          shore * altitude, bank * (1 - i * .12), side, opacity * strength)
+          shore * altitude, bank * (1 - i * .12), side, opacity * strength * (scene.quiet ? .78 : 1))
       }
     }
     drawSkyAir(ctx, scene, t)

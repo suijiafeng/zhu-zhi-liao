@@ -15,7 +15,7 @@ test('green zone remains green in fever and warnings distinguish slight overspee
  const gradient={addColorStop(){}}
  const ctx=new Proxy({createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,stroke(){strokes.push(ctx.strokeStyle)},fillText(text){texts.push(text)}},{get:(t,k)=>t[k]??(()=>{}),set(t,k,v){t[k]=v;return true}})
  drawFrame(ctx,S)
- assert.ok(strokes.includes('rgba(90,170,90,0.85)'))
+ assert.ok(strokes.includes('#acf5c0'))
  assert.ok(texts.includes('稳住，每拍双倍'))
  S.fever=0;S.speed=.28;drawFrame(ctx,S)
  assert.ok(texts.includes('慢一点，回绿区'))

@@ -25,12 +25,12 @@ export default function OverlayReady({ mode, mod, onStart, onBack, touchDevice, 
         <details className="ready-rules">
           <summary>怎么玩</summary>
           <ul className="rules">
-            <li>按住画面绕竹棒画圈，绿区得分并蓄力</li>
+            <li>绕竹棒画圈，让下方弧线上的光点留在绿区得分并蓄力</li>
             <li>进红区就放慢，免得断线</li>
-            <li>按住掐线{!touchDevice && '或空格键'}消音，蓄满力后点放飞{!touchDevice && '或按 F 键'}</li>
+            <li>按住右下角手势{!touchDevice && '或空格键'}掐线消音，左下角光圈蓄满后点蝉翼放飞{!touchDevice && '或按 F 键'}</li>
             <li>放飞后再按一次接蝉，绿区加分，金区翻倍</li>
             <li>亮橙区吓退野猫，绿区接金蝉</li>
-            {endless && <li>难度逐渐增加，断线或观众散场就结束</li>}
+            {endless && <li>难度逐渐增加，断线或得分下方的欢呼条耗尽就结束</li>}
           </ul>
         </details>
         {motionPermission === 'granted' ? (

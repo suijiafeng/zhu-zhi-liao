@@ -84,7 +84,7 @@ function HomeDialog({ panel, setPanel, play, stamps, seen, practiced }) {
           <ol className="help-list">
             <li><strong>画圈</strong>按住画面绕竹棒转，进了红区就放慢</li>
             <li><strong>得分</strong>绿区半秒一拍，连击 {COMBO_SHIELD_AT} 次得护盾</li>
-            <li><strong>掐线和放飞</strong>按住掐线消音，绿区蓄满后点放飞{hasTouchInput() ? '或摇一摇手机' : '。空格掐线，F 放飞'}</li>
+            <li><strong>掐线和放飞</strong>按住右下角手势掐线消音，左下角光圈蓄满后点蝉翼放飞{hasTouchInput() ? '或摇一摇手机' : '。空格掐线，F 放飞'}</li>
             <li><strong>闲甩</strong>甩出蝉鸣，停下听树梢的回应</li>
           </ol>
           <button className="btn btn-primary" type="button" onClick={() => play('practice')}>{practiced ? '再练一次' : '开始练习'}</button>

@@ -32,5 +32,7 @@ export function endlessHud(S) {
     ...baseHud(S),
     time: Math.floor(S.survived / 60),
     mode: 'endless',
+    crowd: Math.min(100, Math.round(S.crowd * 100 / (S.mod?.feverThreshold ?? 100))),
+    crowdLow: S.crowdFailArmed && S.crowd < 15,
   }
 }

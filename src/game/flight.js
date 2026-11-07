@@ -1,7 +1,7 @@
 import { sndChime, sndSuccess } from '../audio/sfx.js'
 import { gain } from './state.js'
 
-// 按剩余飞行帧划分两段，按钮、扇面和按键共用同一时机。
+// 按剩余飞行帧划分两段，按钮、速度弧线和按键共用同一时机。
 export const CATCH_TICKS = 48
 export const GOLD_TICKS = 18
 
@@ -26,7 +26,7 @@ export function tryCatch(S, { addToast }) {
   const bonus = catchBonus(S, stage)
   if (!bonus) return false
 
-  // 锁住接蝉时的指针，飞行仍按原轨迹结束，不提前唤醒场上事件。
+  // 锁住接蝉时的光点，飞行仍按原轨迹结束，不提前唤醒场上事件。
   S.caughtAt = S.flight
   S.score += bonus
   S.stats.catches++

@@ -4,7 +4,7 @@ import { guideTurn } from '../physics.js'
 import { clamp, visualRand } from '../utils.js'
 import { drawBackground, drawScenery, stepScenery } from './scenery.js'
 import { drawEventNPC, drawLeisureEcho } from './visitors.js'
-import { drawSpeedGauge, drawCrowd, drawLeisureGauge } from './gauge.js'
+import { drawSpeedGauge, drawLeisureGauge } from './gauge.js'
 import { drawToy, drawFlight, flightPosition } from './toy.js'
 import { drawOrbit, drawFeedback, drawFireworks } from './effects.js'
 
@@ -39,8 +39,7 @@ export function drawFrame(ctx, S, illustrated = false) {
     drawLeisureGauge(ctx, S, CX, H)
     drawLeisureEcho(ctx, S, W, H)
   } else {
-    drawSpeedGauge(ctx, S, W, H, CX)
-    drawCrowd(ctx, S, W, H)
+    drawSpeedGauge(ctx, S, H, CX)
   }
 
   if (S.flash > 0 && !S.reducedMotion) {
