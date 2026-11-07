@@ -1,9 +1,10 @@
-import { clamp, visualRand } from './utils.js'
+import { visualRand } from './utils.js'
 import { seasons } from './environment/seasons.js'
 import { periods, daylight } from './environment/time.js'
 import { weatherAt, weatherTypes } from './environment/weather.js'
 import { waterOptions } from './environment/water.js'
 import { sceneRules } from './environment/rules.js'
+import { pickWeighted, withNature } from './environment/nature.js'
 
 export function describeEnvironment({ season, period, weather }) {
   return [seasons[season].name, periods[period].name, weatherTypes[weather].name].join(' · ')
@@ -30,7 +31,7 @@ const themed = Object.fromEntries(Object.entries(sceneRules).map(([id, rule]) =>
 const firstSeed = Date.now() >>> 0
 
 // 约束允许时优先换季，再换时段和天气。抽取次数有上限，不靠反复重抽避重。
-function chooseScene(id, previous, seed) {
+export function sceneOptions(id, previous) {
   let choices = themed[id]?.length ? themed[id] : ordinary
   if (previous) {
     for (const field of ['season', 'period', 'weather']) {
@@ -38,27 +39,25 @@ function chooseScene(id, previous, seed) {
       if (fresh.length) choices = fresh
     }
   }
-  let roll = visualRand(seed, 0, choices.reduce((sum, option) => sum + option.weight, 0))
-  for (const option of choices) {
-    roll -= option.weight
-    if (roll < 0) return option
+  return choices
+}
+
+export function baseEnvironment({ season, period, weather }, waterId) {
+  return {
+    ...daylight(periods[period].hour), ...weatherAt(weather), season, period, waterId,
+    nextSeason: season, seasonMix: 0,
   }
-  return choices.at(-1)
 }
 
 export function roundEnvironment(mod, previous) {
   // 风景沿用独立随机序列，切换模式或重开也不会占用玩法随机数。
   const seed = { visualSeed: previous?.visualSeed ?? firstSeed }
-  const { season, period, weather } = chooseScene(mod.id, previous, seed)
-  const sky = weatherAt(weather)
-  const water = waterOptions(mod.id, weather)
-  const time = daylight(periods[period].hour)
-  return {
-    ...time, ...sky, season, period, nextSeason: season, seasonMix: 0,
-    waterId: water[Math.floor(visualRand(seed, 0, water.length))],
-    windStrength: clamp(sky.windStrength * visualRand(seed, .75, 1.25), 0, 1),
+  const choice = pickWeighted(sceneOptions(mod.id, previous), seed)
+  const water = waterOptions(mod.id, choice.weather)
+  const waterId = water[Math.floor(visualRand(seed, 0, water.length))]
+  return withNature({
+    ...baseEnvironment(choice, waterId),
     birds: Math.floor(visualRand(seed, 2, 6)),
-    fullMoon: time.night && (mod.moon || visualRand(seed, 0, 1) < .3),
     visualSeed: seed.visualSeed,
-  }
+  }, mod)
 }

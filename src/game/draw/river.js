@@ -91,6 +91,22 @@ function wavelets(ctx, w, depth, t, chop, darkness, drift) {
   }
 }
 
+// 满月倒影随同一片水面起伏。波峰接住月光，波谷让出一小段暗水。
+function moonReflection(ctx, { w, h, sun }, depth, t, chop) {
+  const radius = Math.min(w, h) * .037
+  const step = radius / 11
+  ctx.fillStyle = '#fff4bf'
+  for (let i = -10; i <= 10; i++) {
+    const wave = i * 1.7 - t * 2.4
+    const lift = Math.sin(wave) + .45 * Math.cos(i * 3.8 + t * 3.2)
+    const x = sun.x + lift * chop * radius * .19
+    const y = depth * .54 + step * (i * 1.13 + .37 * lift)
+    const half = Math.sqrt(1 - (i / 11) ** 2) * radius
+    ctx.globalAlpha = sun.visibility * (.48 + .25 * lift)
+    stroke(ctx, x, y, half * (1 + .08 * chop * lift), step * 1.2)
+  }
+}
+
 // 不同波峰轮流接到光，日光在近处铺开，灯芯的倒影短而窄。
 function glimmer(ctx, x, length, spread, t, color, intensity, lamp = false) {
   ctx.fillStyle = color
@@ -145,7 +161,8 @@ export function drawRiver(ctx, scene, t, wind) {
   const twilight = 4 * darkness * (1 - darkness)
   const day = mixPalette(daytime[season], daytime[nextSeason], seasonMix)
   const clear = mixPalette(day, midnight, darkness)
-  const sky = mixPalette(clear, hour < 12 ? sunrise : sunset, twilight)
+  const warmth = scene.skyEvent === 'fieryClouds' ? scene.detailAlpha ?? 1 : 0
+  const sky = mixPalette(clear, hour < 12 ? sunrise : sunset, Math.max(twilight, warmth))
   const colors = mixPalette(sky, mixPalette(overcastDay, overcastNight, darkness), cloudCover)
   const water = ctx.createLinearGradient(0, 0, 0, depth)
   water.addColorStop(0, colors[0])
@@ -173,6 +190,7 @@ export function drawRiver(ctx, scene, t, wind) {
     ctx.globalAlpha = sun.visibility * (sun.night ? .46 : .85)
     ctx.fillStyle = glow
     ctx.fillRect(sun.x - span, 0, span * 2, depth)
+    if (sun.night && scene.fullMoon) moonReflection(ctx, scene, depth, waveTime, chop)
     glimmer(ctx, sun.x, depth, span * (sun.night ? .53 : .86), waveTime,
       color, sun.visibility * (sun.night ? .67 : 1))
   }

@@ -1,5 +1,7 @@
 import { clamp, visualRand } from '../utils.js'
 import { mixColor, mixPalette } from './color.js'
+import { drawAstronomy, moonFace } from './astronomy.js'
+import { drawSkyAir, skyColors, stormColors } from './atmosphere.js'
 
 // 前四种颜色由天顶排到河岸，末两种是云团的背光面与受光面。
 const daylight = {
@@ -21,15 +23,20 @@ function smooth(value) {
 }
 
 // 日月从东岸升起，隔十二小时从对岸落下。河面使用同一组坐标和可见度。
-export function celestialPosition({ w, shore, hour, cloudCover }) {
+const phaseOffset = { crescent: 8, half: 6, gibbous: 3, full: 0 }
+export function celestialPosition({ w, shore, hour, cloudCover, moonPhase, waning = hour < 6 }) {
   const night = hour < 6 || hour >= 18
-  const arc = ((hour + 6) % 12) * Math.PI / 12
+  // 薄月靠近日出或日落的一侧。越过地平线后淡出，不折回天顶。
+  const offset = night ? (phaseOffset[moonPhase] ?? 0) * (waning ? -1 : 1) : 0
+  const arc = ((hour + 6) % 12 + offset) * Math.PI / 12
   const altitude = Math.sin(arc)
+  const horizon = night ? Math.min(hour < 6 ? 6 - hour : hour - 18, 1) : 1
   return {
     x: w * (.5 - (night ? .36 : sunSpan) * Math.cos(arc)),
     y: shore * (.94 - .79 * altitude),
     night,
-    visibility: smooth(altitude / .31) * (1 - smooth((cloudCover - .2) / .74)),
+    visibility: night && moonPhase === 'new' ? 0
+      : smooth(horizon) * smooth(altitude / .31) * (1 - smooth((cloudCover - .2) / .74)),
   }
 }
 
@@ -70,7 +77,8 @@ function stars(ctx, { w, shore, darkness, cloudCover }, t, starry) {
   ctx.globalAlpha = 1
 }
 
-function orb(ctx, { x, y, night, visibility }, r, twilight, fullMoon) {
+function orb(ctx, scene, r, twilight) {
+  const { x, y, night, visibility } = scene.sun
   if (visibility <= 0) return
   const edge = night ? '#ffe9af' : mixColor('#fff8c2', '#ffad58', twilight)
   glow(ctx, x, y, r * 5, night ? '#bfe6ff' : '#ffef9d', visibility * (night ? .32 : .58))
@@ -85,7 +93,8 @@ function orb(ctx, { x, y, night, visibility }, r, twilight, fullMoon) {
   face.addColorStop(1, edge)
   ctx.fillStyle = face
   ctx.beginPath()
-  ctx.arc(0, 0, 1, 0, Math.PI * 2)
+  if (night) moonFace(ctx, scene)
+  else ctx.arc(0, 0, 1, 0, Math.PI * 2)
   ctx.fill()
   if (night) {
     ctx.clip()
@@ -93,12 +102,6 @@ function orb(ctx, { x, y, night, visibility }, r, twilight, fullMoon) {
     for (const [cx, cy, size] of [[-.32, -.33, .22], [-.1, -.54, .12], [.48, .24, .15], [.3, .46, .08]]) {
       ctx.beginPath()
       ctx.arc(cx, cy, size, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    if (!fullMoon) {
-      ctx.fillStyle = '#244670a6'
-      ctx.beginPath()
-      ctx.arc(-.7, -.22, 1.01, 0, Math.PI * 2)
       ctx.fill()
     }
   }
@@ -227,7 +230,7 @@ export function createSky(ctx, scene) {
   return (t, mod) => {
     const { hour, darkness, cloudCover, windStrength } = scene
     const twilight = 1 - smooth(Math.abs(hour - (hour < 12 ? 6 : 18)) / 2.8)
-    const palette = skyPalette(scene, twilight)
+    const palette = skyColors(skyPalette(scene, twilight), scene)
     const sky = ctx.createLinearGradient(0, 0, 0, shore)
     sky.addColorStop(0, palette[0])
     sky.addColorStop(.54, palette[1])
@@ -236,6 +239,7 @@ export function createSky(ctx, scene) {
     ctx.fillStyle = sky
     ctx.fillRect(0, 0, w, shore + 1)
     stars(ctx, scene, t, mod?.stars)
+    drawAstronomy(ctx, scene, t)
     if (twilight > 0) {
       // 太阳还在山后时，霞光已经照到同一侧的云底。
       const horizon = .5 + (hour < 12 ? -sunSpan : sunSpan)
@@ -243,11 +247,11 @@ export function createSky(ctx, scene) {
     }
     const position = scene.sun
     const radius = Math.min(w, h) * .04
-    if (position.night) orb(ctx, position, radius * (mod?.moon ? 1.45 : 1), twilight, scene.fullMoon)
+    if (position.night) orb(ctx, scene, radius * (mod?.moon ? 1.45 : 1), twilight)
     // 对风速积分，阵风开始和结束时云的位置保持连续。
     drift += (t - last) * (1 + windStrength)
     last = t
-    const left = leftBank(t, palette)
+    const left = leftBank(t, stormColors(palette, scene))
     const right = rightBank(t, palette)
     const opacity = .89 - darkness * .38 + .1 * cloudCover
     // 细长的高云先经过，低云分批从上风口形成，越过两岸后逐渐消散。
@@ -284,7 +288,8 @@ export function createSky(ctx, scene) {
           shore * altitude, bank * (1 - i * .12), side, opacity * strength)
       }
     }
+    drawSkyAir(ctx, scene, t)
     // 晴天透过低云仍能看见日轮。厚云按云量遮光，山体和屋檐再挡住地平线。
-    if (!position.night) orb(ctx, position, radius * (1 + .28 * twilight), twilight)
+    if (!position.night) orb(ctx, scene, radius * (1 + .28 * twilight), twilight)
   }
 }

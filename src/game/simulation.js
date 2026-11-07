@@ -8,6 +8,7 @@ import { classicTickEnd } from './modes/classic.js'
 import { endlessTickEnd } from './modes/endless.js'
 import { stepScene } from './draw/scene.js'
 import { consumeSpin } from './clock.js'
+import { stepReactions } from './environment/interactions.js'
 
 export function stepGame(S, helpers, timestamp, playing) {
   S.tick++
@@ -27,6 +28,7 @@ export function stepGame(S, helpers, timestamp, playing) {
       stepScoring(S, helpers)
       updateEvent(S, helpers)
     }
+    if (stepReactions(S)) sndWildWa(.035)
     if (S.speed > 0.12 && !S.pinched && S.flight === 0 && S.tick % 12 === 0) {
       S.waves.push({ r: 30, life: 40 })
     }

@@ -62,7 +62,7 @@ export function sndCombo(n, shieldEarned = false) {
   if (shieldEarned) beep(body * 1.54, .32, 'sine', .09, 36)
 }
 export const sndFanfare = () => [523, 659, 784, 1046].forEach((f, i) => later(() => beep(f, 0.25, 'triangle', 0.14), i * 120))
-export const sndWildWa = () => beep(rand(400, 480), 0.28, 'sawtooth', 0.1, -120)
+export const sndWildWa = (volume = .1) => beep(rand(400, 480), 0.28, 'sawtooth', volume, -120)
 export const sndSnore = () => beep(110, 0.5, 'sine', 0.1, 20)
 export const sndAngry = () => {
   beep(200, 0.15, 'square', 0.18)

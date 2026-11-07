@@ -3,7 +3,7 @@ import { createWaterside } from '../game/draw/waterside.js'
 
 const FRAME_MS = 1000 / 24
 
-export default function Landscape({ readyRef, game, active = true }) {
+export default function Landscape({ readyRef, fieldRef, game, active = true }) {
   const layer = useRef(null)
   const paint = useRef(null)
   const time = useRef(0)
@@ -12,9 +12,15 @@ export default function Landscape({ readyRef, game, active = true }) {
     const canvas = layer.current
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
+    const view = { top: 0, height: 1 }
     function resize() {
       const { clientWidth: w, clientHeight: h } = canvas
       if (!w || !h) return
+      const field = fieldRef?.current
+      if (field) {
+        view.top = field.offsetTop / h
+        view.height = field.clientHeight / h
+      }
       // 给前景的输入和物理模拟留出帧预算，背景独立限制像素数。
       const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_000_000 / (w * h)), 4096 / Math.max(w, h))
       const width = Math.max(1, Math.round(w * scale))
@@ -22,13 +28,14 @@ export default function Landscape({ readyRef, game, active = true }) {
       if (paint.current && canvas.width === width && canvas.height === height) return
       canvas.width = width
       canvas.height = height
-      paint.current = createWaterside(ctx)
+      paint.current = createWaterside(ctx, view)
       paint.current(time.current, game)
       if (readyRef) readyRef.current = true
     }
     resize()
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null
     observer?.observe(canvas)
+    if (fieldRef?.current) observer?.observe(fieldRef.current)
     window.addEventListener('resize', resize)
     return () => {
       observer?.disconnect()
@@ -36,7 +43,7 @@ export default function Landscape({ readyRef, game, active = true }) {
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [game, game?.environment, readyRef])
+  }, [game, game?.environment, readyRef, fieldRef])
 
   useEffect(() => {
     if (!active) return

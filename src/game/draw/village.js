@@ -1,4 +1,6 @@
 import { mixColor, mixPalette } from './color.js'
+import { drawEaves } from './waterDrops.js'
+import { driftTufts } from './vegetation.js'
 
 // 河岸以水线为原点。窄屏减少两岸的房屋数，保留桥、塔和近处的柳树。
 function scaleFor({ w, h }) {
@@ -254,6 +256,13 @@ function bank(ctx, width, side, style, random) {
   for (let x = end - 22; x >= -90;) {
     const size = (.57 + 1.32 * (1 - x / end)) * (.81 + .28 * random())
     house(ctx, x, -15, size, style, random)
+    if (style.eaves && size > 1 && x > 0) {
+      style.eaves.push({
+        x: (side === 1 ? x : width - x) * style.scale,
+        y: style.shore - (15 + 66 * size) * style.scale,
+        size: size * style.scale,
+      })
+    }
     x -= 93 * size
   }
   ctx.fillStyle = night ? '#16263a' : '#4f6461'
@@ -317,15 +326,16 @@ function bridge(ctx, { night, snow }) {
 
 export function drawVillage(ctx, scene) {
   const { w, shore, night, season = 'summer' } = scene
+  const scale = scaleFor(scene)
+  // 屋顶位置只取决于画布尺寸。昼夜与季节缓存复用相同的檐口。
   const style = {
-    night, season,
+    night, season, scale, shore, eaves: scene.eaves?.length ? null : scene.eaves,
     snow: season === 'winter' && (night ? '#cfe6ff' : '#fffefa'),
     foliage: foliageBySeason[season][night ? 'night' : 'day'],
     blossom: season === 'spring' && (night
       ? ['#34233e', '#65334e', '#a35077', '#ec91a8', '#ffdace']
       : ['#934356', '#cb6477', '#f899a9', '#ffc8c8', '#ffefe3']),
   }
-  const scale = scaleFor(scene)
   const width = w / scale
   const random = randomStream()
   ctx.save()
@@ -346,7 +356,7 @@ export function drawVillage(ctx, scene) {
 }
 
 // 枝条的根部扎在主枝上，越往末端越容易受风，细叶更晚转向。
-function willow(ctx, { bark, foliage, winter, snow }, t, breeze) {
+function willow(ctx, { bark, foliage, winter, snow, fluff, rime }, t, breeze) {
   ctx.beginPath()
   ctx.moveTo(-13, -14)
   ctx.bezierCurveTo(-25, -96, 27, -95, -6, -223)
@@ -372,6 +382,12 @@ function willow(ctx, { bark, foliage, winter, snow }, t, breeze) {
       ctx.quadraticCurveTo(root + span * .7, top - 59, root + span, top + 28)
       ctx.quadraticCurveTo(root + span, top + length / 2, root + span + sway, top + length)
       stroke(ctx, foliage[shade + 1], 1.6 - .55 * winter)
+      if (rime && i % 2 === 0) {
+        ctx.save()
+        ctx.globalAlpha *= rime
+        stroke(ctx, snow, 2.9)
+        ctx.restore()
+      }
       if (winter && i % 3 === 0) {
         ctx.beginPath()
         ctx.moveTo(root + span * .325, top - 7)
@@ -391,6 +407,12 @@ function willow(ctx, { bark, foliage, winter, snow }, t, breeze) {
       }
       ctx.fillStyle = foliage[shade]
       ctx.fill()
+      if (fluff && i % 4 === 0) {
+        ctx.save()
+        ctx.translate(root + span + sway, top + length)
+        driftTufts(ctx, t, breeze, phase * .243 + 20, false, fluff)
+        ctx.restore()
+      }
     }
   }
 }
@@ -408,12 +430,15 @@ const willowColors = {
 }
 
 export function drawWillows(ctx, scene, t, wind) {
+  drawEaves(ctx, scene, t)
   const { w, shore, darkness = scene.night ? 1 : 0, season = 'summer', nextSeason = season, seasonMix = 0 } = scene
   const current = willowColors[season]
   const next = willowColors[nextSeason]
   const day = mixPalette(current.day, next.day, seasonMix)
   const night = mixPalette(current.night, next.night, seasonMix)
   const style = {
+    fluff: scene.waterside === 'willowFluff' ? scene.detailAlpha ?? 1 : 0,
+    rime: scene.waterside === 'rime' ? scene.detailAlpha ?? 1 : 0,
     bark: mixColor('#584628', '#121d27', darkness),
     snow: mixColor('#f5fcff', '#b6ccea', darkness),
     winter: (season === 'winter' ? 1 - seasonMix : 0) + (nextSeason === 'winter' ? seasonMix : 0),

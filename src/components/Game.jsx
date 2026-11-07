@@ -221,7 +221,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
 
   return (
     <div className={`game-shell ${S.environment.night ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}>
-      <Landscape readyRef={landscapeReady} game={S} active={phase === 'playing' || phase === 'ready'} />
+      <Landscape readyRef={landscapeReady} fieldRef={wrapRef} game={S} active={phase === 'playing' || phase === 'ready'} />
       <div className="playfield" ref={wrapRef}>
         <canvas
           ref={canvasRef}

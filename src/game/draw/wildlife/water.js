@@ -1,0 +1,166 @@
+import { clamp } from '../../utils.js'
+import { ease } from '../../environment/time.js'
+import { mixColor } from '../color.js'
+import { tau, fill, eye, oval, lerp, line, splash } from './ink.js'
+
+function fish(c, t, leap) {
+  const wave = Math.sin(t * 7.6)
+  const sway = 6 * wave
+  // 尾鳍滞后于鱼身，游动时向两侧摆，跃起时收拢胸鳍。
+  c.beginPath()
+  c.moveTo(-24, sway)
+  c.quadraticCurveTo(-35, sway * 2 - 11, -45, sway * 1.8 - 10)
+  c.quadraticCurveTo(-42, sway * 2, -46, sway * 2 + 10)
+  c.quadraticCurveTo(-33, sway * 2 + 8, -24, sway)
+  fill(c, '#ffa653', '#faf2b0')
+  for (const side of [-1, 1]) {
+    oval(c, 2, side * (10 - leap * 4), 11, 4.5, '#ffbe79', side * (-.76 + .3 * wave), '#fff0bb')
+  }
+  c.beginPath()
+  c.moveTo(-30, sway)
+  c.bezierCurveTo(-5, -11, 17, -18, 26, 0)
+  c.bezierCurveTo(16, 16, -5, 11, -30, sway)
+  fill(c, '#fff1cf', '#a34121')
+  c.save()
+  c.clip()
+  oval(c, -18, sway * .48, 9, 6, '#e95f0e')
+  oval(c, -3, -4, 9, 8, '#ed4709', -.56)
+  oval(c, 6, -1, 5, 5, '#fb7522')
+  oval(c, 20, -6, 7, 8, '#ec4c0e')
+  line(c, '#fffbd380', 1.8, -18, sway * .55 - 1, -1, -5, 12, -5)
+  c.restore()
+  eye(c, 18, -3, 2.1)
+}
+
+export function koi(c, s, t, state) {
+  const { width, water, pondScale } = s.dock
+  const scale = Math.max(.92, pondScale)
+  // 抛物线的起点和终点取自同一条椭圆游线，波纹留在各自的落点。
+  const cycle = 12
+  const age = (t + 5.3) % cycle - 6
+  const duration = .86
+  const at = u => {
+    const angle = (u - duration / 2) * tau / cycle
+    return {
+      x: width * (.97 + .58 * Math.sin(angle)),
+      y: s.shore + water * (.65 + .18 * Math.cos(angle)),
+    }
+  }
+  const p = clamp(age / duration, 0, 1)
+  const leap = 4 * p * (1 - p)
+  const lift = 84 * scale
+  const { x, y } = at(age)
+  const angle = (age - duration / 2) * tau / cycle
+  const dx = width * .58 * Math.cos(angle) * tau / cycle
+  const dy = -water * .18 * Math.sin(angle) * tau / cycle
+  const pitch = leap ? 4 * lift * (2 * p - 1) * Math.min(1, 6 * leap) / duration : 0
+  const bank = Math.atan2(dy + pitch, Math.abs(dx))
+  s.prey = { x, y: y - lift * leap }
+  oval(c, x + 3, y + 5, 27 * scale, 5 * scale, '#09394445', bank * .14)
+  c.save()
+  c.translate(x, y - lift * leap)
+  c.globalAlpha *= (.74 + .26 * leap) * (1 - .38 * s.darkness)
+  c.scale((dx < 0 ? -1 : 1) * scale, scale)
+  c.rotate(bank)
+  c.scale(1, .76 + .24 * leap)
+  fish(c, t, leap)
+  c.restore()
+  const start = at(0), end = at(duration)
+  splash(c, start.x, start.y, age, scale * .56)
+  splash(c, end.x, end.y, age - duration, scale)
+  if (state.alarm < 1.6) {
+    const alarmAt = at(age - state.alarm)
+    splash(c, alarmAt.x, alarmAt.y, state.alarm, .4)
+  }
+}
+
+function frogBody(c, s, t, crouch, peek) {
+  const green = mixColor('#84bc2d', '#36805b', s.darkness)
+  const rim = '#164733'
+  if (!peek) {
+    oval(c, 0, -10, 17, 11, green, 0, rim)
+    for (const side of [-1, 1]) {
+      oval(c, side * 14, -7, 10, 7, green, side * .34, rim)
+      line(c, '#bad849', 3, side * 22, -4, side * 12, 0, side * 6, 1)
+    }
+    oval(c, 0, -8, 10, 6 + Math.sin(t * 6), '#f7edaa')
+  }
+  c.translate(0, peek ? -1 : -21 + 5 * crouch + Math.sin(3 * t))
+  oval(c, 0, 0, 18, 9, green, 0, rim)
+  for (const side of [-1, 1]) {
+    oval(c, side * 11, -6, 7, 8, green, 0, rim)
+    oval(c, side * 11, -6, 5, 5, '#ffe98f')
+    eye(c, side * 10, -6, 3.6)
+  }
+  c.beginPath()
+  c.moveTo(-9, 2)
+  c.quadraticCurveTo(0, 7, 9, 2)
+  c.strokeStyle = rim
+  c.lineWidth = 1.4
+  c.stroke()
+}
+
+export function frog(c, s, t, state) {
+  const k = Math.max(.81, s.dock.pondScale)
+  const x = s.w - 188 * k, y = s.h - 69 * k
+  // 平稳甩动时留在水下，停转后探头，再跳回荷叶上。
+  const { stop, steady } = s.motion
+  const emerge = state.home ? 1.1 : 3
+  if (state.alarm > (state.home ? 10.9 : 18) || (steady > .55 && state.alarm > 5.5)) state.alarm = 0
+  if (state.alarm > 1.8 && state.alarm < emerge && steady > .15) state.alarm = 1.8
+  if (stop > 0 && state.alarm >= .46 && state.alarm < emerge) state.alarm = emerge
+  const age = state.alarm
+  const peek = age >= .46 && age < emerge + 1.8
+  const u = age < .46 ? age / .46 : 1 - ease((age - emerge - 1.8) / .5)
+  const bob = 2 * Math.sin(2 * t) + 5 * Math.sin(age * 22) * Math.exp(-4 * age)
+  c.translate(x, y)
+  c.scale(k, k)
+  oval(c, 0, bob + 4, 48, 13, '#124b3566')
+  oval(c, 0, bob, 48, 13, '#548c21', -.04, '#dbe568')
+  for (let i = 0; i < 7; i++) {
+    line(c, '#bdde626e', 1.4, 1, bob, 42 * Math.sin(i), bob + 12 * Math.cos(i))
+  }
+  const visible = !peek || age >= emerge
+  if (visible) {
+    c.save()
+    c.translate(-143 * u, lerp(bob, -57, u) - 258 * u * (1 - u) - stop * 6)
+    frogBody(c, s, t, u, peek)
+    c.restore()
+  }
+  splash(c, -143, -57, age - .46, .83)
+  if (peek && visible) oval(c, -143, -53, 22, 2.7, '#e1fdcbad')
+}
+
+export function turtle(c, s, t, state) {
+  const k = Math.max(.87, s.dock.pondScale)
+  c.translate(.18 * s.w, s.h - .11 * s.dock.water)
+  c.scale(k, k)
+  oval(c, 1, 5, 62, 9, '#063d4366')
+  c.beginPath()
+  c.moveTo(-55, 0)
+  c.quadraticCurveTo(-35, -34, 21, -25)
+  c.lineTo(54, -2)
+  c.quadraticCurveTo(19, 7, -55, 0)
+  fill(c, '#737a72', '#3f615c')
+  oval(c, -5, -22, 30, 5, '#c2b79a')
+  oval(c, 13, 1, 42, 1.5, '#ffffdc8a')
+  const stretch = (.9 + .1 * Math.sin(t * 2.2)) * ease((state.alarm - 1.5) / 1.4) +
+    (1 - ease(state.alarm / .16))
+  c.translate(-6, -24)
+  for (const side of [-1, 1]) oval(c, side * 15, -3, 6, 5, '#344a2a')
+  c.save()
+  c.translate(12 + 22 * stretch, -8 - 7 * stretch)
+  oval(c, -7, 4, 16, 5, '#708342', -.32)
+  oval(c, 0, 0, 9, 7, '#9eac57', 0, '#35432a')
+  line(c, '#eb6d3d', 2, -7, 0, -3, 2)
+  eye(c, 3, -2, 1.8)
+  c.restore()
+  c.beginPath()
+  c.moveTo(-30, -7)
+  c.bezierCurveTo(-18, -39, 19, -37, 27, -7)
+  c.quadraticCurveTo(-4, 0, -30, -7)
+  fill(c, '#475637', '#213422')
+  for (let i = -2; i <= 2; i++) oval(c, i * 10, -11, 4.5, 4, '#8b903c')
+  for (let i = -1; i <= 1; i++) oval(c, i * 11, -21 + i * i * 3, 5, 4, '#bcc153', i * .3)
+  line(c, '#e4d578', 2, -29, -7, 0, -4, 26, -7)
+}

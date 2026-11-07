@@ -1,5 +1,8 @@
 import { mixColor, mixPalette } from './color.js'
 import { drawSeasonLayers } from './foliage.js'
+import { drawWaterFeatures } from './vegetation.js'
+import { bead, glint } from './waterDrops.js'
+import { snowLoad, snowFall, frostTwig } from './branchSnow.js'
 
 // 同一片叶子的向阳面、背光面和中脉。阵风先推开叶柄，再掀起叶尖。
 const sunLeaves = [
@@ -120,7 +123,7 @@ function blade(ctx, length, breadth, tip, shades) {
 }
 
 // 每段雪沿主枝取三个控制点，越陡的枝段留雪越薄。
-function snowCaps(ctx, reach, rise, bend, index, colors) {
+function snowCaps(ctx, reach, rise, bend, index, colors, load, t) {
   const at = u => u * rise + 2 * u * (1 - u) * bend
   const count = Math.ceil(reach / 76)
   for (let i = 0; i < count; i++) {
@@ -129,7 +132,8 @@ function snowCaps(ctx, reach, rise, bend, index, colors) {
     const b = (i + .85 + .14 * Math.sin(p)) / count
     const mid = (a + b) / 2
     const slope = (rise + 2 * bend * (1 - 2 * mid)) / reach
-    const depth = colors.snowDepth * (1 + .26 * Math.cos(p)) / Math.hypot(1, slope)
+    const extra = load && mid > .56 ? (load.weight - .49) * colors.shedding * .95 : 0
+    const depth = colors.snowDepth * (1 + .26 * Math.cos(p) + extra) / Math.hypot(1, slope)
     const x = a * reach, y = at(a)
     const end = b * reach, bottom = at(b)
     ctx.beginPath()
@@ -141,6 +145,10 @@ function snowCaps(ctx, reach, rise, bend, index, colors) {
     ctx.strokeStyle = '#89a9c8'
     ctx.lineWidth = 1.2
     ctx.stroke()
+    if (colors.sunlit) {
+      const pulse = Math.max(0, Math.cos(3 * t + p + colors.side)) ** 28
+      glint(ctx, mid * reach, at(mid) - depth * .6, 11, pulse * colors.shedding)
+    }
   }
 }
 
@@ -149,10 +157,12 @@ function branch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
   const { season, palette, snowDepth } = colors
   const winter = season === 'winter'
   const flowering = season === 'spring' && index !== 0 && index !== 3
-  const flex = breeze * 22 + Math.sin(1.7 * t + index) * 6
+  const load = winter && snowLoad(t, index, colors)
+  const shake = colors.scare * Math.sin(33 * t + index)
+  const flex = breeze * 22 + Math.sin(1.7 * t + index) * 6 + shake * 5
   const bend = bow + flex * .17
   const reach = dx + flex * .27
-  const rise = dy + flex
+  const rise = dy + flex + (load?.lift || 0)
   ctx.save()
   ctx.translate(x, y)
   ctx.lineCap = 'round'
@@ -165,7 +175,7 @@ function branch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
   ctx.strokeStyle = flowering ? '#b97a5f' : palette[2][1]
   ctx.lineWidth = 1.4
   ctx.stroke()
-  if (snowDepth && index !== 3) snowCaps(ctx, reach, rise, bend, index, colors)
+  if (snowDepth && index !== 3) snowCaps(ctx, reach, rise, bend, index, colors, load, t)
   const clusters = Math.max(3, Math.round(Math.hypot(dx, dy) / 88))
   for (let i = clusters; i > 0; i--) {
     const u = i / clusters
@@ -176,7 +186,7 @@ function branch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
     const spread = winter || flowering ? 1 : 2
     for (let j = -spread; j <= spread; j++) {
       const p = phase + j * 2.7
-      const flutter = Math.sin(t * 3.4 + p) * .11 + .08 * Math.cos(t * 4.7 + p)
+      const flutter = Math.sin(t * 3.4 + p) * .11 + .08 * Math.cos(t * 4.7 + p) + shake * .2
       const size = (82 + 24 * Math.cos(p * 5) + 9 * Math.sin(phase)) * (flowering || winter ? .68 : 1)
       const shade = Math.max(0, Math.round(1.36 + .97 * Math.sin(p) + .86 * (u - .5) - index * .09))
       ctx.save()
@@ -189,6 +199,7 @@ function branch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
         ctx.strokeStyle = winter ? palette[0][0] : '#734435'
         ctx.lineWidth = 3
         ctx.stroke()
+        if (winter && colors.rime) frostTwig(ctx, size, colors)
         if (flowering) {
           blossom(ctx, size * .48, -5, .91 + .18 * Math.sin(p), phase, colors)
           blossom(ctx, size, 0, 1.28 + .24 * Math.cos(p), p, colors)
@@ -197,13 +208,18 @@ function branch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
         ctx.scale(size / 58, size / 64)
         maple(ctx, palette[shade])
       } else {
-        blade(ctx, size, size * (.17 + .035 * Math.sin(p + t * 2)),
-          size * (.18 + .12 * Math.sin(phase) + flutter), palette[shade])
+        const tip = size * (.18 + .12 * Math.sin(phase) + flutter)
+        blade(ctx, size, size * (.17 + .035 * Math.sin(p + t * 2)), tip, palette[shade])
+        if (colors.dew && j === 1) {
+          ctx.globalAlpha *= colors.dew
+          bead(ctx, size, tip, 4.3 + 1.6 * Math.sin(phase), Math.cos(t * 2.4 + phase))
+        }
       }
       ctx.restore()
     }
     ctx.restore()
   }
+  if (load) snowFall(ctx, reach, rise, bend, load, colors)
   ctx.restore()
 }
 
@@ -316,7 +332,7 @@ function lantern(ctx, x, drop, size, t, breeze, darkness) {
 }
 
 export function drawCanopy(ctx, scene, t, wind) {
-  const { w, h, darkness = scene.night ? 1 : 0 } = scene
+  const { w, h, darkness, waterside, detailAlpha = 1 } = scene
   const scale = Math.min(1.15, w / 990, h / 960)
   const tall = h / w > 1.2
   for (const side of [1, -1]) {
@@ -330,6 +346,11 @@ export function drawCanopy(ctx, scene, t, wind) {
     drawSeasonLayers(ctx, scene, season => {
       const colors = {
         season, palette: leafPalette(season, darkness),
+        side, scare: scene.motion?.scare ?? 0,
+        rime: waterside === 'rime' ? detailAlpha : 0,
+        dew: waterside === 'dew' ? detailAlpha : 0,
+        sunlit: waterside === 'sunlitSnow',
+        shedding: waterside === 'bambooSnow' || waterside === 'sunlitSnow' ? detailAlpha : 0,
         petal: mixColor('#ffe1dc', '#ff9db1', darkness),
         edge: mixColor('#ed8797', '#bc526b', darkness),
         snow: mixColor('#fcffff', '#b0d4ef', darkness),
@@ -351,6 +372,7 @@ export function drawCanopy(ctx, scene, t, wind) {
 }
 
 export function drawFallingLeaves(ctx, scene, t, wind) {
+  drawWaterFeatures(ctx, scene, t)
   drawSeasonLayers(ctx, scene, season => fallingLeaves(ctx, scene, season, t, wind))
 }
 

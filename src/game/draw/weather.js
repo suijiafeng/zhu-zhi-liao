@@ -144,14 +144,22 @@ function hailstones(ctx, { w, h, shore, dock, darkness, hail, windStrength }, t)
   }
 }
 
-function fireflies(ctx, { w, shore, darkness, rain, hail, windStrength, season, seasonMix }, t) {
+function fireflies(ctx, { w, shore, darkness, rain, hail, windStrength, season, seasonMix, motion }, t) {
   const summer = season === 'summer' ? 1 - seasonMix : season === 'spring' ? seasonMix : 0
   const glow = summer * darkness * (1 - Math.max(rain, hail)) * (1 - windStrength ** 2)
   if (glow < .01) return
+  const gather = motion?.tipX == null ? 0 : motion.steady * (1 - motion.scare)
   for (let i = 0; i < 26; i++) {
     const p = drops[i]
-    const x = p.x * w + 32 * Math.sin(t * p.speed + p.phase)
-    const y = shore - p.y * 145 + 14 * Math.cos(t * p.speed * 1.4 + p.phase)
+    let x = p.x * w + 32 * Math.sin(t * p.speed + p.phase)
+    let y = shore - p.y * 145 + 14 * Math.cos(t * p.speed * 1.4 + p.phase)
+    if (gather && i < 8) {
+      const angle = t * p.speed + i * 2.4
+      const radius = 43 + p.y * 70
+      const follow = gather ** (1 + p.x)
+      x += (motion.tipX + radius * Math.cos(angle) - x) * follow
+      y += (motion.tipY + radius * Math.sin(angle) - y) * follow
+    }
     const pulse = glow * (.5 + .5 * Math.sin(t * 2.3 * p.speed + p.phase))
     ctx.fillStyle = '#ffef8c'
     for (const r of [10, 5, 2]) {

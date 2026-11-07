@@ -5,6 +5,7 @@ import { newLeisure } from './modes/leisure.js'
 import { DESIGN_W, DESIGN_H, FLIGHT_TICKS, ROUND_TIME } from './constants.js'
 import { pickMod, rollZone, MODS } from './scenarios.js'
 import { roundEnvironment } from './environment.js'
+import { newReactions } from './environment/interactions.js'
 
 export function createCrowdFaces() {
   return Array.from({ length: 9 }, () => ({
@@ -38,6 +39,7 @@ function baseRoundFields(mode, mod, layout, previousScene) {
     practice: mode === 'practice' ? newPractice() : null,
     mod: m,
     environment: roundEnvironment(m, previousScene),
+    reactions: newReactions(),
     angle,
     direction: 1,
     guideAngle: -Math.PI / 2,

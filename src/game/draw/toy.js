@@ -1,9 +1,9 @@
-import { FLIGHT_TICKS } from '../constants.js'
-import { swingAxes } from '../swing.js'
 import { rodPose } from '../rod.js'
 import { drawCicada } from './cicada.js'
 import { drawBamboo } from './bamboo.js'
-import { ropePoints, ropeBead, toyPose } from './rope.js'
+import { ropePoints, ropeBead, toyPose, flightPosition } from './rope.js'
+
+export { flightPosition }
 
 const TAU = Math.PI * 2
 
@@ -150,24 +150,6 @@ export function drawToy(ctx, S) {
   }
   drawBody(ctx, S, pose, !S.broken)
   ctx.restore()
-}
-
-// Fly a loop above the pivot and return to the release point.
-export function flightPosition(S) {
-  const { cx, cy, orbitX, orbitY, h } = S.layout
-  const p = 1 - S.flight / FLIGHT_TICKS
-  // 离手后的角速度逐步衰减。在轨道平面先旋转再投影，保证转屏前后连续。
-  const rate = S.reducedMotion ? 0 : S.swing?.rate ?? 0
-  const drift = rate * 5 * (1 - Math.exp(-p * FLIGHT_TICKS / 5))
-  const { rx, ry } = swingAxes(S)
-  const dx = S.cicX * Math.cos(drift) - S.cicY * (rx / ry) * Math.sin(drift)
-  const dy = S.cicY * Math.cos(drift) + S.cicX * (ry / rx) * Math.sin(drift)
-  const x = dx + (Math.cos(S.angle) * orbitX - dx) * p
-  const y = dy + (Math.sin(S.angle) * orbitY - dy) * p
-  const lift = Math.sin(p * Math.PI)
-  const fx = cx + x * (1 - lift) + S.direction * Math.sin(p * TAU * 1.55) * orbitX * lift
-  const fy = cy + y * (1 - lift) - lift * (cy - h * .29)
-  return { p, fx, fy }
 }
 
 export function drawFlight(ctx, S) {

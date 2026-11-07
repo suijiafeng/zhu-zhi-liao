@@ -6,6 +6,9 @@ import { drawVillage, drawWillows } from './village.js'
 import { drawRiver } from './river.js'
 import { dockLayout, drawDock } from './dock.js'
 import { drawCanopy, drawFallingLeaves } from './canopy.js'
+import { drawShoreAir, drawWaterAir } from './atmosphere.js'
+import { createWildlife, hasSkyBirds } from './wildlife.js'
+import { projectReactions } from './reactions.js'
 
 function swallow(ctx, wing) {
   ctx.lineJoin = 'round'
@@ -45,7 +48,9 @@ function swallow(ctx, wing) {
 function swallows(ctx, scene, t) {
   const { w, h, darkness, rain, hail, fog, birds = 4, season, nextSeason, seasonMix } = scene
   const warmth = season === 'winter' ? seasonMix : nextSeason === 'winter' ? 1 - seasonMix : 1
-  const visible = warmth * (1 - darkness) * (1 - Math.max(rain, hail, fog))
+  const scare = scene.motion.scare
+  const flock = hasSkyBirds(scene.life) ? 1 - (scene.lifeAlpha ?? 1) : 1
+  const visible = warmth * (1 - darkness) * (1 - Math.max(rain, hail, fog)) * flock
   if (visible < .01) return
   const portrait = h > w
   const journey = (t / 18 + .23) % 1
@@ -53,12 +58,13 @@ function swallows(ctx, scene, t) {
     const p = journey * 1.55 - i * (portrait ? .052 : .035)
     if (p < 0 || p > 1) continue
     const phase = t * 16 + i * 2
-    const flap = Math.max(0, Math.sin(t * 2.6 - i * .7))
+    const flap = Math.max(scare, Math.sin(t * 2.6 - i * .7))
     const scale = .62 + .14 * i
     const x = w * (1.03 - 1.06 * p)
     const y = h * (portrait ? .365 : .32) + 40 * Math.sin(p * 6.3) - i * 20 + Math.sin(phase) * 2
     ctx.save()
-    ctx.translate(x, y)
+    const lift = Math.sin(Math.PI * (1 - scare) ** .45)
+    ctx.translate(x - lift * (30 + i * 18), y - lift * (45 + i * 22))
     ctx.rotate(-.19 * Math.cos(p * 6.3))
     ctx.scale(scale, scale)
     ctx.globalAlpha = visible * Math.min(1, p * 7, (1 - p) * 7)
@@ -111,7 +117,7 @@ function villagePainter(ctx, scene) {
   }
 }
 
-export function createWaterside(ctx) {
+export function createWaterside(ctx, view) {
   const { width, height } = ctx.canvas
   const unit = Math.min(width / 850, height / 1000)
   const w = width / unit
@@ -119,13 +125,15 @@ export function createWaterside(ctx) {
   // 长屏上给主匾下方的屋檐留出位置，旋转屏幕时保持同一条水岸。
   const shore = Math.round(h * (.766 + .055 * clamp(h / w - 1, 0, 1)))
   ctx.setTransform(unit, 0, 0, unit, 0, 0)
-  const scene = { w, h, shore, dock: dockLayout(w, h, shore) }
+  const scene = { w, h, shore, dock: dockLayout(w, h, shore), eaves: [] }
   const sky = createSky(ctx, scene)
   const village = villagePainter(ctx, scene)
+  const wildlife = createWildlife(scene)
   return (t, game) => {
     const mod = game?.mod
     Object.assign(scene, game?.environment ?? homeEnvironment(t))
     scene.sun = celestialPosition(scene)
+    scene.motion = projectReactions(game, t, scene, view)
     const { windStrength } = scene
     const gust = game?.event?.type === 'gust' ? game.event.t : 0
     // 一阵风从左岸传向右岸，起风和回弹都留出过渡时间。
@@ -141,10 +149,14 @@ export function createWaterside(ctx) {
     swallows(ctx, scene, t)
     village()
     drawHaze(ctx, scene, t)
+    drawShoreAir(ctx, scene, t)
     drawWillows(ctx, scene, t, wind)
     drawRiver(ctx, scene, t, wind)
+    drawWaterAir(ctx, scene, t)
+    wildlife.water(ctx, t)
     drawFallingLeaves(ctx, scene, t, wind)
     drawDock(ctx, scene, t, wind, alert)
+    wildlife.near(ctx, t, wind)
     drawCanopy(ctx, scene, t, wind)
     drawWeather(ctx, scene, t)
   }

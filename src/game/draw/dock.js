@@ -1,5 +1,8 @@
 import { mixColor, mixPalette } from './color.js'
 import { drawSeasonLayers } from './foliage.js'
+import { drawTabby } from './tabby.js'
+import { driftTufts } from './vegetation.js'
+import { wetPad } from './waterDrops.js'
 
 const tau = Math.PI * 2
 
@@ -143,71 +146,6 @@ function jetty(c, light, breeze, aspect, t) {
   post(c, 462, -34, 21, light, aspect, t)
 }
 
-function tabby(c, t, breeze, alert, darkness) {
-  const dark = mixColor('#a64215', '#652e29', darkness)
-  const white = mixColor('#fff7dc', '#ffdb9d', darkness)
-  const coat = wash(c, -31, -11, 21, -28, dark, '#ed822a', '#ffb841', white)
-  const flick = Math.max(0, Math.sin(t * 1.65 - .7)) ** 4
-  const lift = -5 - 21 * flick - 13 * alert
-  const tip = 40 + Math.sin(2.3 * t) * 6
-  oval(c, -8, 0, 53, 8, '#38192657')
-  c.beginPath()
-  c.moveTo(-25, -9)
-  c.bezierCurveTo(-41, -64, -5, -47, -14, -73 - alert * 5)
-  c.lineTo(16, -78)
-  c.bezierCurveTo(31, -42, 14, -25, 24, -6)
-  c.quadraticCurveTo(1, 4, -25, -9)
-  fill(c, coat)
-  stroke(c, dark, 1.4)
-  oval(c, 16, -37, 8, 26, white, .06)
-  oval(c, -11, -21, 18, 17, coat)
-  for (const i of [0, 1, 2]) {
-    oval(c, -18 + i * 3, -30 - i * 9, 10 - i, 2.8, dark, -.31)
-    oval(c, 4 + i * 10, -4, 8, 4, white)
-  }
-  c.beginPath()
-  c.moveTo(-20, -9)
-  c.bezierCurveTo(-11, 4, tip + 7, 6, tip, lift)
-  stroke(c, dark, 15)
-  stroke(c, '#f7a337', 12)
-  c.setLineDash([4, 10])
-  stroke(c, dark, 11)
-  c.setLineDash([])
-  oval(c, tip, lift, 6.4, 7.3, white)
-
-  // 抬头听蝉，耳尖和胡须比脑袋动得快。
-  c.translate(2, -78 - alert * 5 + Math.sin(t * 2.5))
-  c.rotate(-.13 - alert * .28 + Math.sin(t * 1.25) * .085)
-  for (const side of [-1, 1]) {
-    c.save()
-    c.translate(side * 14, -12)
-    c.rotate(side * (.33 - .28 * alert + .37 * Math.max(0, Math.cos(2.4 * t + side)) ** 20) + breeze * .09)
-    c.beginPath()
-    c.moveTo(-11, 7)
-    c.quadraticCurveTo(-5, -14, 2, -20)
-    c.quadraticCurveTo(9, -11, 10, 7)
-    fill(c, '#ff9f31')
-    stroke(c, white, 2)
-    oval(c, 1, -4, 4.6, 10, '#cc5b37')
-    c.restore()
-  }
-  oval(c, 0, 0, 26, 22, coat)
-  oval(c, -18, -1, 7, 2.4, dark, .24)
-  oval(c, -18, 6, 6, 1.9, dark, -.18)
-  for (const i of [-1, 0, 1]) oval(c, 3 + i * 7, -16, 2.1, 6 - Math.abs(i), dark, -.2)
-  oval(c, 14, 11, 14, 9, white, -.4)
-  oval(c, 27, 5, 3, 2, '#873923')
-  const eye = 1 - Math.max(0, Math.cos(t * 1.43 - 2)) ** 110
-  oval(c, 16, -2, 3.7, 1 + eye * (4 + alert), '#361c20')
-  oval(c, 17.4, -3.5, 1.25, 1.4 * eye, '#fff')
-  for (let i = -1; i < 2; i++) {
-    c.beginPath()
-    c.moveTo(13, 8 + i * 2)
-    c.quadraticCurveTo(28, 6, 39 + i * 3, 8 + i * 6 + breeze * 2)
-    stroke(c, white, 1.2)
-  }
-}
-
 function pad(c, x, y, r, tilt, colors) {
   c.save()
   c.translate(x, y)
@@ -285,7 +223,7 @@ function lotus(c, x, y, size, t, breeze, colors) {
   c.restore()
 }
 
-function reeds(c, x, y, t, breeze, { dry, winter, grass, tuft }) {
+function reeds(c, x, y, t, breeze, { dry, winter, grass, tuft, fluff }) {
   c.save()
   c.translate(x, y)
   for (let i = 0; i < (winter ? 14 : 22); i++) {
@@ -308,6 +246,13 @@ function reeds(c, x, y, t, breeze, { dry, winter, grass, tuft }) {
         oval(c, side * 4, -8 - j * 6, 2.5, 10, tuft, side * .53)
       }
       c.restore()
+      if (fluff) {
+        c.save()
+        c.translate(tip, -rise - 35)
+        if (x > -100) c.scale(-1, 1)
+        driftTufts(c, t, breeze, i * .371 + (x < -100 ? .51 : 0), true, fluff)
+        c.restore()
+      }
     } else if (!dry && i % 5 === 0) {
       for (let j = 0; j < 5; j++) {
         const a = tau * j / 5
@@ -324,7 +269,7 @@ function pond(ctx, season, light, t, wind, w, scale) {
   const spring = season === 'spring', winter = season === 'winter'
   const dry = winter || season === 'autumn'
   const colors = {
-    spring, winter, dry, darkness, snow,
+    spring, winter, dry, darkness, snow, fluff: light.fluff,
     pad: dry ? mixPalette(['#f4d679', '#c4832a', '#89512b'], ['#b9844a', '#754222', '#3a3046'], darkness)
       : mixPalette(['#dbee72', '#76a328', '#21744a'], ['#669585', '#14534d', '#0c343f'], darkness),
     grass: dry ? mixPalette(['#794826', '#ac722b', '#d6a455'], ['#432e36', '#815439', '#ae824c'], darkness)
@@ -336,11 +281,16 @@ function pond(ctx, season, light, t, wind, w, scale) {
   const air = wind(w)
   const count = winter ? 0 : dry ? 6 : spring ? 9 : 13
   for (let i = 0; i < count; i++) {
+    if (i === 3 && light.beads) continue
     const x = -36 - (i * 127 % 473) + 3 * Math.sin(t + i)
     const y = -24 - (i * 53 % 82) + 2 * Math.sin(2 * t + i)
     const r = 20 + (i * 43 % 25)
     oval(ctx, x, y + 4, r, r * .27, '#07374177')
     pad(ctx, x, y, r, Math.sin(t + i) * .06, colors)
+  }
+  if (light.beads) {
+    wetPad(ctx, pad, -417 + 3 * Math.sin(t + 3), -101 - 18 * light.beads,
+      24 + 39 * light.beads, Math.sin(t + 3) * .06, colors, t, light.beads)
   }
   if (!winter) lotus(ctx, -289, -52, .68, t, wind(w - 289 * scale), colors)
   lotus(ctx, -106, -60, spring || winter ? .85 : 1.15, t, air, colors)
@@ -356,17 +306,25 @@ function pond(ctx, season, light, t, wind, w, scale) {
 // 板面和荷塘既是绘制边界，也是冰雹落地与入水的分界。
 export function dockLayout(w, h, shore) {
   const water = h - shore
+  const base = shore + water * (h > w ? .42 : .37)
+  const width = Math.min(.32 * w, 635)
   return {
-    water, base: shore + water * (h > w ? .42 : .37),
-    width: Math.min(.32 * w, 635), deckScale: Math.min(1.36, water / 235),
+    water, base, width, deckScale: Math.min(1.36, water / 235),
     pondScale: Math.min(1.32, w / 1170, water / 220),
+    cat: {
+      x: width * (h > w ? .49 : .68),
+      y: base - water * .029,
+      size: Math.min(1.35, width / 343, water / 215),
+    },
   }
 }
 
 export function drawDock(ctx, scene, t, wind, alert) {
-  const { w, h, darkness, seasonMix } = scene
+  const { w, h, darkness, seasonMix, waterside, detailAlpha = 1 } = scene
   const light = {
     darkness,
+    fluff: waterside === 'reedTufts' ? detailAlpha : 0,
+    beads: waterside === 'lotusDrops' ? detailAlpha : 0,
     winter: (scene.season === 'winter' ? 1 - seasonMix : 0) + (scene.nextSeason === 'winter' ? seasonMix : 0),
     snow: mixColor('#fcffff', '#c1d8ee', darkness),
     darkWood: mixColor('#613e2a', '#11192d', darkness),
@@ -388,10 +346,7 @@ export function drawDock(ctx, scene, t, wind, alert) {
   if (shelter < 1) {
     ctx.save()
     ctx.globalAlpha *= 1 - shelter
-    ctx.translate(width * (h > w ? .49 : .68), base - water * .029)
-    const size = Math.min(1.35, width / 343, water / 215)
-    ctx.scale(size, size)
-    tabby(ctx, t, breeze, alert, darkness)
+    drawTabby(ctx, scene, t, breeze, alert)
     ctx.restore()
   }
 
