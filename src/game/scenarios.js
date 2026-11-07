@@ -8,7 +8,6 @@ import { rand } from './utils.js'
 //   eventFreqMult 事件冷却倍率（<1 更频繁）· napWeightBonus/duetWeightBonus 事件权重偏移
 //   napBonusMult/duetMultBonus 对应事件的奖励倍率 · dark 深色配色 · stars 星空 · moon 月亮
 //   particle 环境粒子 {kind, rate, color}（如 star 星点 / spark 电光碎屑）
-//   bg2 第二组背景色，与 bg 随局内进度插值（晨昏过渡）
 //   thunder 定时轻微震屏+雷声（纯氛围）· lightning 定时全屏闪光（纯氛围）
 export const ZODIAC_IDS = [
   'z-rat', 'z-ox', 'z-tiger', 'z-rabbit', 'z-dragon', 'z-snake',
@@ -16,7 +15,7 @@ export const ZODIAC_IDS = [
 ]
 
 export const MODS = [
-  { id: 'plain', name: '寻常日子', desc: '风平浪静，节奏如常', mult: 1, w: 5 },
+  { id: 'plain', name: '寻常日子', desc: '节奏如常', mult: 1, w: 5 },
   { id: 'night', name: '夜场灯会', desc: '灯笼亮起，萤火作伴', mult: 1.2, w: 2,
     dark: true, stars: true, bg: { top: '#252b47', bottom: '#4a3a2c' },
     particle: { kind: 'firefly', rate: 0.4, color: '255,236,130' } },
@@ -63,8 +62,8 @@ export const MODS = [
   { id: 'star', name: '满天星斗', desc: '星空下，野蝉更常来对唱', mult: 1.2, w: 1.3,
     dark: true, stars: true, bg: { top: '#161c3a', bottom: '#33314f' },
     duetWeightBonus: 0.1, particle: { kind: 'star', rate: 0.3, color: '255,250,220' } },
-  { id: 'dusk', name: '晨昏时辰', desc: '天色由晨入暮，绿区变化更快', mult: 1.15, w: 1.2,
-    bg: { top: '#ffdca8', bottom: '#f3a95f' }, bg2: { top: '#2c3768', bottom: '#5a4a72' }, driftFrames: 260 },
+  { id: 'dusk', name: '晨昏时辰', desc: '朝霞或晚霞，绿区变化更快', mult: 1.15, w: 1.2,
+    bg: { top: '#ffdca8', bottom: '#f3a95f' }, driftFrames: 260 },
 
   // ------- 雷电：风雨已有场景，这里只补雷与电 -------
   { id: 'thunder', name: '闷雷滚滚', desc: '远雷阵阵，不影响判定', mult: 1.3, w: 1.2,

@@ -1,4 +1,5 @@
 import { visualRand } from '../utils.js'
+import { currents } from '../environment/water.js'
 import { mixColor, mixPalette } from './color.js'
 
 // 远岸、河心、近水。雪天和深秋从天色里透出不同的底色。
@@ -13,13 +14,6 @@ const sunrise = ['#ffd997', '#dfaba0', '#527a90']
 const sunset = ['#ffad67', '#c47468', '#484f79']
 const overcastDay = ['#a2bbc4', '#698fa1', '#385b6d']
 const overcastNight = ['#263e5a', '#14324d', '#081c32']
-
-const currents = {
-  lake:   { drift: 2, speed: .48, roughness: .42 },
-  stream: { drift: 19, speed: 1.12, roughness: .75 },
-  river:  { drift: 51, speed: 1.58, roughness: 1.24 },
-  sea:    { drift: 11, speed: 1.26, roughness: 1.68 },
-}
 
 // 波峰有固定的初相和间距。水流只改变相位，不使用对局的随机序列。
 const seed = { visualSeed: 1729 }
@@ -136,8 +130,8 @@ function rings(ctx, w, depth, t, rain, intensity) {
   }
 }
 
-export function drawRiver(ctx, scene, t, wind, waterId) {
-  const { w, h, shore, hour, darkness, sun, cloudCover, rain: rainfall,
+export function drawRiver(ctx, scene, t, wind) {
+  const { w, h, shore, hour, darkness, sun, cloudCover, rain: rainfall, waterId,
     season, nextSeason, seasonMix } = scene
   const depth = h - shore
   const { drift = 0, speed = 1, roughness = 1 } = currents[waterId] ?? {}

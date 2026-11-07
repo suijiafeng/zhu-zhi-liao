@@ -4,7 +4,7 @@ import { newPractice } from './modes/practice.js'
 import { newLeisure } from './modes/leisure.js'
 import { DESIGN_W, DESIGN_H, FLIGHT_TICKS, ROUND_TIME } from './constants.js'
 import { pickMod, rollZone, MODS } from './scenarios.js'
-import { environmentAt } from './environment.js'
+import { roundEnvironment } from './environment.js'
 
 export function createCrowdFaces() {
   return Array.from({ length: 9 }, () => ({
@@ -27,7 +27,7 @@ function makeLayout(w, h) {
   }
 }
 
-function baseRoundFields(mode, mod, layout) {
+function baseRoundFields(mode, mod, layout, previousScene) {
   const angle = Math.PI * .38
   const cicX = Math.cos(angle) * layout.hangLength * .9
   const cicY = Math.sin(angle) * layout.hangLength * .9
@@ -37,7 +37,7 @@ function baseRoundFields(mode, mod, layout) {
     leisure: mode === 'leisure' ? newLeisure() : null,
     practice: mode === 'practice' ? newPractice() : null,
     mod: m,
-    environment: environmentAt(0, mode, m),
+    environment: roundEnvironment(m, previousScene),
     angle,
     direction: 1,
     guideAngle: -Math.PI / 2,
@@ -96,11 +96,11 @@ function baseRoundFields(mode, mod, layout) {
   }
 }
 
-export function createGameState(mode = 'classic') {
+export function createGameState(mode = 'classic', previousScene) {
   const layout = makeLayout(DESIGN_W, DESIGN_H)
   return {
     layout,
-    ...baseRoundFields(mode, null, layout),
+    ...baseRoundFields(mode, null, layout, previousScene),
     lastPtrAngle: null,
     lastPtrDistance: 0,
     ptrActive: false,
@@ -120,7 +120,7 @@ export function createGameState(mode = 'classic') {
 }
 
 export function resetRound(S, mode, mod) {
-  Object.assign(S, baseRoundFields(mode, mod, S.layout))
+  Object.assign(S, baseRoundFields(mode, mod, S.layout, S.environment))
   S.lastPtrAngle = null
   S.ptrActive = false
   S.spinPointerId = null

@@ -1,45 +1,35 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { environmentAt, describeEnvironment } from '../src/game/environment.js'
+import { roundEnvironment, describeEnvironment } from '../src/game/environment.js'
+import { homeEnvironment } from '../src/game/environment/home.js'
+import { currents } from '../src/game/environment/water.js'
+import { weatherTypes } from '../src/game/environment/weather.js'
+import { periods } from '../src/game/environment/time.js'
 import { celestialPosition } from '../src/game/draw/sky.js'
-import { createGameState, resetRound } from '../src/game/state.js'
+import { createGameState, resetRound, updateLayout } from '../src/game/state.js'
+import { createEventHelpers } from '../src/game/events.js'
 import { stepGame } from '../src/game/simulation.js'
 import { stepScoring } from '../src/game/scoring.js'
 import { MODS } from '../src/game/scenarios.js'
 
-test('one day per season, one year per classic round', () => {
-  for (const mode of [undefined, 'classic', 'endless', 'practice', 'leisure']) {
-    const day = mode === 'classic' ? 15 : 30
-    const phases = [0, 1, 2, 3, 4].map(i => environmentAt(i * day, mode))
-    assert.deepEqual(phases.map(p => p.season), ['spring', 'summer', 'autumn', 'winter', 'spring'])
-    assert.deepEqual(phases[4], phases[0])
-    for (const mod of MODS) {
-      assert.deepEqual(environmentAt(day * 4, mode, mod), environmentAt(0, mode, mod))
-    }
-  }
-})
-
-test('daylight and weather stay continuous through midnight and seasonal boundaries', () => {
-  const fields = ['darkness', 'rain', 'snow', 'fog', 'windStrength', 'cloudCover']
-  const kinds = new Set()
-  let last = environmentAt(0, 'classic')
+test('home keeps a continuous two-minute cycle across all four seasons', () => {
+  const phases = [0, 30, 60, 90, 120].map(homeEnvironment)
+  assert.deepEqual(phases.map(p => p.season), ['spring', 'summer', 'autumn', 'winter', 'spring'])
+  assert.deepEqual(phases[4], phases[0])
+  let last = phases[0]
   for (let tick = 1; tick <= 3600; tick++) {
-    const scene = environmentAt(tick / 60, 'classic')
-    kinds.add(scene.weather)
-    for (const key of fields) {
-      assert.ok(scene[key] >= 0 && scene[key] <= 1)
-      assert.ok(Math.abs(last[key] - scene[key]) < .03, key)
+    const scene = homeEnvironment(tick / 30)
+    for (const field of ['darkness', 'rain', 'snow', 'hail', 'fog', 'windStrength', 'cloudCover']) {
+      assert.ok(scene[field] >= 0 && scene[field] <= 1)
+      assert.ok(Math.abs(last[field] - scene[field]) < .03, field)
     }
-    assert.ok(scene.hour >= 0 && scene.hour < 24)
     if (scene.season !== last.season) {
       assert.equal(last.nextSeason, scene.season)
       assert.ok(last.seasonMix > .99 && scene.seasonMix === 0)
       assert.equal(scene.darkness, 1)
     }
-    if (scene.snow) assert.equal(scene.season, 'winter')
     last = scene
   }
-  assert.deepEqual(kinds, new Set(['clear', 'rain', 'storm', 'wind', 'snow', 'fog', 'cloudy']))
 })
 
 test('the sun rises on the left and sets on the right, out of sight at both handoffs', () => {
@@ -52,19 +42,77 @@ test('the sun rises on the left and sets on the right, out of sight at both hand
   assert.equal(at(12).night, false)
 })
 
-test('round resets restore the opening scene and reduced motion holds it still', () => {
-  const S = createGameState('leisure')
-  resetRound(S, 'leisure', MODS.find(m => m.id === 'moon'))
-  assert.equal(describeEnvironment(S.environment), '秋 · 夜晚 · 晴')
-  S.reducedMotion = true
-  const initial = S.environment
-  stepGame(S, {}, 16, true)
-  assert.equal(S.environment, initial)
-  resetRound(S, 'leisure', MODS.find(m => m.id === 'rain'))
-  assert.equal(describeEnvironment(S.environment), '夏 · 入夜 · 细雨')
-  S.reducedMotion = false
-  stepGame(S, {}, 32, true)
-  assert.deepEqual(S.environment, environmentAt(1 / 60, 'leisure', S.mod))
+test('every mode keeps the opening scene through play, resize and resume, then changes on restart', () => {
+  for (const mode of ['classic', 'endless', 'practice', 'leisure']) {
+    const S = createGameState(mode)
+    const initial = S.environment
+    const helpers = createEventHelpers(S)
+    for (const tick of [1, 900, 1800, 3500]) {
+      S.tick = tick
+      stepGame(S, helpers, tick * 1000 / 60, true)
+      S.reducedMotion = !S.reducedMotion
+      updateLayout(S, 390, 844)
+      assert.equal(S.environment, initial)
+    }
+    resetRound(S, mode, S.mod)
+    assert.notEqual(describeEnvironment(S.environment), describeEnvironment(initial))
+    const next = createGameState('practice', S.environment)
+    assert.notEqual(next.environment.season, S.environment.season)
+  }
+})
+
+test('seasonal weather and river conditions stay natural without consuming gameplay randomness', () => {
+  const weather = new Set(), times = new Set()
+  const plain = MODS.find(m => m.id === 'plain')
+  let previous = { visualSeed: 483 }
+  const original = Math.random
+  try {
+    Math.random = () => assert.fail('scene consumed gameplay randomness')
+    for (let i = 0; i < 3000; i++) {
+      const scene = roundEnvironment(plain, previous)
+      assert.notEqual(scene.season, previous.season)
+      assert.notEqual(scene.period, previous.period)
+      assert.notEqual(scene.weather, previous.weather)
+      assert.ok(scene.windStrength >= 0 && scene.windStrength <= 1)
+      assert.ok(currents[scene.waterId])
+      if (scene.snow) assert.equal(scene.season, 'winter')
+      if (scene.hail) {
+        assert.ok(['spring', 'summer'].includes(scene.season))
+        assert.ok(['noon', 'afternoon', 'dusk'].includes(scene.period))
+      }
+      if (scene.weather === 'storm') {
+        assert.notEqual(scene.season, 'winter')
+        assert.ok(scene.rain === 1 && scene.windStrength > .6)
+      }
+      if (scene.weather === 'fog') {
+        assert.ok(scene.hour <= 10 && scene.windStrength < .1)
+        assert.ok(['lake', 'stream'].includes(scene.waterId))
+      }
+      weather.add(scene.weather)
+      times.add(scene.period)
+      previous = scene
+    }
+  } finally {
+    Math.random = original
+  }
+  assert.deepEqual(weather, new Set(Object.keys(weatherTypes)))
+  assert.deepEqual(times, new Set(Object.keys(periods)))
+})
+
+test('every theme has several compatible scenes, even when drawn back to back', () => {
+  for (const mod of MODS) {
+    let previous = roundEnvironment(mod, { visualSeed: 90 })
+    for (let i = 0; i < 30; i++) {
+      const scene = roundEnvironment(mod, previous)
+      assert.notEqual(describeEnvironment(scene), describeEnvironment(previous), mod.id)
+      if (mod.id === 'moon') assert.ok(scene.season === 'autumn' && scene.night && scene.fullMoon && scene.weather === 'clear')
+      if (mod.id === 'rain') assert.ok(scene.night && scene.rain > .5)
+      if (mod.id === 'night') assert.ok(scene.season === 'summer' && scene.night && scene.rain === 0)
+      if (mod.thunder || mod.lightning) assert.equal(scene.weather, 'storm')
+      if (currents[mod.id]) assert.equal(scene.waterId, mod.id)
+      previous = scene
+    }
+  }
 })
 
 test('thunder and lightning timers only advance in the rain', () => {
@@ -73,7 +121,7 @@ test('thunder and lightning timers only advance in the rain', () => {
   S.thunderTimer = S.lightningTimer = 10
   stepScoring(S, {})
   assert.deepEqual([S.thunderTimer, S.lightningTimer], [9, 9])
-  S.environment = environmentAt(5, 'classic', S.mod)
+  S.environment = roundEnvironment({ id: 'sun' })
   stepScoring(S, {})
   assert.deepEqual([S.thunderTimer, S.lightningTimer], [9, 9])
 })

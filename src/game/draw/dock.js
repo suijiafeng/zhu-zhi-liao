@@ -353,8 +353,18 @@ function pond(ctx, season, light, t, wind, w, scale) {
   reeds(ctx, -w / scale + 81, 13, t, wind(0), colors)
 }
 
+// 板面和荷塘既是绘制边界，也是冰雹落地与入水的分界。
+export function dockLayout(w, h, shore) {
+  const water = h - shore
+  return {
+    water, base: shore + water * (h > w ? .42 : .37),
+    width: Math.min(.32 * w, 635), deckScale: Math.min(1.36, water / 235),
+    pondScale: Math.min(1.32, w / 1170, water / 220),
+  }
+}
+
 export function drawDock(ctx, scene, t, wind, alert) {
-  const { w, h, shore, darkness = scene.night ? 1 : 0, seasonMix = 0 } = scene
+  const { w, h, darkness, seasonMix } = scene
   const light = {
     darkness,
     winter: (scene.season === 'winter' ? 1 - seasonMix : 0) + (scene.nextSeason === 'winter' ? seasonMix : 0),
@@ -367,26 +377,26 @@ export function drawDock(ctx, scene, t, wind, alert) {
   }
   ctx.save()
   ctx.lineJoin = ctx.lineCap = 'round'
-  const water = h - shore
-  const base = shore + water * (h > w ? .42 : .37)
-  const width = Math.min(.32 * w, 635)
-  const deckScale = Math.min(1.36, water / 235)
+  const { water, base, width, deckScale, pondScale } = scene.dock
   const breeze = wind(width * .65)
   ctx.save()
   ctx.translate(0, base)
   ctx.scale(width / 500, deckScale)
   jetty(ctx, light, breeze, Math.min(1, width / (500 * deckScale)), t)
   ctx.restore()
-  ctx.save()
-  ctx.translate(width * (h > w ? .49 : .68), base - water * .029)
-  const size = Math.min(1.35, width / 343, water / 215)
-  ctx.scale(size, size)
-  tabby(ctx, t, breeze, alert, darkness)
-  ctx.restore()
+  const shelter = Math.max(scene.hail, 0, (scene.rain - .6) / .4)
+  if (shelter < 1) {
+    ctx.save()
+    ctx.globalAlpha *= 1 - shelter
+    ctx.translate(width * (h > w ? .49 : .68), base - water * .029)
+    const size = Math.min(1.35, width / 343, water / 215)
+    ctx.scale(size, size)
+    tabby(ctx, t, breeze, alert, darkness)
+    ctx.restore()
+  }
 
-  const scale = Math.min(1.32, w / 1170, water / 220)
   ctx.translate(w, h)
-  ctx.scale(scale, scale)
-  drawSeasonLayers(ctx, scene, season => pond(ctx, season, light, t, wind, w, scale))
+  ctx.scale(pondScale, pondScale)
+  drawSeasonLayers(ctx, scene, season => pond(ctx, season, light, t, wind, w, pondScale))
   ctx.restore()
 }

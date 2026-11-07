@@ -243,7 +243,7 @@ export function createSky(ctx, scene) {
     }
     const position = scene.sun
     const radius = Math.min(w, h) * .04
-    if (position.night) orb(ctx, position, radius * (mod?.moon ? 1.45 : 1), twilight, mod?.moon)
+    if (position.night) orb(ctx, position, radius * (mod?.moon ? 1.45 : 1), twilight, scene.fullMoon)
     // 对风速积分，阵风开始和结束时云的位置保持连续。
     drift += (t - last) * (1 + windStrength)
     last = t

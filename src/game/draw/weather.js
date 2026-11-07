@@ -79,9 +79,74 @@ function snow(ctx, { w, h, snow, darkness }, t) {
   }
 }
 
-function fireflies(ctx, { w, shore, darkness, rain, season, seasonMix }, t) {
+function hailstones(ctx, { w, h, shore, dock, darkness, hail, windStrength }, t) {
+  const { water: depth, base, width: deck, deckScale: scale, pondScale: pond } = dock
+  const ice = mixColor('#a0d9fa', '#70b6ee', darkness)
+  const slant = .04 + windStrength * .16
+  const n = Math.min(155, Math.ceil(w * h / 14500))
+  ctx.lineCap = 'round'
+  for (let i = 0; i < n; i++) {
+    const p = drops[i]
+    const cycle = t * p.speed * .8 + p.phase / tau
+    const turn = Math.floor(cycle)
+    // 每次落点各异，但同一颗的飞行、碰撞和水花共用一个落点。
+    let x = ((p.x + turn * .618) % 1) * (w + slant * h) - slant * h
+    const z = (p.y + turn * .414) % 1
+    const board = x < deck
+    const water = x > w - 550 * pond ? depth - 160 * pond : depth
+    const radius = (1.9 + z * 2.8) * p.speed
+    let y = board
+      ? base + (7 + 56 * z * (1 - x / deck)) * scale - radius
+      : shore + water * (.12 + .79 * z)
+    const impact = (cycle - turn - .72) / .28
+    ctx.globalAlpha = hail * (.48 + .42 * z)
+    if (impact < 0) {
+      const travel = (cycle - turn) / .72
+      const height = (y + 24) * (1 - travel) * (1 + .25 * travel)
+      x += slant * height
+      if (x < -10 || x > w + 10) continue
+      y -= height
+      ctx.strokeStyle = '#ddf6ff88'
+      ctx.lineWidth = radius * .85
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + slant * radius * 4, y - radius * 4)
+      ctx.stroke()
+    } else if (board) {
+      // 飞行时受风偏移，碰到木板后只保留一小段横向速度。
+      x -= (15 + 35 * windStrength) * impact
+      y -= 4 * (22 + 22 * z) * impact * (1 - impact)
+      ctx.globalAlpha *= 1 - impact ** 3
+    } else {
+      ctx.globalAlpha *= 1 - impact
+      ctx.strokeStyle = ctx.fillStyle = '#d2f4ff'
+      ctx.lineWidth = .9 + z
+      const ring = radius * (1 + 7 * impact)
+      ctx.beginPath()
+      ctx.ellipse(x, y, ring, ring * .16, 0, 0, tau)
+      ctx.stroke()
+      if (impact < .55) {
+        const u = impact / .55
+        const lift = 16 * radius * u * (1 - u)
+        ctx.fillRect(x - ring, y - lift, radius * .6, radius)
+        ctx.fillRect(x + ring, y - lift * .7, radius * .5, radius * .8)
+      }
+      continue
+    }
+    ctx.fillStyle = ice
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, tau)
+    ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.arc(x - radius * .23, y - radius * .26, radius * .58, 0, tau)
+    ctx.fill()
+  }
+}
+
+function fireflies(ctx, { w, shore, darkness, rain, hail, windStrength, season, seasonMix }, t) {
   const summer = season === 'summer' ? 1 - seasonMix : season === 'spring' ? seasonMix : 0
-  const glow = summer * darkness * (1 - rain)
+  const glow = summer * darkness * (1 - Math.max(rain, hail)) * (1 - windStrength ** 2)
   if (glow < .01) return
   for (let i = 0; i < 26; i++) {
     const p = drops[i]
@@ -100,8 +165,16 @@ function fireflies(ctx, { w, shore, darkness, rain, season, seasonMix }, t) {
 
 export function drawWeather(ctx, scene, t) {
   ctx.save()
+  // 厚云压暗岸上的白墙和树梢，保留灯笼的暖色与雪地反光。
+  const shade = Math.max(0, scene.cloudCover - .55) * (1 - scene.darkness) * (1 - scene.snow)
+  if (shade > 0) {
+    ctx.fillStyle = '#203751'
+    ctx.globalAlpha = shade * (.37 + .26 * Math.max(scene.rain, scene.hail))
+    ctx.fillRect(0, 0, scene.w, scene.h)
+  }
   fireflies(ctx, scene, t)
   if (scene.rain > .01) rain(ctx, scene, t)
   if (scene.snow > .01) snow(ctx, scene, t)
+  if (scene.hail > .01) hailstones(ctx, scene, t)
   ctx.restore()
 }

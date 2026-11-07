@@ -54,9 +54,9 @@ function keepDialogFocus(e) {
   }
 }
 
-export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete, touchDevice, motionPermission, onRequestMotion }) {
+export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete, touchDevice, motionPermission, onRequestMotion }) {
   const stateRef = useRef(null)
-  if (!stateRef.current) stateRef.current = createGameState(mode)
+  if (!stateRef.current) stateRef.current = createGameState(mode, lastSceneRef.current)
   const S = stateRef.current
   const helpers = useMemo(() => createEventHelpers(S), [S])
   const [phase, setPhase] = useState(S.practice || S.leisure ? 'playing' : 'ready')
@@ -112,10 +112,12 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     releaseInputs()
     stopSound(S)
     unlockAudio()
-    // Keep the previewed draw on the first round only.
-    const mod = resetRound(S, mode, currentPhase.current === 'ready' ? S.mod : undefined)
-    if (S.practice || S.leisure) (S.practice || S.leisure).reducedMotion = S.reducedMotion
-    if (!S.practice && !S.leisure && currentPhase.current !== 'ready') helpers.addToast(mod.name)
+    // 开演沿用预览里的彩头和景色，只有再来一局才重抽。
+    if (currentPhase.current !== 'ready') {
+      const mod = resetRound(S, mode)
+      if (S.practice || S.leisure) (S.practice || S.leisure).reducedMotion = S.reducedMotion
+      else helpers.addToast(mod.name)
+    }
     setResult(null)
     setHud(readHud(S))
     changePhase('playing')
@@ -152,6 +154,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     const canvas = canvasRef.current
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    lastSceneRef.current = S.environment
     canvas.focus({ preventScroll: true })
     if (!S.voice) {
       try {
@@ -163,7 +166,6 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     }
 
     const clock = createClock(performance.now(), cutoff => discardSkippedSpin(S, cutoff))
-    let lastScene = S.leisure && describeEnvironment(S.environment)
     let raf
     const tick = (timestamp) => {
       const previousStep = S.practice?.step
@@ -191,12 +193,6 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
       const changed = score !== S.score || combo !== S.combo || charged !== (S.flyCharge >= 100)
       if (changed || previousStep !== S.practice?.step || previousCatch !== catchStage(S)) {
         flushSync(() => setHud(readHud(S)))
-      } else if (S.leisure && S.tick % 12 === 0) {
-        const scene = describeEnvironment(S.environment)
-        if (scene !== lastScene) {
-          lastScene = scene
-          setHud(readHud(S))
-        }
       } else if (!S.leisure && (S.tick % 6 === 0 || wasPinching)) {
         setHud(readHud(S))
       }

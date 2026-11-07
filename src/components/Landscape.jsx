@@ -36,12 +36,7 @@ export default function Landscape({ readyRef, game, active = true }) {
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [game, readyRef])
-
-  // 同一个状态对象可开始新一局。减少动态效果时也要更新开场景色。
-  useLayoutEffect(() => {
-    if (game && active) paint.current?.(time.current, game)
-  }, [game, game?.mod, active])
+  }, [game, game?.environment, readyRef])
 
   useEffect(() => {
     if (!active) return

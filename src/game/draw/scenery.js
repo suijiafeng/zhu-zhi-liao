@@ -1,4 +1,3 @@
-import { ROUND_TIME } from '../constants.js'
 import { clamp, visualRand } from '../utils.js'
 import { roundRect } from './paths.js'
 
@@ -8,24 +7,11 @@ export function drawBackground(ctx, S, W, H, illustrated) {
   const dark = !!S.mod?.dark
   const bg = S.mod?.bg
   const feverT = S.fever > 0 ? 0.5 + 0.5 * Math.sin(S.tick * 0.2) : 0
-  let prog = 0
   const g = ctx.createLinearGradient(0, 0, 0, H)
 
   if (S.fever > 0) {
     g.addColorStop(0, S.reducedMotion ? '#f8d7a7' : `hsl(${(S.tick * 2) % 360}, 45%, 82%)`)
     g.addColorStop(1, '#e8d2a0')
-  } else if (bg && S.mod?.bg2) {
-    prog =
-      S.mode === 'endless'
-        ? clamp(S.survived / (ROUND_TIME * 60 * 2), 0, 1)
-        : 1 - clamp(S.timeLeft / (ROUND_TIME * 60), 0, 1)
-    const mix = (a, b, t) => {
-      const pa = a.match(/\w\w/g).map((h) => parseInt(h, 16))
-      const pb = b.match(/\w\w/g).map((h) => parseInt(h, 16))
-      return `rgb(${pa.map((v, i) => Math.round(v + (pb[i] - v) * t)).join(',')})`
-    }
-    g.addColorStop(0, mix(bg.top.replace('#', ''), S.mod.bg2.top.replace('#', ''), prog))
-    g.addColorStop(1, mix(bg.bottom.replace('#', ''), S.mod.bg2.bottom.replace('#', ''), prog))
   } else if (bg) {
     g.addColorStop(0, bg.top)
     g.addColorStop(1, bg.bottom)

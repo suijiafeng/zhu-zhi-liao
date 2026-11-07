@@ -1,10 +1,10 @@
 import { clamp } from '../utils.js'
-import { environmentAt } from '../environment.js'
+import { homeEnvironment } from '../environment/home.js'
 import { createSky, celestialPosition } from './sky.js'
 import { drawHaze, drawWeather } from './weather.js'
 import { drawVillage, drawWillows } from './village.js'
 import { drawRiver } from './river.js'
-import { drawDock } from './dock.js'
+import { dockLayout, drawDock } from './dock.js'
 import { drawCanopy, drawFallingLeaves } from './canopy.js'
 
 function swallow(ctx, wing) {
@@ -43,13 +43,13 @@ function swallow(ctx, wing) {
 }
 
 function swallows(ctx, scene, t) {
-  const { w, h, darkness, rain, season, nextSeason, seasonMix } = scene
+  const { w, h, darkness, rain, hail, fog, birds = 4, season, nextSeason, seasonMix } = scene
   const warmth = season === 'winter' ? seasonMix : nextSeason === 'winter' ? 1 - seasonMix : 1
-  const visible = warmth * (1 - darkness) * (1 - rain)
+  const visible = warmth * (1 - darkness) * (1 - Math.max(rain, hail, fog))
   if (visible < .01) return
   const portrait = h > w
   const journey = (t / 18 + .23) % 1
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < birds; i++) {
     const p = journey * 1.55 - i * (portrait ? .052 : .035)
     if (p < 0 || p > 1) continue
     const phase = t * 16 + i * 2
@@ -119,12 +119,12 @@ export function createWaterside(ctx) {
   // 长屏上给主匾下方的屋檐留出位置，旋转屏幕时保持同一条水岸。
   const shore = Math.round(h * (.766 + .055 * clamp(h / w - 1, 0, 1)))
   ctx.setTransform(unit, 0, 0, unit, 0, 0)
-  const scene = { w, h, shore }
+  const scene = { w, h, shore, dock: dockLayout(w, h, shore) }
   const sky = createSky(ctx, scene)
   const village = villagePainter(ctx, scene)
   return (t, game) => {
     const mod = game?.mod
-    Object.assign(scene, game?.environment ?? environmentAt(t))
+    Object.assign(scene, game?.environment ?? homeEnvironment(t))
     scene.sun = celestialPosition(scene)
     const { windStrength } = scene
     const gust = game?.event?.type === 'gust' ? game.event.t : 0
@@ -142,7 +142,7 @@ export function createWaterside(ctx) {
     village()
     drawHaze(ctx, scene, t)
     drawWillows(ctx, scene, t, wind)
-    drawRiver(ctx, scene, t, wind, mod?.id)
+    drawRiver(ctx, scene, t, wind)
     drawFallingLeaves(ctx, scene, t, wind)
     drawDock(ctx, scene, t, wind, alert)
     drawCanopy(ctx, scene, t, wind)

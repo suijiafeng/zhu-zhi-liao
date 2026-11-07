@@ -26,6 +26,7 @@ export default function App() {
   const [soundOn, setSoundOn] = useState(true)
   const [practiced, setPracticed] = useState(false)
   const [motionPermission, setMotionPermission] = useState('idle')
+  const lastSceneRef = useRef(null)
   const motionRequestRef = useRef(null)
   if (!motionRequestRef.current) motionRequestRef.current = createMotionPermissionRequest(setMotionPermission)
 
@@ -74,6 +75,7 @@ export default function App() {
         <Game
           key={mode}
           mode={mode}
+          lastSceneRef={lastSceneRef}
           best={best}
           onGameOver={handleGameOver}
           onBack={() => setScreen('select')}
