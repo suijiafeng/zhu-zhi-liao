@@ -30,7 +30,8 @@ export function stepPhysics(S, { addToast }) {
   }
 
   S.speed *= spinRetention(S)
-  if (S.speed < 0.002) S.speed = 0
+  // 慢画时的单步增量可能小于正常的停转阈值。
+  if (S.speed < (S.ptrActive ? .0001 : .002)) S.speed = 0
   S.angle += S.speed * S.direction
 
   if (S.rosinBoost > 0) S.rosinBoost--

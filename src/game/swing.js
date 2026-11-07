@@ -1,27 +1,19 @@
 import { clamp } from './utils.js'
-import { orbitAxes } from './orbit.js'
 import { rodPose, stepHand } from './rod.js'
 import { REST_ROTATION, stepBalance } from './balance.js'
 
 const GRAVITY = .0058
 const SUBSTEPS = 4
 
-// 慢甩时在竖直面里自由摆动，转速够高后才展开为原来的椭圆。
+// 松手后仍沿原轨道滑行，尾速消退时平滑交回重力摆动。
 function spinWeight(speed) {
-  const t = clamp((speed - .075) / .085, 0, 1)
+  const t = clamp((speed - .01) / .065, 0, 1)
   return t * t * (3 - 2 * t)
 }
 
-function driveWeight(S) {
-  const turning = !S.hand || (S.event?.type === 'gust' && S.event.active)
-    ? 1 : clamp((S.hand.turn - .002) / .024, 0, 1)
-  return spinWeight(S.speed) * turning
-}
-
 export function swingAxes(S, layout = S.layout) {
-  const { hangLength, cx, toyWidth } = layout
-  const { orbitX, orbitY, toyWidth: orbitWidth } = orbitAxes(S, layout)
-  const orbit = S.swing?.orbit ?? (S.reducedMotion ? driveWeight(S) : 0)
+  const { orbitX, orbitY, hangLength, cx, toyWidth } = layout
+  const orbit = S.swing?.orbit ?? (S.reducedMotion ? spinWeight(S.speed) : 0)
   // 向上翻过杆眼时仍受原轨道的透视压缩，给顶部计时器留出空间。
   const above = clamp(-(S.swing?.y ?? 0), 0, 1)
   const reach = S.hand ? Math.min(1, Math.hypot(S.hand.x / orbitX, S.hand.y / orbitY) * 4) : 0
@@ -29,7 +21,6 @@ export function swingAxes(S, layout = S.layout) {
   return {
     rx: Math.min(room, hangLength + (orbitX - hangLength) * orbit),
     ry: orbitY * (1 - .17 * reach * orbit) + (hangLength - orbitY) * (1 - orbit) * (1 - above),
-    toyWidth: toyWidth + (orbitWidth - toyWidth) * orbit,
     orbit,
   }
 }
@@ -39,7 +30,7 @@ function newSwing(S) {
   const x = S.cicX / rx, y = S.cicY / ry
   return {
     x, y, vx: 0, vy: 0, angle: Math.atan2(y, x), rate: 0,
-    radius: Math.hypot(x, y), lineLength: .90, pull: 0, orbit: driveWeight(S),
+    radius: Math.hypot(x, y), lineLength: .90, pull: 0, orbit: spinWeight(S.speed),
     bend: 0, bendSpeed: 0, bodyAngle: REST_ROTATION, bodyRate: 0,
     loose: null, airborne: false,
   }
@@ -48,26 +39,29 @@ function newSwing(S) {
 // 以一个 60 Hz 步长和一根线长为单位。用直角坐标积分，松线时竹蝉可以
 // 直接从杆眼上方落下，即使经过圆心也不需要最小半径或额外的支撑力。
 function integrateSwing(m, S) {
-  const { speed, direction, pinched } = S
+  const { speed, angle, pinched } = S
   const dt = 1 / SUBSTEPS
-  const drive = driveWeight(S)
-  const target = Math.min(speed, .65) * direction
-  const coupling = 1 - (1 - drive * .434) ** dt
-  const drag = (1 - .045 * (1 - drive)) ** dt
+  const drive = spinWeight(speed)
+  const drag = (1 - .055 * (1 - drive)) ** dt
   const length = pinched ? .70 : .90
   m.orbit += (drive - m.orbit) * (drive < m.orbit ? .085 : .18)
 
   // 铜环移动改变绳长和拉力方向，竹蝉本身保留在惯性坐标中。
   const before = rodPose(S)
   stepHand(S)
-  const { rx, ry, toyWidth } = swingAxes(S)
-  const relativeWidth = toyWidth / S.layout.hangLength
+  const { rx, ry } = swingAxes(S)
   const lateral = m.pull * Math.cos(m.angle - before.angle) - GRAVITY * Math.sin(before.angle)
   bendRod(m, S, 245 * lateral)
   const after = rodPose(S)
   const tipVX = (after.dx - before.dx) / rx
   const tipVY = (after.dy - before.dy) / ry
   let x = m.x - before.dx / rx, y = m.y - before.dy / ry
+  // 首版的弹簧和阻尼按 60 Hz 计算一次，四个绳长子步不重复加力。
+  const reach = m.lineLength / .90
+  const targetX = Math.cos(angle) * reach
+  const targetY = Math.sin(angle) * reach + clamp(26 - speed * 70, 0, 26) / ry
+  m.vx += drive * ((m.vx + (targetX - x) * .22) * .72 - m.vx)
+  m.vy += drive * ((m.vy + (targetY - y) * .22) * .72 - m.vy)
   let load = 0
   for (let i = 0; i < SUBSTEPS; i++) {
     const r = Math.hypot(x, y)
@@ -81,15 +75,11 @@ function integrateSwing(m, S) {
     const pull = stretch > 0 ? Math.max(0, spring + .39 * (radial - reel)) : 0
     load += pull
 
-    // 杆梢先牵动绳子。只在绷紧并且持续画圈时补足切向速度，
-    // 松绳、按住不动或放开时都只剩惯性、重力与绳子的拉力。
-    const tangent = nx * m.vy - ny * m.vx
-    const impulse = pull > 0 ? (target * r - tangent) * coupling : 0
-    const ax = -ny * impulse / dt - nx * pull
-    const ay = nx * impulse / dt + GRAVITY - ny * pull
+    const ax = -nx * pull
+    const ay = GRAVITY * (1 - drive) - ny * pull
     m.vx = m.vx * drag + ax * dt
     m.vy = m.vy * drag + ay * dt
-    stepBalance(m, relativeWidth, GRAVITY, ax, ay, dt)
+    stepBalance(m, S.layout, GRAVITY, ax, ay, dt)
     x += (m.vx - tipVX) * dt
     y += (m.vy - tipVY) * dt
     m.radius = Math.hypot(x, y)
@@ -105,8 +95,9 @@ function integrateSwing(m, S) {
   }
   m.x = x + after.dx / rx
   m.y = y + after.dy / ry
-  m.angle = Math.atan2(y, x)
-  m.rate = (x * m.vy - y * m.vx) / Math.max(.09, m.radius * m.radius)
+  const next = Math.atan2(y, x)
+  m.rate = Math.atan2(Math.sin(next - m.angle), Math.cos(next - m.angle))
+  m.angle = next
   m.pull = load / SUBSTEPS
 }
 
@@ -136,10 +127,6 @@ function stepLooseEnd(m, S) {
 }
 
 export function stepSwing(S) {
-  if (!S.flight && !S.broken) {
-    const target = S.vertical ? 1 : 0
-    S.orbitTilt += clamp(target - S.orbitTilt, -1 / 16, 1 / 16)
-  }
   if (S.reducedMotion) S.swing = null
   else S.swing ??= newSwing(S)
   const m = S.swing
@@ -171,7 +158,7 @@ export function stepSwing(S) {
     integrateSwing(m, S)
   }
   const { rx, ry, orbit } = swingAxes(S)
-  const angle = S.angle - S.speed * S.direction * .65
+  const angle = S.angle - S.speed * .65
   // 减少动态效果时直接过渡到垂挂姿态，省略来回摆动。
   const { dx, dy } = rodPose(S)
   const x = m ? rx * m.x : dx + rx * Math.cos(angle) * orbit

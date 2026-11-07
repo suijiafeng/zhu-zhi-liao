@@ -1,4 +1,4 @@
-import { applyTurn } from './orbit.js'
+import { SPIN_GAIN } from './constants.js'
 
 export const STEP_MS = 1000 / 60
 const MAX_STEPS = 6
@@ -64,32 +64,28 @@ function spinDelta(S, angle) {
 
 export function queueSpin(S, angle, timestamp, point) {
   // 径向拖动和经过圆心也要移动杆梢，但不计入有效转角。
-  const start = S.lastPtrAngle === null || !S.lastPtrDirection
   const delta = angle == null ? 0 : spinDelta(S, angle)
-  if (point || delta) S.spinQueue.push({ timestamp, point, delta, start })
+  if (point || delta) S.spinQueue.push({ timestamp, point, delta })
 }
 
 export function discardSkippedSpin(S, cutoff) {
-  S.stroke = null
   S.spinQueue = S.spinQueue.filter(sample => sample.timestamp > cutoff)
   if (!S.spinQueue.length) S.lastPtrAngle = null
 }
 
 export function consumeSpin(S, timestamp) {
   let count = 0
-  let turn = 0
   while (count < S.spinQueue.length && S.spinQueue[count].timestamp <= timestamp + 1e-7) {
-    const { delta, point, start } = S.spinQueue[count]
-    if (start) S.stroke = null
+    const { delta, point } = S.spinQueue[count]
     if (point && S.ptrActive) S.hand.point = point
     if (delta && !S.broken && !S.flight) {
-      applyTurn(S, delta, point)
-      turn += Math.abs(delta)
+      // 停稳后从挂点起甩，避免弹簧拉向上次停转时的旧位置。
+      if (S.speed === 0) S.angle = S.swing?.angle ?? Math.PI / 2
+      S.speed += Math.abs(delta) * SPIN_GAIN
     }
     count++
   }
   if (count) S.spinQueue.splice(0, count)
-  if (S.hand) S.hand.turn = S.ptrActive ? S.hand.turn * .65 + Math.min(turn, .18) * .35 : 0
 }
 
 // The smallest intentional circle has a radius of 16 design units.
@@ -112,7 +108,7 @@ export function beginSpinPointer(S, id, point) {
   if (S.spinPointerId != null) return false
   S.spinPointerId = id
   S.ptrActive = true
-  S.hand ??= { x: 0, y: 0, turn: 0, hold: 0 }
+  S.hand ??= { x: 0, y: 0, hold: 0 }
   S.hand.point = point
   S.lastPtrDirection = 0
   S.lastPtrDistance = point.distance
@@ -135,7 +131,6 @@ export function endSpinPointer(S, id) {
   S.spinPointerId = null
   S.ptrActive = false
   S.hand.point = null
-  S.hand.turn = 0
   S.lastPtrAngle = null
   return true
 }

@@ -29,16 +29,16 @@ flowchart TD
 
 [clock.js](../src/game/clock.js) 分别保存指针位置和有效转角。沿半径拖动时，杆梢仍然跟手，但不会凭空加速。经过圆心时角度容易突变，因此这里过滤了过近的采样点、跨越圆心的直线和细微的反向抖动。
 
-[orbit.js](../src/game/orbit.js) 每转过四分之一圈就记录一段手势的边界，用最近一圈的宽高判断横竖。画到四分之三圈时，长边达到短边的 1.5 倍以上就能提前识别。画满一圈后，判定比例降到 1.25。接近正圆时保持原轨道。杆梢、引导圈、竹蝉和放飞落点共用逐步变化的轨道尺寸。
+每个有效转角按弧度取绝对值，乘以 `SPIN_GAIN`（0.09）后累加到 `S.speed`。顺画和反画都能让竹蝉沿同一条椭圆轨道顺时针加速。停稳后再起甩，轨道从竹蝉实际悬挂的位置开始。
 
-起甩时，手势直接决定顺逆方向。甩起来后，连续反画约 52° 才会换向。换向时转速保留 76%，绷紧的棉线牵着竹蝉减速、回转。每个有效转角的绝对值乘以 `SPIN_GAIN` 后累加到 `S.speed`。[physics.js](../src/game/physics.js) 再处理自然减速、掐线、阵风、护盾和断线。
+[physics.js](../src/game/physics.js) 每步先计算转速衰减，再用剩余转速推进 `S.angle`。默认每步保留 97.5% 的转速，掐线时保留 96.8%，部分彩头会改变衰减幅度。按住时停转阈值较低，慢慢画小圈也能积累转速。松手后转速逐步下降，竹蝉继续滑行。
 
 ## 竹竿、棉线与重心
 
 | 位置 | 处理方式 |
 | --- | --- |
 | [握柄和杆梢](../src/game/rod.js) | 握柄固定，杆梢铜环跟随手势。小圈接近一比一，大圈逐渐限制位移。松手后杆梢回中，拉力还会使竿身弯曲。 |
-| [竹蝉挂点](../src/game/swing.js) | 每个模拟步拆成 4 个子步，计算重力、阻尼和绳长约束。棉线拉紧时才会沿切向补充速度。松绳后，挂点可以穿过杆梢下方并自然回摆。 |
+| [竹蝉挂点](../src/game/swing.js) | 每步按轨道角度计算目标位置，用首版的弹簧系数 0.22 和阻尼系数 0.72 更新一次速度，再分 4 个子步计算重力和绳子拉力。转速降低时，弹簧牵引逐渐减弱，竹蝉回摆后垂到杆梢下方。 |
 | [竹筒重心](../src/game/balance.js) | 背扣是系线点，重心偏向竹筒和蝉头。根据两点间的力臂、重力与挂点加速度计算转动。停稳后重心落在背扣下方。 |
 | [绳身和漆珠](../src/game/draw/rope.js) | 14 段棉线由 15 个节点组成，两端连接铜环和背扣。每步从两端往返修正 3 轮段长。漆珠对应节点的修正权重更小，同样的拉力下移动更少。 |
 
@@ -86,7 +86,7 @@ flowchart TD
 
 | 想调整的内容 | 主要入口 | 可对照的测试 |
 | --- | --- | --- |
-| 画圈灵敏度、掉帧后的输入 | [clock.js](../src/game/clock.js)、[constants.js](../src/game/constants.js) | [input.test.js](../test/input.test.js)、[simulation.test.js](../test/simulation.test.js) |
+| 画圈加速、慢速起甩和惯性 | [clock.js](../src/game/clock.js)、[physics.js](../src/game/physics.js)、[swing.js](../src/game/swing.js) | [input.test.js](../test/input.test.js)、[orbit.test.js](../test/orbit.test.js) |
 | 松手回摆、重心和绳子 | [swing.js](../src/game/swing.js)、[balance.js](../src/game/balance.js)、[rope.js](../src/game/draw/rope.js) | [swing.test.js](../test/swing.test.js)、[rope.test.js](../test/rope.test.js) |
 | 竹蝉的起音、亮度和尾音 | [cicadaTone.js](../src/audio/cicadaTone.js)、[cicadaVoice.js](../src/audio/cicadaVoice.js) | [cicada-tone.test.js](../test/cicada-tone.test.js)、[audio-capability.test.js](../test/audio-capability.test.js) |
 | 绿区节拍、放飞和接蝉 | [scoring.js](../src/game/scoring.js)、[flight.js](../src/game/flight.js) | [short-beats.test.js](../test/short-beats.test.js)、[flight.test.js](../test/flight.test.js) |

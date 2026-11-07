@@ -88,16 +88,18 @@ test('a resting finger cannot pump the toy by jittering across the angle seam', 
   moveSpinPointer(S, 1, point(Math.PI - .16, 20), 121)
   consumeSpin(S, 121)
   assert.ok(Math.abs(S.speed - .28 * .09) < 1e-10)
-  assert.equal(S.direction, -1)
+  assert.equal(S.direction, 1)
 })
 
-test('mid-spin corrections keep inertia until the next slow start', () => {
+test('reversing the hand keeps adding speed to the same clockwise spin', () => {
   const S = createGameState()
   beginSpinPointer(S, 1, point(0))
   moveSpinPointer(S, 1, point(-.6), 10)
+  consumeSpin(S, 10)
+  assert.equal(S.direction, 1)
   moveSpinPointer(S, 1, point(.2), 20)
   consumeSpin(S, 20)
-  assert.equal(S.direction, -1)
+  assert.equal(S.direction, 1)
   assert.ok(Math.abs(S.speed - 1.4 * .09) < 1e-10)
   S.speed = 0
   moveSpinPointer(S, 1, point(.3), 30)

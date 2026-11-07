@@ -1,6 +1,5 @@
 import { FLIGHT_TICKS } from '../constants.js'
 import { swingAxes } from '../swing.js'
-import { orbitAxes } from '../orbit.js'
 import { rodPose } from '../rod.js'
 import { drawCicada } from './cicada.js'
 import { drawBamboo } from './bamboo.js'
@@ -155,8 +154,7 @@ export function drawToy(ctx, S) {
 
 // Fly a loop above the pivot and return to the release point.
 export function flightPosition(S) {
-  const { cx, cy, h } = S.layout
-  const { orbitX, orbitY } = orbitAxes(S)
+  const { cx, cy, orbitX, orbitY, h } = S.layout
   const p = 1 - S.flight / FLIGHT_TICKS
   // 离手后的角速度逐步衰减。在轨道平面先旋转再投影，保证转屏前后连续。
   const rate = S.reducedMotion ? 0 : S.swing?.rate ?? 0

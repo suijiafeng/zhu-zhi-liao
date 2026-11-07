@@ -33,12 +33,12 @@ test('following the practice arrows reaches green, orange, pinch and full charge
         S.pinched = S.practice.step === 3
         if (!S.pinched) moveSpinPointer(S, 1, arrowPoint(S), now)
         stepGame(S, helpers, now, true)
-        assert.equal(S.direction, direction)
+        assert.equal(S.direction, 1)
         assert.equal(S.brokenN, 0)
       }
       assert.equal(S.practice.step, 4)
       assert.equal(S.flyCharge, 100)
-      assert.equal(Math.sign(S.angle - origin), direction)
+      assert.ok(S.angle > origin)
       assert.ok(tryFly(S, helpers))
       assert.equal(practiceHud(S).launched, true)
       assert.equal(practiceHud(S).progress, 1)

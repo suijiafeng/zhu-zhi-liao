@@ -37,6 +37,7 @@ test('the grip stays fixed while the eyelet and string sway together and settle'
     let left = false, right = false
     S.speed = .24
     for (let i = 0; i < 90; i++) {
+      S.angle += S.speed
       stepScene(S)
       const { grip, eye } = renderedRod(S)
       const start = ropePoints(S)[0]

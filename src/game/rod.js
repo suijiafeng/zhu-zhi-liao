@@ -1,5 +1,3 @@
-import { orbitAxes } from './orbit.js'
-
 const REST_ANGLE = .35
 export const HANDLE_TIE = { x: 8 * Math.sin(REST_ANGLE), y: -8 * Math.cos(REST_ANGLE) }
 
@@ -8,8 +6,7 @@ export const HANDLE_TIE = { x: 8 * Math.sin(REST_ANGLE), y: -8 * Math.cos(REST_A
 export function stepHand(S) {
   const hand = S.hand
   if (!hand) return
-  const { h, cy, hangLength, toyWidth } = S.layout
-  const { orbitX, orbitY } = orbitAxes(S)
+  const { orbitX, orbitY, h, cy, hangLength, toyWidth } = S.layout
   const point = hand.point
   let x = 0, y = 0
   if (point) {

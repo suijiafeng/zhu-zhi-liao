@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { swingTone } from '../src/audio/cicadaTone.js'
 import { createGameState } from '../src/game/state.js'
+import { stepPhysics } from '../src/game/physics.js'
 import { stepSwing } from '../src/game/swing.js'
 
 const spinning = {
@@ -42,12 +43,15 @@ test('静止下摆不出声，停止驱动后仍有惯性尾音，最终消音',
     assert.equal(swingTone(state), null)
   }
   state.speed = .23
-  for (let i = 0; i < 100; i++) stepSwing(state)
-  state.hand = { x: 0, y: 0, hold: 0, turn: 0, point: null }
+  for (let i = 0; i < 100; i++) {
+    state.angle += state.speed
+    stepSwing(state)
+  }
+  stepPhysics(state, {})
   stepSwing(state)
   assert.ok(swingTone(state)?.gain > 0)
   for (let i = 0; i < 180; i++) {
-    state.speed *= .975
+    stepPhysics(state, {})
     stepSwing(state)
   }
   assert.equal(swingTone(state), null)

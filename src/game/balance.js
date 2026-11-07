@@ -15,9 +15,9 @@ export function rotatePoint(x, y, angle) {
 
 // 在随背扣平移的参考系里，重力减去挂点加速度才是实际使身体摆动的力。
 // 自由落体时二者抵消。按平行轴定理计算绕背扣的转动惯量（质量约去）。
-export function stepBalance(m, relativeWidth, gravity, ax, ay, dt) {
+export function stepBalance(m, layout, gravity, ax, ay, dt) {
   const depth = Math.sin(m.angle) * m.orbit
-  const unit = relativeWidth / 64 * (1 + depth * .10) * (.78 + .22 * m.orbit)
+  const unit = layout.toyWidth / 64 * (1 + depth * .10) * (.78 + .22 * m.orbit) / layout.hangLength
   const arm = rotatePoint(armX, armY * (1 + depth * .04), m.bodyAngle)
   const inertia = GYRATION_RADIUS ** 2 + arm.x ** 2 + arm.y ** 2
   const fx = -ax, fy = gravity - ay

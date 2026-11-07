@@ -11,7 +11,11 @@ import { FLIGHT_TICKS } from '../src/game/constants.js'
 import { beginSpinPointer, consumeSpin, endSpinPointer, moveSpinPointer } from '../src/game/clock.js'
 
 function advance(S, n) {
-  for (let i = 0; i < n; i++) stepScene(S)
+  // 单独检查绳摆时保持转速不变，照常推进轨道角度。
+  for (let i = 0; i < n; i++) {
+    S.angle += S.speed * S.direction
+    stepScene(S)
+  }
 }
 
 test('the body swings about the knot and gravity brings its mass directly beneath it', () => {
@@ -93,7 +97,7 @@ test('the hand leads the eyelet around both axes and the cicada settles below th
       assert.ok(dx * Math.cos(angle) + dy * Math.sin(angle) > 10)
       if (i > 90) winding += S.swing.rate
     }
-    assert.ok(winding * direction > Math.PI * 2)
+    assert.ok(winding > Math.PI * 2)
     for (let i = 181; i <= 540; i++) tick(i)
     const { eye } = rodPose(S)
     const { tie } = toyPose(S)
@@ -176,23 +180,27 @@ test('a slow hand motion draws the hanging toy to either side, releasing removes
     for (let i = 1; i <= 18; i++) {
       moveSpinPointer(S, 1, { angle: start + i * .018, distance: 85 }, i)
       consumeSpin(S, i)
-      advance(S, 1)
+      stepPhysics(S, {})
+      stepScene(S)
     }
     assert.ok(side * S.cicX > 10)
     endSpinPointer(S, 1)
     consumeSpin(S, 19)
-    advance(S, 240)
+    for (let i = 0; i < 240; i++) {
+      stepPhysics(S, {})
+      stepScene(S)
+    }
     assert.ok(Math.abs(S.cicX) < .5)
     assert.ok(S.cicY > S.layout.orbitY)
   }
 })
 
-test('slow turns stay below the pivot and real spin decay leaves the toy hanging from the eyelet', () => {
+test('residual motion stays below the pivot and real spin decay leaves the toy hanging from the eyelet', () => {
   for (const [w, h] of [[390, 844], [844, 390], [1280, 720], [768, 1024]]) {
     const S = createGameState('leisure')
     const layout = updateLayout(S, w, h)
     S.mod = {}
-    S.speed = .08
+    S.speed = .015
     for (let i = 0; i < 120; i++) {
       advance(S, 1)
       assert.ok(S.cicY > 0)
@@ -202,7 +210,7 @@ test('slow turns stay below the pivot and real spin decay leaves the toy hanging
     let left = false, right = false
     for (let i = 0; i < 360; i++) {
       stepPhysics(S, {})
-      advance(S, 1)
+      stepScene(S)
       if (S.speed < .075) {
         left ||= S.cicX < -5
         right ||= S.cicX > 5
