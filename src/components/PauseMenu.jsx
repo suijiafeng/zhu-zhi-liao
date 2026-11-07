@@ -1,7 +1,7 @@
 import { Icon } from './Icon.jsx'
 import SoundToggle from './SoundToggle.jsx'
 
-export default function PauseMenu({ mode, hud, onResume, onRestart, onBack, soundOn, onToggleSound }) {
+export default function PauseMenu({ mode, hud, scene, modName, onResume, onRestart, onBack, soundOn, onToggleSound }) {
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" aria-describedby={mode !== 'leisure' ? 'pause-note' : undefined}>
       <div className="overlay-card pause-card">
@@ -9,6 +9,7 @@ export default function PauseMenu({ mode, hud, onResume, onRestart, onBack, soun
           <h2 id="pause-title">已暂停</h2>
           <SoundToggle on={soundOn} onToggle={onToggleSound} />
         </div>
+        <p className="pause-status">{mode === 'leisure' && modName + '　'}{scene}</p>
         {mode === 'classic' || mode === 'endless' ? (
           <p className="pause-status">
             得分 {hud.score} · {mode === 'classic' ? '剩余' : '存活'} {hud.time} 秒

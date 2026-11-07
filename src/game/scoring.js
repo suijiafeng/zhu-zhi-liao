@@ -113,16 +113,18 @@ export function stepScoring(S, { addToast, burstConfetti }) {
     if (visualRand(S, 0, 1) < 0.4) beep(visualRand(S, 300, 380), 0.3, 'sine', 0.04, -80)
   }
 
-  if (S.mod?.thunder && S.fever <= 0) {
-    S.thunderTimer = (S.thunderTimer ?? visualRand(S, 160, 260)) - 1
+  // 雷电彩头的第一阵雨只有几秒，放晴时暂停声光倒计时。
+  if (S.environment.rain < .5 || S.fever > 0) return
+  if (S.mod?.thunder) {
+    S.thunderTimer = (S.thunderTimer ?? visualRand(S, 90, 180)) - 1
     if (S.thunderTimer <= 0) {
       S.thunderTimer = visualRand(S, 220, 360)
       S.shake = 4
       sndThunder()
     }
   }
-  if (S.mod?.lightning && S.fever <= 0) {
-    S.lightningTimer = (S.lightningTimer ?? visualRand(S, 140, 240)) - 1
+  if (S.mod?.lightning) {
+    S.lightningTimer = (S.lightningTimer ?? visualRand(S, 80, 160)) - 1
     if (S.lightningTimer <= 0) {
       S.lightningTimer = visualRand(S, 200, 340)
       S.flash = 1

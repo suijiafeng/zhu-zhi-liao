@@ -1,4 +1,18 @@
 import { visualRand } from '../utils.js'
+import { mixColor, mixPalette } from './color.js'
+
+// 远岸、河心、近水。雪天和深秋从天色里透出不同的底色。
+const daytime = {
+  spring: ['#ade2cf', '#66c4b4', '#288d87'],
+  summer: ['#8fd2c1', '#50b9b0', '#1c8d95'],
+  autumn: ['#e9c47e', '#80b4a1', '#347b82'],
+  winter: ['#c9e2e9', '#80b6d3', '#396b8a'],
+}
+const midnight = ['#18436b', '#0c4668', '#05233e']
+const sunrise = ['#ffd997', '#dfaba0', '#527a90']
+const sunset = ['#ffad67', '#c47468', '#484f79']
+const overcastDay = ['#a2bbc4', '#698fa1', '#385b6d']
+const overcastNight = ['#263e5a', '#14324d', '#081c32']
 
 const currents = {
   lake:   { drift: 2, speed: .48, roughness: .42 },
@@ -64,9 +78,9 @@ function stroke(ctx, x, y, radius, thickness) {
   ctx.fill()
 }
 
-function wavelets(ctx, w, depth, t, chop, night, drift) {
-  const light = night ? '#65bbdf' : '#edffe4'
-  const shade = night ? '#021735' : '#096e70'
+function wavelets(ctx, w, depth, t, chop, darkness, drift) {
+  const light = mixColor('#edffe4', '#65bbdf', darkness)
+  const shade = mixColor('#096e70', '#021735', darkness)
   const count = Math.min(samples.length, w * depth / 720)
   for (let i = 0; i < count; i++) {
     const { u, v, phase, size } = samples[i]
@@ -84,23 +98,24 @@ function wavelets(ctx, w, depth, t, chop, night, drift) {
 }
 
 // 不同波峰轮流接到光，日光在近处铺开，灯芯的倒影短而窄。
-function glimmer(ctx, x, length, spread, t, lamp) {
-  ctx.fillStyle = lamp ? '#ffbe58' : '#ffffe6'
+function glimmer(ctx, x, length, spread, t, color, intensity, lamp = false) {
+  ctx.fillStyle = color
   const count = lamp ? 42 : 180
+  // 日月移动时固定点列，避免反光每跨过一个像素都重新排列。
+  const offset = lamp ? Math.floor(x) : 0
   for (let i = 0; i < count; i++) {
-    const { u, v, phase, size } = samples[(i + Math.floor(x)) % samples.length]
+    const { u, v, phase, size } = samples[(i + offset) % samples.length]
     const z = v * v
     const a = phase + t * (1.6 + size)
     const shine = .5 + .5 * Math.sin(a)
     const dx = (u - .5) * spread * (.43 + z) + (3 + z * 6) * Math.cos(a)
     const y = length * z + 1.8 * Math.sin(a * 1.4)
-    ctx.globalAlpha = (.18 + shine * .82) * (lamp ? 1 - z : 1)
+    ctx.globalAlpha = intensity * (.18 + shine * .82) * (lamp ? 1 - z : 1)
     stroke(ctx, x + dx, y, (1.6 + shine * 6) * size, .8 + size)
   }
 }
 
-function rings(ctx, w, depth, t, rain, night) {
-  ctx.strokeStyle = night ? '#b5e7ff' : '#f8ffe2'
+function rings(ctx, w, depth, t, rain, intensity) {
   for (let i = 0; i < (rain ? 40 : 3); i++) {
     const { u, v, phase } = samples[i]
     const cycle = rain ? 1.4 : 8
@@ -112,7 +127,7 @@ function rings(ctx, w, depth, t, rain, night) {
       const p = (age - delay) / (rain ? .98 : 2.7)
       if (p <= 0 || p >= 1) continue
       const r = 2 + p * (rain ? 22 : 76) * (.48 + z)
-      ctx.globalAlpha = .65 * (1 - p)
+      ctx.globalAlpha = .65 * (1 - p) * intensity
       ctx.lineWidth = .6 + z
       ctx.beginPath()
       ctx.ellipse(x + 5 * p, z * depth, r, r * (.08 + .15 * z), 0, 0, Math.PI * 2)
@@ -121,21 +136,27 @@ function rings(ctx, w, depth, t, rain, night) {
   }
 }
 
-export function drawRiver(ctx, scene, t, wind, rain, waterId) {
-  const { w, h, shore, night } = scene
+export function drawRiver(ctx, scene, t, wind, waterId) {
+  const { w, h, shore, hour, darkness, sun, cloudCover, rain: rainfall,
+    season, nextSeason, seasonMix } = scene
   const depth = h - shore
   const { drift = 0, speed = 1, roughness = 1 } = currents[waterId] ?? {}
   const waveTime = t * speed
-  const chop = (.86 + .52 * Math.abs(wind(w * .6)) + (rain ? .2 : 0)) * roughness
+  const chop = (.86 + .52 * Math.abs(wind(w * .6)) + .2 * rainfall) * roughness
   ctx.save()
   ctx.translate(0, shore)
   ctx.beginPath()
   ctx.rect(0, 0, w, depth)
   ctx.clip()
+  const twilight = 4 * darkness * (1 - darkness)
+  const day = mixPalette(daytime[season], daytime[nextSeason], seasonMix)
+  const clear = mixPalette(day, midnight, darkness)
+  const sky = mixPalette(clear, hour < 12 ? sunrise : sunset, twilight)
+  const colors = mixPalette(sky, mixPalette(overcastDay, overcastNight, darkness), cloudCover)
   const water = ctx.createLinearGradient(0, 0, 0, depth)
-  water.addColorStop(0, night ? '#18436b' : '#8fd2c1')
-  water.addColorStop(.42, night ? '#0c4668' : '#50b9b0')
-  water.addColorStop(1, night ? '#05233e' : '#1c8d95')
+  water.addColorStop(0, colors[0])
+  water.addColorStop(.42, colors[1])
+  water.addColorStop(1, colors[2])
   ctx.fillStyle = water
   ctx.fillRect(0, 0, w, depth)
   reflect(ctx, scene, depth, waveTime, chop)
@@ -143,19 +164,31 @@ export function drawRiver(ctx, scene, t, wind, rain, waterId) {
   const sheen = ctx.createLinearGradient(0, 0, w, 0)
   sheen.addColorStop(0, '#022c3b66')
   sheen.addColorStop(.42, '#05787a00')
-  sheen.addColorStop(.65, night ? '#227cc032' : '#c4fbff7a')
   sheen.addColorStop(.88, '#05787a00')
   sheen.addColorStop(1, '#022c3b55')
   ctx.fillStyle = sheen
   ctx.fillRect(0, 0, w, depth)
-  wavelets(ctx, w, depth, waveTime, chop, night, t * drift)
-  if (night) {
-    for (const x of [.06, .21, .29, .4, .49, .6, .72, .83, .94]) {
-      glimmer(ctx, x * w, depth * (x === .6 ? 1 : .56), 42, waveTime, true)
-    }
-  } else if (!rain) {
-    glimmer(ctx, w * .65, depth, w * .2, waveTime, false)
+  wavelets(ctx, w, depth, waveTime, chop, darkness, t * drift)
+  if (sun?.visibility > 0) {
+    const color = sun.night ? '#b3e6ff' : mixColor('#ffffda', '#ffc051', twilight)
+    const span = Math.min(w * .22, depth * 1.8)
+    const glow = ctx.createLinearGradient(sun.x - span, 0, sun.x + span, 0)
+    glow.addColorStop(0, color + '00')
+    glow.addColorStop(.5, color + '55')
+    glow.addColorStop(1, color + '00')
+    ctx.globalAlpha = sun.visibility * (sun.night ? .46 : .85)
+    ctx.fillStyle = glow
+    ctx.fillRect(sun.x - span, 0, span * 2, depth)
+    glimmer(ctx, sun.x, depth, span * (sun.night ? .53 : .86), waveTime,
+      color, sun.visibility * (sun.night ? .67 : 1))
   }
-  rings(ctx, w, depth, t, rain, night)
+  if (darkness > 0) {
+    for (const x of [.06, .21, .29, .4, .49, .6, .72, .83, .94]) {
+      glimmer(ctx, x * w, depth * (x === .6 ? 1 : .56), 42, waveTime, '#ffbe58', darkness, true)
+    }
+  }
+  ctx.strokeStyle = mixColor('#f8ffe2', '#b5e7ff', darkness)
+  if (rainfall < 1) rings(ctx, w, depth, t, false, 1 - rainfall)
+  if (rainfall > 0) rings(ctx, w, depth, t, true, rainfall)
   ctx.restore()
 }

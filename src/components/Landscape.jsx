@@ -3,7 +3,7 @@ import { createWaterside } from '../game/draw/waterside.js'
 
 const FRAME_MS = 1000 / 24
 
-export default function Landscape({ night = false, readyRef, game, active = true }) {
+export default function Landscape({ readyRef, game, active = true }) {
   const layer = useRef(null)
   const paint = useRef(null)
   const time = useRef(0)
@@ -22,7 +22,7 @@ export default function Landscape({ night = false, readyRef, game, active = true
       if (paint.current && canvas.width === width && canvas.height === height) return
       canvas.width = width
       canvas.height = height
-      paint.current = createWaterside(ctx, night)
+      paint.current = createWaterside(ctx)
       paint.current(time.current, game)
       if (readyRef) readyRef.current = true
     }
@@ -36,7 +36,12 @@ export default function Landscape({ night = false, readyRef, game, active = true
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [night, game, readyRef])
+  }, [game, readyRef])
+
+  // 同一个状态对象可开始新一局。减少动态效果时也要更新开场景色。
+  useLayoutEffect(() => {
+    if (game && active) paint.current?.(time.current, game)
+  }, [game, game?.mod, active])
 
   useEffect(() => {
     if (!active) return

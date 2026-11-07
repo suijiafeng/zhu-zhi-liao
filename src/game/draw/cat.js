@@ -1,6 +1,5 @@
 import { isScaringCat } from '../physics.js'
 import { clamp } from '../utils.js'
-import { isNightScene } from './lighting.js'
 import { roundRect } from './paths.js'
 
 const ink = '#572b24'
@@ -134,7 +133,7 @@ export function drawCat(ctx, S, ev) {
   const startled = !running && isScaringCat(S)
   const progress = clamp(ev.scare / 80, 0, 1)
   const alert = running || startled ? 1 : 0
-  const night = isNightScene(S.mod)
+  const night = S.environment.night
   const side = ev.fromLeft ? 1 : -1
   const scale = clamp(h / 760, 1, 1.25)
   // 刚探头就能看到眼睛。宽屏上补足最后一跃，避免在半路消失。

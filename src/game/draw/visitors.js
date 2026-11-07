@@ -2,7 +2,6 @@ import { DUET_TARGET_TICKS } from '../constants.js'
 import { isQuietForNap } from '../physics.js'
 import { clamp } from '../utils.js'
 import { drawCat } from './cat.js'
-import { isNightScene } from './lighting.js'
 
 const ink = '#4a2b22'
 const ivory = '#fff6d6'
@@ -148,7 +147,7 @@ function cicada(ctx, golden, spread) {
 }
 
 function drawPerch(ctx, S, x, y, pulse, facing) {
-  const night = isNightScene(S.mod)
+  const night = S.environment.night
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(facing, 1)

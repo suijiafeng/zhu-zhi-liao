@@ -8,11 +8,13 @@ import { classicTickEnd } from './modes/classic.js'
 import { endlessTickEnd } from './modes/endless.js'
 import { stepScene } from './draw/scene.js'
 import { consumeSpin } from './clock.js'
+import { environmentAt } from './environment.js'
 
 export function stepGame(S, helpers, timestamp, playing) {
   S.tick++
   let end = { over: false }
   if (playing) {
+    if (!S.reducedMotion) S.environment = environmentAt(S.tick / 60, S.mode, S.mod)
     consumeSpin(S, timestamp)
     if (S.mode === 'leisure') softenLeisureSpeed(S)
     stepPhysics(S, helpers)

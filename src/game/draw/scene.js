@@ -18,7 +18,7 @@ export function drawFrame(ctx, S, illustrated = false) {
   }
 
   drawBackground(ctx, S, W, H, illustrated)
-  drawScenery(ctx, S, W, H)
+  drawScenery(ctx, S, illustrated)
   drawFireworks(ctx, S)
   S.waves.forEach((wave) => {
     ctx.strokeStyle = `rgba(157,255,219,${clamp(wave.life / 40, 0, 1) * 0.16})`

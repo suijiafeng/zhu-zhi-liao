@@ -1,0 +1,107 @@
+import { visualRand } from '../utils.js'
+import { mixColor } from './color.js'
+
+// 固定各层的粒子位置和速度，天气变化只调强弱，不影响计分和事件抽取。
+const seed = { visualSeed: 9127 }
+const rand = (a, b) => visualRand(seed, a, b)
+const drops = Array.from({ length: 270 }, () => ({
+  x: rand(0, 1), y: rand(0, 1), speed: rand(.78, 1.26), phase: rand(0, Math.PI * 2),
+}))
+const tau = Math.PI * 2
+
+// 远雾贴着对岸，近雾只掠过水面，屋檐和柳梢仍能辨认。
+export function drawHaze(ctx, scene, t) {
+  const { w, shore, darkness, fog, cloudCover } = scene
+  const mist = fog * .55 + cloudCover * .18
+  if (mist < .02) return
+  ctx.save()
+  const color = mixColor('#ecf2ea', '#849bb9', darkness)
+  const band = ctx.createLinearGradient(0, shore * .42, 0, shore + 50)
+  band.addColorStop(0, color + '00')
+  band.addColorStop(.88, color)
+  band.addColorStop(1, color + '44')
+  ctx.fillStyle = band
+  ctx.globalAlpha = mist
+  ctx.fillRect(0, shore * .42, w, shore * .58 + 50)
+  if (fog > .01) {
+    const cloud = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+    cloud.addColorStop(0, color)
+    cloud.addColorStop(1, color + '00')
+    ctx.fillStyle = cloud
+    for (let i = 0; i < 10; i++) {
+      const { y, phase, speed } = drops[i]
+      ctx.save()
+      ctx.translate(((i / 10 + t * .012 * speed) % 1 * 1.8 - .4) * w,
+        shore - 155 * y + Math.sin(phase + t * .4) * 14)
+      ctx.scale(w * .38, 52 + 36 * y)
+      ctx.globalAlpha = .63 * fog
+      ctx.fillRect(-1, -1, 2, 2)
+      ctx.restore()
+    }
+  }
+  ctx.restore()
+}
+
+function rain(ctx, { w, h, rain, darkness, windStrength }, t) {
+  const slant = .04 + windStrength * .24 + .03 * Math.sin(t * 1.8)
+  const n = Math.min(drops.length, Math.ceil(w * h / 7200))
+  // 同一景深的水线一次描边，远雨细密，近雨短暂掠过。
+  ctx.strokeStyle = mixColor('#ecffff', '#b4d7ff', darkness)
+  ctx.lineCap = 'round'
+  for (let layer = 0; layer < 3; layer++) {
+    ctx.globalAlpha = (.32 + layer * .17) * rain
+    ctx.lineWidth = 1.2 + layer * .6
+    ctx.beginPath()
+    for (let i = layer; i < n; i += 3) {
+      const p = drops[i]
+      const y = (p.y * h + t * (980 + 350 * layer) * p.speed) % (h + 80) - 40
+      const x = (p.x * w - slant * y + 2 * w) % w
+      const length = (14 + layer * 9) * p.speed
+      ctx.moveTo(x, y)
+      ctx.lineTo(x - slant * length, y + length)
+    }
+    ctx.stroke()
+  }
+}
+
+function snow(ctx, { w, h, snow, darkness }, t) {
+  ctx.fillStyle = mixColor('#ffffff', '#e9f6ff', darkness)
+  const n = Math.min(drops.length, Math.ceil(w * h / 6100))
+  for (let i = 0; i < n; i++) {
+    const p = drops[i]
+    const size = 1 + i % 4
+    const y = (p.y * h + t * (45 + size * 23) * p.speed) % (h + 20) - 10
+    const x = (p.x * w + t * (26 + size * 4) + 20 * Math.sin(t * p.speed + p.phase) + w) % w
+    ctx.globalAlpha = snow * (.4 + .13 * size) * (.89 + .11 * Math.cos(p.phase + t * 2))
+    ctx.beginPath()
+    ctx.arc(x, y, size * p.speed, 0, tau)
+    ctx.fill()
+  }
+}
+
+function fireflies(ctx, { w, shore, darkness, rain, season, seasonMix }, t) {
+  const summer = season === 'summer' ? 1 - seasonMix : season === 'spring' ? seasonMix : 0
+  const glow = summer * darkness * (1 - rain)
+  if (glow < .01) return
+  for (let i = 0; i < 26; i++) {
+    const p = drops[i]
+    const x = p.x * w + 32 * Math.sin(t * p.speed + p.phase)
+    const y = shore - p.y * 145 + 14 * Math.cos(t * p.speed * 1.4 + p.phase)
+    const pulse = glow * (.5 + .5 * Math.sin(t * 2.3 * p.speed + p.phase))
+    ctx.fillStyle = '#ffef8c'
+    for (const r of [10, 5, 2]) {
+      ctx.globalAlpha = pulse * (2 / r) ** 1.5
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, tau)
+      ctx.fill()
+    }
+  }
+}
+
+export function drawWeather(ctx, scene, t) {
+  ctx.save()
+  fireflies(ctx, scene, t)
+  if (scene.rain > .01) rain(ctx, scene, t)
+  if (scene.snow > .01) snow(ctx, scene, t)
+  ctx.restore()
+}

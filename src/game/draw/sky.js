@@ -1,4 +1,109 @@
 import { clamp, visualRand } from '../utils.js'
+import { mixColor, mixPalette } from './color.js'
+
+// 前四种颜色由天顶排到河岸，末两种是云团的背光面与受光面。
+const daylight = {
+  spring: ['#60bada', '#b0e8e8', '#fff0d9', '#ffd4b6', '#b5cfda', '#fff9e9'],
+  summer: ['#48b8e0', '#92e1f1', '#fff4d7', '#ffdcac', '#aecae0', '#fffef0'],
+  autumn: ['#4fa2d5', '#a2d6ea', '#ffe5ac', '#ffc484', '#b6c3d1', '#fff4d7'],
+  winter: ['#689ec6', '#c3ddf1', '#f1ecea', '#f9d9bd', '#9bb7d2', '#ffffff'],
+}
+const midnight = ['#061a3b', '#224d89', '#6485ad', '#ae7e84', '#182e58', '#5e81b4']
+const sunrise = ['#536ca4', '#f2adad', '#ffe196', '#ffba77', '#ac85a0', '#fff3bd']
+const sunset = ['#684e92', '#ed7c76', '#ffb351', '#ffdf84', '#95567d', '#ffdb87']
+const overcastDay = ['#617f98', '#a2b5c5', '#d4dcd9', '#e2d8c1', '#586d81', '#e7edec']
+const overcastNight = ['#071529', '#233248', '#455a72', '#89747b', '#0d1b31', '#516888']
+const sunSpan = .24
+
+function smooth(value) {
+  const u = clamp(value, 0, 1)
+  return u * u * (3 - 2 * u)
+}
+
+// 日月从东岸升起，隔十二小时从对岸落下。河面使用同一组坐标和可见度。
+export function celestialPosition({ w, shore, hour, cloudCover }) {
+  const night = hour < 6 || hour >= 18
+  const arc = ((hour + 6) % 12) * Math.PI / 12
+  const altitude = Math.sin(arc)
+  return {
+    x: w * (.5 - (night ? .36 : sunSpan) * Math.cos(arc)),
+    y: shore * (.94 - .79 * altitude),
+    night,
+    visibility: smooth(altitude / .31) * (1 - smooth((cloudCover - .2) / .74)),
+  }
+}
+
+function skyPalette(scene, twilight) {
+  const { season, nextSeason, seasonMix, hour, darkness, cloudCover } = scene
+  const day = mixPalette(daylight[season], daylight[nextSeason], seasonMix)
+  const clear = mixPalette(day, midnight, darkness)
+  const lit = mixPalette(clear, hour < 12 ? sunrise : sunset, twilight)
+  return mixPalette(lit, mixPalette(overcastDay, overcastNight, darkness), cloudCover)
+}
+
+function glow(ctx, x, y, radius, color, opacity) {
+  const halo = ctx.createRadialGradient(x, y, 0, x, y, radius)
+  halo.addColorStop(0, color)
+  halo.addColorStop(.42, color + '70')
+  halo.addColorStop(1, color + '00')
+  ctx.globalAlpha = opacity
+  ctx.fillStyle = halo
+  ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+  ctx.globalAlpha = 1
+}
+
+function stars(ctx, { w, shore, darkness, cloudCover }, t, starry) {
+  const brightness = smooth((darkness - .36) / .64) * (1 - cloudCover) ** 2
+  if (brightness <= 0) return
+  ctx.fillStyle = '#fffcd8'
+  for (let i = 1; i <= (starry ? 175 : 95); i++) {
+    ctx.globalAlpha = brightness * (.62 + .3 * Math.cos(i * 3.7 + t * (1 + i % 4 * .3)))
+    const r = i % 3 * .65 + .75
+    const x = w * (i * .618 % 1)
+    const y = shore * (.043 * i % .75)
+    ctx.fillRect(x, y, r, r)
+    if (i % 17 === 0) {
+      ctx.fillRect(x - 3, y + .5, 8, 1)
+      ctx.fillRect(x + .5, y - 3, 1, 8)
+    }
+  }
+  ctx.globalAlpha = 1
+}
+
+function orb(ctx, { x, y, night, visibility }, r, twilight, fullMoon) {
+  if (visibility <= 0) return
+  const edge = night ? '#ffe9af' : mixColor('#fff8c2', '#ffad58', twilight)
+  glow(ctx, x, y, r * 5, night ? '#bfe6ff' : '#ffef9d', visibility * (night ? .32 : .58))
+  glow(ctx, x, y, r * 1.7, edge, visibility * .7)
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(r, r)
+  ctx.globalAlpha = visibility
+  const face = ctx.createLinearGradient(0, -1, 0, 1)
+  face.addColorStop(0, '#fffef0')
+  face.addColorStop(.55, night ? '#fff6d1' : '#fffdce')
+  face.addColorStop(1, edge)
+  ctx.fillStyle = face
+  ctx.beginPath()
+  ctx.arc(0, 0, 1, 0, Math.PI * 2)
+  ctx.fill()
+  if (night) {
+    ctx.clip()
+    ctx.fillStyle = '#b99b7855'
+    for (const [cx, cy, size] of [[-.32, -.33, .22], [-.1, -.54, .12], [.48, .24, .15], [.3, .46, .08]]) {
+      ctx.beginPath()
+      ctx.arc(cx, cy, size, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    if (!fullMoon) {
+      ctx.fillStyle = '#244670a6'
+      ctx.beginPath()
+      ctx.arc(-.7, -.22, 1.01, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  ctx.restore()
+}
 
 // 多个尺度的平滑噪声叠在同一个周期内，给云缘和迎光面不同大小的细节。
 function turbulence() {
@@ -27,7 +132,7 @@ let noise
 
 // 把一团积云看成许多上升的气泡，求出朝向镜头的云面高度。
 // 每团云的光照在较小的网格里计算，漂移轨迹则按场景帧率更新。
-function cloudBank(seed, night, offset) {
+function cloudBank(seed, offset) {
   const width = 336, height = 176
   const layer = document.createElement('canvas')
   layer.width = width
@@ -48,7 +153,7 @@ function cloudBank(seed, night, offset) {
     }
   }
   let nextUpdate = 0
-  function billow(t) {
+  function billow(t, palette) {
     z.fill(0)
     for (const { cx, cy, radius, phase } of cells) {
       const p = phase + t * .32
@@ -66,6 +171,10 @@ function cloudBank(seed, night, offset) {
     const rgba = pixels.data
     rgba.fill(0)
     const mix = .5 + .5 * Math.sin(t * .24)
+    const shadow = parseInt(palette[4].slice(1), 16)
+    const bright = parseInt(palette[5].slice(1), 16)
+    const red = shadow >> 16, green = (shadow >> 8) & 255, blue = shadow & 255
+    const dr = (bright >> 16) - red, dg = ((bright >> 8) & 255) - green, db = (bright & 255) - blue
     for (let y = 4; y < height - 4; y++) {
       for (let x = 5; x < width - 5; x++) {
         const j = (y << 8) + (x & 255)
@@ -79,86 +188,103 @@ function cloudBank(seed, night, offset) {
         const light = clamp(.48 + (depth - rim) * .092 - Math.max(0, shade - depth) * .016
           + .024 * n + (86 - y) * .002 + noise[j + 891] * .009, 0, 1)
         const k = (y * width + x) * 4
-        rgba[k] = night ? 24 + 70 * light : 174 + 115 * light
-        rgba[k + 1] = night ? 46 + 83 * light : 202 + 58 * light
-        rgba[k + 2] = night ? 88 + 92 * light : 224 + 15 * light
+        rgba[k] = red + dr * light
+        rgba[k + 1] = green + dg * light
+        rgba[k + 2] = blue + db * light
         rgba[k + 3] = 253 * Math.min(1, (y - 4) / 9, depth * .14, Math.max(0, (161 - y + n) / 51))
       }
     }
     paint.putImageData(pixels, 0, 0)
   }
-  return (ctx, t, x, y, size, direction, alpha) => {
-    if (t >= nextUpdate) {
-      billow(t)
+  return (t, palette) => {
+    if (t >= nextUpdate || t < nextUpdate - .125) {
+      billow(t, palette)
       // 两岸错开半拍计算光照，避免在同一帧同时更新两片云。
       nextUpdate = (Math.floor(t * 8 + offset) + 1 - offset) / 8
     }
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(direction, 1)
-    ctx.globalAlpha = alpha
-    ctx.drawImage(layer, -size * .5, -size * .27, size, size * height / width)
-    ctx.restore()
+    return layer
   }
 }
 
-export function createSky(ctx, { w, h, shore, night }) {
+function cloud(ctx, layer, x, y, size, direction, alpha) {
+  if (!layer || alpha <= 0) return
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(direction, 1)
+  ctx.globalAlpha = alpha
+  ctx.drawImage(layer, -size * .5, -size * .27, size, size * layer.height / layer.width)
+  ctx.restore()
+}
+
+export function createSky(ctx, scene) {
   noise ??= turbulence()
+  const { w, h, shore } = scene
   const seed = { visualSeed: 471 }
-  const left = cloudBank(seed, night, 0)
-  const right = cloudBank(seed, night, .5)
-  const sky = ctx.createLinearGradient(0, 0, 0, shore)
-  sky.addColorStop(0, night ? '#061a3b' : '#48b8e0')
-  sky.addColorStop(.54, night ? '#224d89' : '#92e1f1')
-  sky.addColorStop(.87, night ? '#6485ad' : '#fff4d7')
-  sky.addColorStop(1, night ? '#c6847a' : '#ffdcac')
-  const glow = ctx.createRadialGradient(.65 * w, .73 * shore, 0, .65 * w, .73 * shore, h * .58)
-  glow.addColorStop(0, night ? '#ffe6b626' : '#fffbd77a')
-  glow.addColorStop(1, '#fffde600')
+  const leftBank = cloudBank(seed, 0)
+  const rightBank = cloudBank(seed, .5)
   const bank = Math.min(w * .71, 795)
+  let drift = 0, last = 0
   return (t, mod) => {
+    const { hour, darkness, cloudCover, windStrength } = scene
+    const twilight = 1 - smooth(Math.abs(hour - (hour < 12 ? 6 : 18)) / 2.8)
+    const palette = skyPalette(scene, twilight)
+    const sky = ctx.createLinearGradient(0, 0, 0, shore)
+    sky.addColorStop(0, palette[0])
+    sky.addColorStop(.54, palette[1])
+    sky.addColorStop(.87, palette[2])
+    sky.addColorStop(1, palette[3])
     ctx.fillStyle = sky
     ctx.fillRect(0, 0, w, shore + 1)
-    ctx.fillStyle = glow
-    ctx.fillRect(0, 0, w, shore + 1)
-    if (night) {
-      ctx.fillStyle = '#fffcd8'
-      for (let i = 1; i <= 95; i++) {
-        ctx.globalAlpha = .47 + .29 * Math.cos(i * 3.7 + t * (1 + i % 4 * .3))
-        const r = i % 3 * .65 + .75
-        ctx.fillRect(w * (i * .618 % 1), shore * (.043 * i % .75), r, r)
-      }
-      ctx.globalAlpha = 1
+    stars(ctx, scene, t, mod?.stars)
+    if (twilight > 0) {
+      // 太阳还在山后时，霞光已经照到同一侧的云底。
+      const horizon = .5 + (hour < 12 ? -sunSpan : sunSpan)
+      glow(ctx, w * horizon, shore * .79, h * .72, '#ffda82', twilight * (1 - cloudCover) * .8)
     }
-    const speed = mod?.id === 'wind' ? 1.8 : 1
-    const drift = t * speed
-    const opacity = night ? .54 : .95
+    const position = scene.sun
+    const radius = Math.min(w, h) * .04
+    if (position.night) orb(ctx, position, radius * (mod?.moon ? 1.45 : 1), twilight, mod?.moon)
+    // 对风速积分，阵风开始和结束时云的位置保持连续。
+    drift += (t - last) * (1 + windStrength)
+    last = t
+    const left = leftBank(t, palette)
+    const right = rightBank(t, palette)
+    const opacity = .89 - darkness * .38 + .1 * cloudCover
     // 细长的高云先经过，低云分批从上风口形成，越过两岸后逐渐消散。
     ctx.save()
     ctx.scale(1, .22)
     for (let i = 0; i < 4; i++) {
       const x = ((i * .31 + .25) * w + drift * 14) % (w + 420) - 210
       const y = shore * (.2 + (i * .43) % .51)
-      const cloud = i % 2 ? left : right
-      cloud(ctx, t, x, y / .22, 330 + i * 32, 1, opacity * .28)
+      cloud(ctx, i % 2 ? left : right, x, y / .22, 330 + i * 32, 1, opacity * .28)
     }
     ctx.restore()
+    if (cloudCover > .1) {
+      // 阴天时，云帘从更高的一层铺过来，留出几处薄云透光。
+      for (let i = 0; i < 3; i++) {
+        const x = w * (.14 + i * .36) + Math.sin(drift * .036 + i) * 76
+        cloud(ctx, i % 2 ? right : left, x, shore * (.25 + .13 * Math.sin(i + drift * .06)),
+          Math.max(bank, .63 * w), i % 2 ? -1 : 1, (cloudCover - .1) * .64)
+      }
+    }
     for (const side of [1, -1]) {
       const x = side === 1 ? 0 : w
-      const cloud = side === 1 ? left : right
+      const layer = side === 1 ? left : right
       const phase = drift / 52 + side * .087
       ctx.save()
       ctx.translate(x + w * .24 * side, shore * .766)
       ctx.scale(1, .61)
-      cloud(ctx, t, 64 * Math.sin(phase * 2), 10 * Math.sin(phase * 4), bank * .81, side, opacity * .74)
+      cloud(ctx, layer, 64 * Math.sin(phase * 2), 10 * Math.sin(phase * 4), bank * .81, side, opacity * .74)
       ctx.restore()
       for (let i = 0; i < 2; i++) {
         const age = (phase + .5 + i * .5) % 1
         const altitude = (side === 1 ? .53 : .58) - .1 * (age - .5) + i * .052
         const strength = Math.min(1, age * 3.6, (1 - age) * 3.6)
-        cloud(ctx, t, x + w * .13 * side + (age - .5) * bank * .54,
+        cloud(ctx, layer, x + w * .13 * side + (age - .5) * bank * .54,
           shore * altitude, bank * (1 - i * .12), side, opacity * strength)
       }
     }
+    // 晴天透过低云仍能看见日轮。厚云按云量遮光，山体和屋檐再挡住地平线。
+    if (!position.night) orb(ctx, position, radius * (1 + .28 * twilight), twilight)
   }
 }

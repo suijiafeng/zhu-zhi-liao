@@ -1,16 +1,17 @@
 import { clamp } from '../utils.js'
-import { createSky } from './sky.js'
+import { environmentAt } from '../environment.js'
+import { createSky, celestialPosition } from './sky.js'
+import { drawHaze, drawWeather } from './weather.js'
 import { drawVillage, drawWillows } from './village.js'
 import { drawRiver } from './river.js'
 import { drawDock } from './dock.js'
 import { drawCanopy, drawFallingLeaves } from './canopy.js'
 
-function swallow(ctx, wing, night) {
-  const ink = night ? '#13213b' : '#263f50'
+function swallow(ctx, wing) {
   ctx.lineJoin = 'round'
-  ctx.strokeStyle = night ? '#e0c598' : '#ebfff3'
+  ctx.strokeStyle = '#ebfff3'
   ctx.lineWidth = .8
-  ctx.fillStyle = ink
+  ctx.fillStyle = '#263f50'
   // 远翼略晚收拢，翼尖比翼根多弯一段。
   for (const side of [-1, 1]) {
     const lift = wing * (side === 1 ? 19 : 13) - 3
@@ -41,7 +42,11 @@ function swallow(ctx, wing, night) {
   ctx.fillRect(-12, .5, 3, 2.2)
 }
 
-function swallows(ctx, w, h, t, night) {
+function swallows(ctx, scene, t) {
+  const { w, h, darkness, rain, season, nextSeason, seasonMix } = scene
+  const warmth = season === 'winter' ? seasonMix : nextSeason === 'winter' ? 1 - seasonMix : 1
+  const visible = warmth * (1 - darkness) * (1 - rain)
+  if (visible < .01) return
   const portrait = h > w
   const journey = (t / 18 + .23) % 1
   for (let i = 0; i < 4; i++) {
@@ -56,8 +61,8 @@ function swallows(ctx, w, h, t, night) {
     ctx.translate(x, y)
     ctx.rotate(-.19 * Math.cos(p * 6.3))
     ctx.scale(scale, scale)
-    ctx.globalAlpha = Math.min(1, p * 7, (1 - p) * 7)
-    swallow(ctx, -.57 + flap * .97 * Math.cos(phase), night)
+    ctx.globalAlpha = visible * Math.min(1, p * 7, (1 - p) * 7)
+    swallow(ctx, -.57 + flap * .97 * Math.cos(phase))
     ctx.restore()
   }
 }
@@ -77,7 +82,36 @@ function villageLayer(ctx, scene) {
   return () => ctx.drawImage(layer, 0, top, w, shore - top)
 }
 
-export function createWaterside(ctx, night) {
+// 昼夜交接时叠绘两张岸景，换季只发生在深夜，同一时刻至多保留两张。
+function villagePainter(ctx, scene) {
+  const cache = new Map()
+  function paint(season, night) {
+    const key = season + (night ? '-night' : '-day')
+    let layer = cache.get(key)
+    if (layer) {
+      // 让刚用过的那张留到下一帧，换季时先淘汰白天的岸景。
+      cache.delete(key)
+    } else {
+      if (cache.size === 2) cache.delete(cache.keys().next().value)
+      layer = villageLayer(ctx, { ...scene, season, night })
+    }
+    cache.set(key, layer)
+    layer()
+  }
+  return () => {
+    const { season, nextSeason, darkness, seasonMix } = scene
+    paint(season, darkness === 1)
+    const fade = seasonMix || darkness
+    if (fade > 0 && fade < 1) {
+      ctx.save()
+      ctx.globalAlpha = fade
+      paint(seasonMix ? nextSeason : season, true)
+      ctx.restore()
+    }
+  }
+}
+
+export function createWaterside(ctx) {
   const { width, height } = ctx.canvas
   const unit = Math.min(width / 850, height / 1000)
   const w = width / unit
@@ -85,13 +119,14 @@ export function createWaterside(ctx, night) {
   // 长屏上给主匾下方的屋檐留出位置，旋转屏幕时保持同一条水岸。
   const shore = Math.round(h * (.766 + .055 * clamp(h / w - 1, 0, 1)))
   ctx.setTransform(unit, 0, 0, unit, 0, 0)
-  const scene = { w, h, shore, night }
+  const scene = { w, h, shore }
   const sky = createSky(ctx, scene)
-  const village = villageLayer(ctx, scene)
+  const village = villagePainter(ctx, scene)
   return (t, game) => {
     const mod = game?.mod
-    const rain = mod?.particle?.kind === 'rain'
-    const storm = mod?.id === 'wind' || mod?.thunder || rain
+    Object.assign(scene, game?.environment ?? environmentAt(t))
+    scene.sun = celestialPosition(scene)
+    const { windStrength } = scene
     const gust = game?.event?.type === 'gust' ? game.event.t : 0
     // 一阵风从左岸传向右岸，起风和回弹都留出过渡时间。
     const wind = x => {
@@ -99,16 +134,18 @@ export function createWaterside(ctx, night) {
       const sway = .36 * Math.sin(phase * 1.6) + .21 * Math.sin(phase * 2.74 + 1) + .09 * Math.cos(phase * 4.3)
       const age = 150 - gust - x / w * 22
       const rush = clamp(Math.min(age / 13, (82 - age) / 29), 0, 1)
-      return clamp((storm ? .36 + sway * 1.28 : .1 + sway) + rush * .94, -1, 1)
+      return clamp(.05 + windStrength * .4 + sway * (.85 + .65 * windStrength) + rush * .94, -1, 1)
     }
     const alert = game?.flight ? 1 : Math.min(1, (game?.speed ?? 0) / .35)
     sky(t, mod)
-    swallows(ctx, w, h, t, night)
+    swallows(ctx, scene, t)
     village()
+    drawHaze(ctx, scene, t)
     drawWillows(ctx, scene, t, wind)
-    drawRiver(ctx, scene, t, wind, rain, mod?.id)
+    drawRiver(ctx, scene, t, wind, mod?.id)
     drawFallingLeaves(ctx, scene, t, wind)
     drawDock(ctx, scene, t, wind, alert)
     drawCanopy(ctx, scene, t, wind)
+    drawWeather(ctx, scene, t)
   }
 }

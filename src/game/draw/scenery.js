@@ -3,7 +3,8 @@ import { clamp, visualRand } from '../utils.js'
 import { roundRect } from './paths.js'
 
 export function drawBackground(ctx, S, W, H, illustrated) {
-  if (illustrated && !S.mod?.bg && !S.fever) return
+  // 水乡画布已有实时天光和月亮，前景只叠加狂欢反馈。
+  if (illustrated && !S.fever) return
   const dark = !!S.mod?.dark
   const bg = S.mod?.bg
   const feverT = S.fever > 0 ? 0.5 + 0.5 * Math.sin(S.tick * 0.2) : 0
@@ -36,12 +37,13 @@ export function drawBackground(ctx, S, W, H, illustrated) {
   ctx.save()
   if (illustrated) {
     // Keep the lanterns and the village visible through weather and fever tints.
-    ctx.globalAlpha = S.fever > 0 ? .17 : S.mod.bg2 ? .2 + .55 * prog : dark ? .12 : .24
+    ctx.globalAlpha = .17
   }
   ctx.fillStyle = g
   ctx.fillRect(0, 0, W, H)
   ctx.restore()
-  if (!illustrated) drawMarketDepth(ctx, S, W, H)
+  if (illustrated) return
+  drawMarketDepth(ctx, S, W, H)
 
   if (S.mod?.stars && S.fever <= 0) {
     for (let i = 0; i < 24; i++) {
@@ -52,8 +54,8 @@ export function drawBackground(ctx, S, W, H, illustrated) {
     }
   }
   if (S.mod?.moon && S.fever <= 0) {
-    const mx = illustrated ? W * .78 : W - 76
-    const my = illustrated ? H * .18 : 64
+    const mx = W - 76
+    const my = 64
     const halo = ctx.createRadialGradient(mx, my, 6, mx, my, 46)
     halo.addColorStop(0, 'rgba(255,244,214,0.35)')
     halo.addColorStop(1, 'rgba(255,244,214,0)')
@@ -72,7 +74,6 @@ export function drawBackground(ctx, S, W, H, illustrated) {
     ctx.fill()
   }
 
-  if (illustrated) return
   const lanternOffset = S.mode === 'practice' ? (W / H < .7 ? 106 : 64) : S.mode === 'leisure' ? 44 : 28
   ctx.save()
   ctx.translate(0, lanternOffset)
@@ -300,9 +301,11 @@ export function stepScenery(S, W, H) {
 
 }
 
-export function drawScenery(ctx, S, W, H) {
+export function drawScenery(ctx, S, illustrated) {
   const p = S.mod?.particle
   if (!p) return
+  // 雨、雾、萤火和落叶由水乡层随时节绘制，旧粒子只在画布不可用时兜底。
+  if (illustrated && p.kind !== 'confetti' && !(p.kind === 'spark' && S.environment.rain > .5)) return
   const col = p.color || '255,255,255'
   S.scenery.forEach((s) => {
     if (s.kind === 'rain') {

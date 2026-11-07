@@ -5,7 +5,6 @@ import { breakThreshold, inZone, isQuietForNap, isScaringCat } from '../physics.
 import { clamp } from '../utils.js'
 import { swingAxes } from '../swing.js'
 import { rodPose } from '../rod.js'
-import { isNightScene } from './lighting.js'
 
 const TAU = Math.PI * 2
 const display = '"Kaiti SC", STKaiti, KaiTi, "Songti SC", serif'
@@ -85,7 +84,7 @@ export function drawOrbit(ctx, S) {
   const tick = S.reducedMotion ? 0 : S.tick
   const aura = orbitColor(S, danger)
   const intensity = clamp(S.speed / .14, 0, 1) * (S.pinched ? .15 : 1)
-  const night = isNightScene(S.mod)
+  const night = S.environment.night
   ctx.save()
   ctx.translate(cx, cy)
   ctx.lineCap = 'round'

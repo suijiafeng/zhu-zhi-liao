@@ -7,7 +7,7 @@ import { createGameState, resetRound, tryFly } from '../game/state.js'
 import { catchStage, tryCatch } from '../game/flight.js'
 import { createEventHelpers } from '../game/events.js'
 import { drawFrame } from '../game/draw/scene.js'
-import { isNightScene } from '../game/draw/lighting.js'
+import { describeEnvironment } from '../game/environment.js'
 import { classicHud } from '../game/modes/classic.js'
 import { endlessHud } from '../game/modes/endless.js'
 import { practiceHud } from '../game/modes/practice.js'
@@ -30,7 +30,7 @@ import './gamePaper.css'
 
 function readHud(S) {
   if (S.practice) return practiceHud(S)
-  if (S.leisure) return { mode: 'leisure' }
+  if (S.leisure) return { mode: 'leisure', scene: describeEnvironment(S.environment) }
   return S.mode === 'classic' ? classicHud(S) : endlessHud(S)
 }
 
@@ -62,7 +62,6 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   const [phase, setPhase] = useState(S.practice || S.leisure ? 'playing' : 'ready')
   const [hud, setHud] = useState(() => readHud(S))
   const [result, setResult] = useState(null)
-  const isNight = isNightScene(S.mod)
 
   // Stop pending input and animation callbacks immediately, before React commits.
   const currentPhase = useRef(phase)
@@ -164,6 +163,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     }
 
     const clock = createClock(performance.now(), cutoff => discardSkippedSpin(S, cutoff))
+    let lastScene = S.leisure && describeEnvironment(S.environment)
     let raf
     const tick = (timestamp) => {
       const previousStep = S.practice?.step
@@ -191,6 +191,12 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
       const changed = score !== S.score || combo !== S.combo || charged !== (S.flyCharge >= 100)
       if (changed || previousStep !== S.practice?.step || previousCatch !== catchStage(S)) {
         flushSync(() => setHud(readHud(S)))
+      } else if (S.leisure && S.tick % 12 === 0) {
+        const scene = describeEnvironment(S.environment)
+        if (scene !== lastScene) {
+          lastScene = scene
+          setHud(readHud(S))
+        }
       } else if (!S.leisure && (S.tick % 6 === 0 || wasPinching)) {
         setHud(readHud(S))
       }
@@ -218,8 +224,8 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }, [phase])
 
   return (
-    <div className={`game-shell ${isNight ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}>
-      <Landscape night={isNight} readyRef={landscapeReady} game={S} active={phase === 'playing' || phase === 'ready'} />
+    <div className={`game-shell ${S.environment.night ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}>
+      <Landscape readyRef={landscapeReady} game={S} active={phase === 'playing' || phase === 'ready'} />
       <div className="playfield" ref={wrapRef}>
         <canvas
           ref={canvasRef}
@@ -237,7 +243,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
             <div className="play-bar">
               {S.practice ? <PracticeHud hud={hud} /> : S.leisure ? (
                 <header className="leisure-header">
-                  <div className="leisure-heading"><strong>闲甩</strong><span>{S.mod.name}</span></div>
+                  <div className="leisure-heading"><strong>闲甩</strong><span>{hud.scene}</span></div>
                 </header>
               ) : <Hud hud={hud} best={best} />}
               <div className="play-tools">
@@ -257,6 +263,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
         )}
         {phase === 'paused' && (
           <PauseMenu mode={mode} hud={hud} onResume={resume} onRestart={start} onBack={onBack}
+            scene={describeEnvironment(S.environment)} modName={S.mod.name}
             soundOn={soundOn} onToggleSound={onToggleSound} />
         )}
         {phase === 'unavailable' && (
