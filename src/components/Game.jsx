@@ -81,7 +81,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
     }
   }
 
-  const { canvasRef, wrapRef, landscapeReady } = useGameCanvas(S, changePhase)
+  const { canvasRef, wrapRef, chromeRef, landscapeReady } = useGameCanvas(S, changePhase)
   const { pinched, holdPinch, releasePinch, releaseInputs, canvasEvents } = useGameInput({
     S, canvasRef, phase, currentPhase, motionPermission, onFly: doFly, onEscape,
   })
@@ -242,7 +242,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
           {...canvasEvents}
         />
       </div>
-      <div className="ui-chrome" onKeyDown={keepDialogFocus}>
+      <div className="ui-chrome" ref={chromeRef} onKeyDown={keepDialogFocus}>
         {phase === 'playing' && (
           <>
             <div className="play-bar">

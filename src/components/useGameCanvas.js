@@ -5,6 +5,7 @@ import { drawFrame } from '../game/draw/scene.js'
 export function useGameCanvas(S, changePhase) {
   const canvasRef = useRef(null)
   const wrapRef = useRef(null)
+  const chromeRef = useRef(null)
   const landscapeReady = useRef(false)
 
   useEffect(() => {
@@ -24,6 +25,12 @@ export function useGameCanvas(S, changePhase) {
       if (!vw || !vh || size === previousSize) return
       previousSize = size
       const layout = updateLayout(S, vw, vh)
+      // 画布使用设计坐标，文字按钮使用 CSS 像素，两者共用弧线的端点和中线。
+      const chrome = chromeRef.current
+      const unit = vh / layout.h
+      const bottomInset = chrome.clientHeight - wrap.offsetTop - vh
+      chrome.style.setProperty('--gauge-half', `${layout.gaugeWidth * unit / 2}px`)
+      chrome.style.setProperty('--gauge-bottom', `${layout.gaugeBottom * unit + bottomInset}px`)
       const scale = Math.min(dpr, 4096 / Math.max(vw, vh), Math.sqrt(8_000_000 / (vw * vh)))
       canvas.width = Math.max(1, Math.floor(vw * scale))
       canvas.height = Math.max(1, Math.floor(vh * scale))
@@ -42,5 +49,5 @@ export function useGameCanvas(S, changePhase) {
     }
   }, [])
 
-  return { canvasRef, wrapRef, landscapeReady }
+  return { canvasRef, wrapRef, chromeRef, landscapeReady }
 }

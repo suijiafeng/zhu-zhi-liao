@@ -13,9 +13,9 @@ function drawArc(ctx, S, width, leisure) {
   const stage = catchStage(S)
   const pointer = stage ? 1 - (S.caughtAt || S.flight) / FLIGHT_TICKS
     : leisure ? (S.pinched ? 0 : S.speed / limit) : S.speed / .5
-  const rise = width * .085
+  const rise = width * .11
   const x = p => width * (p - .5)
-  const y = p => rise * ((2 * p - 1) ** 2 - .4)
+  const y = p => rise * ((2 * p - 1) ** 2 - .48)
   function segment(from, to, color, weight) {
     if (to <= from) return
     const mid = (from + to) / 2
@@ -30,34 +30,39 @@ function drawArc(ctx, S, width, leisure) {
   ctx.lineCap = 'round'
   ctx.shadowColor = '#07354088'
   ctx.shadowBlur = 4
-  segment(0, 1, '#ecffff88', 4)
+  segment(0, 1, '#e8fffe99', 2)
   if (stage) {
     const green = 1 - CATCH_TICKS / FLIGHT_TICKS
     const gold = 1 - GOLD_TICKS / FLIGHT_TICKS
-    segment(green, gold, stage === 'green' ? '#ccffcf' : '#73dfab', 8)
-    segment(gold, 1, stage === 'gold' ? '#fffaad' : '#ffc956', 8)
+    segment(green, gold, stage === 'green' ? '#ccffcf' : '#73dfab', 5)
+    segment(gold, 1, stage === 'gold' ? '#fffaad' : '#ffc956', 5)
   } else if (leisure) {
-    segment(0, clamp(pointer, 0, 1), S.leisure.armed ? '#ffdb82' : '#a4f7d1', 6)
+    segment(0, clamp(pointer, 0, 1), S.leisure.armed ? '#ffdb82' : '#a4f7d1', 4)
   } else {
     const { lo, hi } = zoneBounds(S)
     const cat = S.event?.type === 'cat' && S.event.stage === 'stalk'
     const practiceOrange = S.practice?.step === 2 && !S.practice.faster
     if (cat || practiceOrange) {
       const start = cat ? CAT_SCARE_LO : S.zone.hi + .035
-      segment(start / .5, limit / .5, isScaringCat(S) ? '#ffca60' : '#ff9d36', 8)
+      segment(start / .5, limit / .5, isScaringCat(S) ? '#ffca60' : '#ff9d36', 5)
     }
-    segment(limit / .5, 1, S.speed > limit ? '#ff6e51' : '#ffac88', 4)
-    segment(lo / .5, hi / .5, inZone(S) && !S.pinched ? '#acf5c0' : '#66e7aa', 7)
+    segment(limit / .5, 1, S.speed > limit ? '#ff6e51' : '#ffab7b', 2.8)
+    segment(lo / .5, hi / .5, inZone(S) && !S.pinched ? '#bcffda' : '#9df4c8', 4.5)
   }
 
+  function bead(p, radius, color) {
+    ctx.beginPath()
+    ctx.arc(x(p), y(p), radius, 0, Math.PI * 2)
+    ctx.fillStyle = color
+    ctx.fill()
+  }
+  bead(0, 2.6, '#fffcf2')
+  bead(1, 2.6, '#fffcf2')
   const pos = clamp(pointer, 0, 1)
-  ctx.beginPath()
-  ctx.arc(x(pos), y(pos), 7.5, 0, Math.PI * 2)
-  ctx.fillStyle = '#fffadd'
-  ctx.fill()
-  ctx.strokeStyle = '#286961'
-  ctx.lineWidth = 1.6
-  ctx.stroke()
+  ctx.shadowBlur = 0
+  bead(pos, 11, '#fff6be47')
+  bead(pos, 6.5, '#ffe299')
+  bead(pos, 4, '#fffdf5')
 }
 
 function eventHint(S) {
@@ -109,7 +114,7 @@ function speedHint(S) {
     return [S.pinched ? '按住别松' : '现在按住掐线']
   }
   if (S.pinched) return [S.practice ? '先松开掐线' : '掐线中']
-  if (S.flyCharge >= 100 && S.practice) return ['点左下角蝉翼放飞']
+  if (S.flyCharge >= 100 && S.practice) return ['点「放飞」']
   if (S.practice?.step === 0) return ['慢慢甩']
   if (S.practice?.step === 2 && !S.practice.faster) return ['再快一点']
   if (inZone(S)) {
@@ -122,7 +127,7 @@ function speedHint(S) {
 }
 
 function gauge(ctx, S, x, y, hint, leisure = false) {
-  const width = Math.min(S.layout.w * .39, 250)
+  const width = S.layout.gaugeWidth
   ctx.save()
   ctx.translate(x, y)
   drawArc(ctx, S, width, leisure)
@@ -140,15 +145,15 @@ function gauge(ctx, S, x, y, hint, leisure = false) {
   ctx.fillText(message, x, y - 28, width + 12)
   if (progress != null) {
     ctx.fillStyle = '#143f4888'
-    ctx.fillRect(x - 50, y - 17, 100, 3)
+    ctx.fillRect(x - 50, y - 44, 100, 3)
     ctx.fillStyle = color
-    ctx.fillRect(x - 50, y - 17, 100 * clamp(progress, 0, 1), 3)
+    ctx.fillRect(x - 50, y - 44, 100 * clamp(progress, 0, 1), 3)
   }
   ctx.restore()
 }
 
 export function drawSpeedGauge(ctx, S, H, CX) {
-  gauge(ctx, S, CX, H - Math.max(64, H * .0725), speedHint(S))
+  gauge(ctx, S, CX, H - S.layout.gaugeBottom, speedHint(S))
 }
 
 export function drawLeisureGauge(ctx, S, CX, H) {
@@ -159,5 +164,5 @@ export function drawLeisureGauge(ctx, S, CX, H) {
     : S.leisure?.armed ? '停一停，听树梢'
     : isLeisureSinging(S) ? '竹蝉在唱'
     : '慢慢画圈'
-  gauge(ctx, S, CX, H - Math.max(65, H * .0725), [message], true)
+  gauge(ctx, S, CX, H - Math.max(65, S.layout.gaugeBottom), [message], true)
 }

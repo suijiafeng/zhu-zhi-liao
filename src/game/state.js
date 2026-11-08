@@ -23,6 +23,8 @@ function makeLayout(w, h) {
   const hangLength = Math.min(orbitX * 1.08, (h - 228 - cy - toyWidth * .36) / .95)
   return {
     w, h, cx: w / 2, cy, hangLength, toyWidth,
+    gaugeWidth: Math.min(w * .45, 232),
+    gaugeBottom: Math.max(64, h * .0725),
     radius: Math.min(DESIGN_W, w, h) * .3,
     orbitX, orbitY: Math.min(h * .135, orbitX * .76),
   }

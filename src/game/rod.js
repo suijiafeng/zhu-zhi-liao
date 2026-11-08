@@ -28,10 +28,10 @@ export function stepHand(S) {
 // 握柄固定，由铜环位置反求杆身投影的长度和倾角。竹身弯曲的部分
 // 也计入端点，确保缠线、节拍圈和绳头落在同一个位置。
 export function rodPose(S) {
-  // 窄屏从右侧握竿，留出右下掐线键。宽屏从下方入画，避开速度弧。
+  // 窄屏从右侧握竿，宽屏从下方入画，避开速度弧右端的掐线键。
   const { w, h, cy } = S.layout
   const fromSide = w / h < 1.4
-  const baseX = fromSide ? .354 * w : .335 * h
+  const baseX = fromSide ? .354 * w : .46 * h
   const baseY = (fromSide ? .698 : .885) * h - cy
   const gripScale = fromSide ? Math.min(w * .00075, .4) : h * .00074
   const restLength = Math.hypot(baseX, baseY)
