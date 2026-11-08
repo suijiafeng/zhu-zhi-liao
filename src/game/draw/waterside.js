@@ -136,6 +136,9 @@ export function createWaterside(ctx, view) {
     const mod = game?.mod
     Object.assign(scene, game?.environment ?? homeEnvironment(t))
     scene.quiet = view?.quiet ?? (!!game && game.mode !== 'leisure')
+    scene.titleScreen = !game
+    if (!game) view?.light?.(scene.darkness)
+    if (!game && scene.skyEvent === 'rainbow') scene.detailAlpha *= .25
     scene.sun = celestialPosition(scene)
     scene.motion = projectReactions(game, t, scene, view)
     const { windStrength } = scene

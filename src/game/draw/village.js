@@ -345,7 +345,8 @@ export function drawVillage(ctx, scene) {
   ctx.rect(0, -shore / scale, width, shore / scale)
   ctx.clip()
   hills(ctx, width, style, random)
-  pagoda(ctx, width * .82, style)
+  // 竖屏让远塔靠近桥头，避开右侧的握竿手。
+  pagoda(ctx, width * (w < scene.h * .85 ? .67 : .82), style)
   bank(ctx, width, 1, style, random)
   bank(ctx, width, -1, style, random)
   ctx.translate(width * .6, 0)

@@ -50,6 +50,10 @@ button:focus-visible, summary:focus-visible {
 }
 .landscape-art { width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .playfield { top: var(--safe-top); bottom: var(--safe-bottom); }
+/* 横屏时握竿的手从下方入画，袖口延伸到屏幕底边。 */
+@media (min-aspect-ratio: 7/5) {
+  .playfield { bottom: 0; }
+}
 .game-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .game-canvas:active { cursor: grabbing; }
 .ui-chrome { pointer-events: none; z-index: 2; }

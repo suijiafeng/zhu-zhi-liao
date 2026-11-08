@@ -3,7 +3,7 @@ import { createWaterside } from '../game/draw/waterside.js'
 
 const FRAME_MS = 1000 / 24
 
-export default function Landscape({ readyRef, fieldRef, game, active = true }) {
+export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && game.mode !== 'leisure', active = true }) {
   const layer = useRef(null)
   const paint = useRef(null)
   const time = useRef(0)
@@ -12,7 +12,16 @@ export default function Landscape({ readyRef, fieldRef, game, active = true }) {
     const canvas = layer.current
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
-    const view = { top: 0, height: 1, quiet: !!game && game.mode !== 'leisure' }
+    const view = { top: 0, height: 1, quiet }
+    if (!game) {
+      let last
+      view.light = darkness => {
+        const shade = Math.round(darkness * 40) / 40
+        if (last === shade) return
+        canvas.parentElement.style.setProperty('--shade', shade)
+        last = shade
+      }
+    }
     function resize() {
       const { clientWidth: w, clientHeight: h } = canvas
       if (!w || !h) return
@@ -43,7 +52,7 @@ export default function Landscape({ readyRef, fieldRef, game, active = true }) {
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [game, game?.environment, readyRef, fieldRef])
+  }, [game, game?.environment, readyRef, fieldRef, quiet])
 
   useEffect(() => {
     if (!active) return

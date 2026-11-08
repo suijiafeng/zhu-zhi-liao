@@ -28,9 +28,13 @@ export function stepHand(S) {
 // 握柄固定，由铜环位置反求杆身投影的长度和倾角。竹身弯曲的部分
 // 也计入端点，确保缠线、节拍圈和绳头落在同一个位置。
 export function rodPose(S) {
-  const restLength = Math.min(335, (S.layout.h - S.layout.cy) * .78)
-  const baseX = -restLength * Math.sin(REST_ANGLE)
-  const baseY = restLength * Math.cos(REST_ANGLE)
+  // 窄屏从右侧握竿，留出右下掐线键。宽屏从下方入画，避开速度弧。
+  const { w, h, cy } = S.layout
+  const fromSide = w / h < 1.4
+  const baseX = fromSide ? .354 * w : .335 * h
+  const baseY = (fromSide ? .698 : .885) * h - cy
+  const gripScale = fromSide ? Math.min(w * .00075, .4) : h * .00074
+  const restLength = Math.hypot(baseX, baseY)
   const bend = S.reducedMotion ? 0 : S.swing?.bend ?? 0
   const flex = .26 * bend
   const sway = bend * (1 - .84 * (S.hand?.hold ?? 0))
@@ -40,5 +44,5 @@ export function rodPose(S) {
   const x = eye.x - baseX, y = baseY - eye.y
   const reach = Math.sqrt(x * x + y * y - flex * flex)
   const angle = Math.atan2(x, y) - Math.atan2(flex, reach)
-  return { restLength, length: reach - 8, baseX, baseY, angle, flex, eye, dx, dy }
+  return { gripScale, restLength, length: reach - 8, baseX, baseY, angle, flex, eye, dx, dy }
 }

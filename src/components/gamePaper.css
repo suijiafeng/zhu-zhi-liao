@@ -21,17 +21,19 @@
   pointer-events: none;
 }
 
-.play-tools { position: absolute; right: 0; pointer-events: auto; }
-.play-tools .round-btn {
-  width: var(--tool-size);
-  height: var(--tool-size);
-  background: #1544561a;
-  border: 1px solid #ffffffa6;
-  color: inherit;
-  box-shadow: none;
+.play-exit {
+  position: absolute;
+  right: 0;
+  min-width: max(44px, var(--tool-size));
+  min-height: max(44px, var(--tool-size));
+  font: 500 clamp(15px, 2.4vmin, 20px)/1 var(--font-body);
+  letter-spacing: .08em;
+  text-shadow: 0 1px 4px #0c405699;
+  pointer-events: auto;
 }
-.play-tools .round-btn svg { width: 54%; filter: none; }
-.play-tools .round-btn path { stroke-width: 2.8; }
+.play-exit:active { opacity: .7; }
+.exit-card { max-width: 360px; }
+.exit-card p { margin-top: 8px; }
 
 .hud {
   position: relative;

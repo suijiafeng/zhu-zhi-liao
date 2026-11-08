@@ -1,9 +1,24 @@
 import { BEAT_TICKS } from '../constants.js'
 import { inZone } from '../physics.js'
 import { rodPose } from '../rod.js'
+import { GRIP, GRIP_ANGLE } from '../grip.js'
 import { roundRect } from './paths.js'
 
 const TAU = Math.PI * 2
+const hand = typeof Image === 'function' ? new Image() : null
+if (hand) hand.src = new URL('../../assets/hand.webp', import.meta.url).href
+
+// 从拇指上方裁开，余下的杆身由 shaft 按实时弯曲量绘制。
+const cut = 755
+function drawGrip(ctx, scale, darkness) {
+  ctx.save()
+  ctx.scale(-scale, scale)
+  ctx.rotate(-GRIP_ANGLE)
+  if (darkness > 0) ctx.filter = `brightness(${1 - .22 * darkness}) saturate(${1 - .16 * darkness})`
+  const w = hand.naturalWidth, h = hand.naturalHeight - cut
+  ctx.drawImage(hand, 0, cut, w, h, -GRIP.x, cut - GRIP.y, w, h)
+  ctx.restore()
+}
 
 function eyeletBeat(ctx, S) {
   if ((S.mode !== 'classic' && S.mode !== 'endless') || S.broken || S.flight) return
@@ -106,20 +121,29 @@ function shaft(ctx, end, restEnd, flex) {
 
 export function drawBamboo(ctx, S) {
   ctx.save()
-  const { length, restLength, baseX, baseY, angle, flex } = rodPose(S)
-  const end = length - 19
+  const { length, restLength, baseX, baseY, angle, flex, gripScale } = rodPose(S)
+  const held = hand?.complete && hand.naturalWidth
+  const handle = held ? (GRIP.y - cut) * gripScale : 19
+  const end = length - handle
   ctx.translate(baseX, baseY)
   ctx.rotate(angle)
+  if (held) drawGrip(ctx, gripScale, S.environment.darkness)
   ctx.translate(0, -length)
-  shaft(ctx, end, restLength - 19, flex)
+  ctx.save()
+  const width = held ? 2.15 * gripScale : 1
+  ctx.scale(width, 1)
+  shaft(ctx, end, restLength - handle, flex / width)
+  ctx.restore()
 
   const red = finish(ctx, 8, ['#751609', '#cd321b', '#ff7244', '#bc210c', '#70160e', '#d53714'])
   ctx.fillStyle = red
   ctx.lineWidth = 1.2
   ctx.strokeStyle = '#661a09'
-  roundRect(ctx, -8, length - 22, 16, 23, 4)
-  ctx.fill()
-  ctx.stroke()
+  if (!held) {
+    roundRect(ctx, -8, length - 22, 16, 23, 4)
+    ctx.fill()
+    ctx.stroke()
+  }
   // 杆梢缠线和节拍光圈跟着铜环一起走。
   ctx.translate(flex, -8)
   ctx.rotate(Math.atan(2 * flex / (end + 8)))

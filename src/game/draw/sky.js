@@ -24,16 +24,19 @@ function smooth(value) {
 
 // 日月从东岸升起，隔十二小时从对岸落下。河面使用同一组坐标和可见度。
 const phaseOffset = { crescent: 8, half: 6, gibbous: 3, full: 0 }
-export function celestialPosition({ w, shore, hour, cloudCover, moonPhase, waning = hour < 6 }) {
+export function celestialPosition({ w, shore, hour, cloudCover, moonPhase, titleScreen, waning = hour < 6 }) {
   const night = hour < 6 || hour >= 18
   // 薄月靠近日出或日落的一侧。越过地平线后淡出，不折回天顶。
   const offset = night ? (phaseOffset[moonPhase] ?? 0) * (waning ? -1 : 1) : 0
   const arc = ((hour + 6) % 12 + offset) * Math.PI / 12
   const altitude = Math.sin(arc)
   const horizon = night ? Math.min(hour < 6 ? 6 - hour : hour - 18, 1) : 1
+  const spread = titleScreen ? .425 : night ? .36 : sunSpan
+  // 让中天的日月从题字上方掠过，东西两侧的水面倒影仍与日月对齐。
+  const height = titleScreen ? .84 * altitude * (1 + .4 * (1 - altitude ** 2)) : .79 * altitude
   return {
-    x: w * (.5 - (night ? .36 : sunSpan) * Math.cos(arc)),
-    y: shore * (.94 - .79 * altitude),
+    x: w * (.5 - spread * Math.cos(arc)),
+    y: shore * (.94 - height),
     night,
     visibility: night && moonPhase === 'new' ? 0
       : smooth(horizon) * smooth(altitude / .31) * (1 - smooth((cloudCover - .2) / .74)),

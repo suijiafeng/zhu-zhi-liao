@@ -16,7 +16,6 @@ import { createClock, discardSkippedSpin } from '../game/clock.js'
 import { canShakeToFly, requiresMotionPermission } from '../game/motion.js'
 import { stepGame } from '../game/simulation.js'
 import Landscape from './Landscape.jsx'
-import { Icon } from './Icon.jsx'
 import Hud from './Hud.jsx'
 import PracticeHud, { PracticeComplete } from './PracticeHud.jsx'
 import PinchButton from './PinchButton.jsx'
@@ -89,20 +88,30 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
 
   function onEscape() {
     if (phase === 'playing') pause()
-    else if (phase === 'paused') resume()
+    else if (phase === 'paused' || phase === 'exiting') resume()
     else if (phase === 'ready') onBack()
   }
 
-  function pause() {
+  function suspend(nextPhase) {
     if (currentPhase.current !== 'playing') return
-    changePhase('paused')
+    changePhase(nextPhase)
     releaseInputs()
     stopSound(S)
     setHud(readHud(S))
   }
 
+  function pause() {
+    suspend('paused')
+  }
+
+  function requestExit() {
+    if (S.leisure) onBack()
+    else suspend('exiting')
+  }
+
   function resume() {
-    if (currentPhase.current !== 'paused' || document.hidden) return
+    const current = currentPhase.current
+    if ((current !== 'paused' && current !== 'exiting') || document.hidden) return
     unlockAudio()
     changePhase('playing')
   }
@@ -242,12 +251,8 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
                   <div className="leisure-heading"><strong>闲甩</strong><span>{hud.scene}</span></div>
                 </header>
               ) : <Hud hud={hud} />}
-              <div className="play-tools">
-                <button type="button" className="round-btn" aria-label="暂停" title="暂停（Esc）"
-                  aria-keyshortcuts="Escape" onClick={pause}>
-                  <Icon name="pause" />
-                </button>
-              </div>
+              <button type="button" className="play-exit" onClick={requestExit}
+                aria-haspopup={S.leisure ? undefined : 'dialog'}>退出</button>
             </div>
             <PinchButton held={pinched} practice={S.practice && hud.step === 3 ? hud : undefined}
               onDown={holdPinch} onUp={releasePinch} />
@@ -256,6 +261,18 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
                 catchStage={hud.catchStage} catchBonus={hud.catchBonus} />
             )}
           </>
+        )}
+        {phase === 'exiting' && (
+          <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="exit-title" aria-describedby="exit-note">
+            <div className="overlay-card exit-card">
+              <h2 id="exit-title">{S.practice ? '退出练习？' : '退出本局？'}</h2>
+              <p id="exit-note">{S.practice ? '下次练习将从第一步开始。' : '本局分数不会计入纪录。'}</p>
+              <div className="overlay-actions">
+                <button type="button" className="btn btn-primary" autoFocus onClick={resume}>取消</button>
+                <button type="button" className="btn btn-ghost" onClick={onBack}>确认退出</button>
+              </div>
+            </div>
+          </div>
         )}
         {phase === 'paused' && (
           <PauseMenu mode={mode} hud={hud} onResume={resume} onRestart={start} onBack={onBack}
