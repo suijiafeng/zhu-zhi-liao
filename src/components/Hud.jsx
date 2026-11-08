@@ -15,9 +15,9 @@ export default function Hud({ hud }) {
           </div>
         )}
         <div className="hud-rewards">
-          {hud.combo >= 2 && <span>{hud.combo} 连击</span>}
-          {hud.shield && <span>护盾</span>}
-          {hud.fever && <span>狂欢 {hud.feverSeconds}s</span>}
+          {hud.combo >= 2 && <span key={Math.floor(hud.combo / 6)}>{hud.combo} 连击</span>}
+          {hud.shield && <span className="hud-shield">护盾</span>}
+          {hud.fever && <span className="hud-fever">狂欢 {hud.feverSeconds}s</span>}
         </div>
       </div>
       <div className="hud-clock" role="timer" data-urgent={!endless && hud.time <= 10}

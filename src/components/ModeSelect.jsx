@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { unlockAudio } from '../audio/context.js'
 import { STAMPS } from '../game/stamps.js'
 import { MODS } from '../game/scenarios.js'
 import { readSeenMods } from '../game/seenScenarios.js'
 import { ROUND_TIME } from '../game/constants.js'
 import { Icon, LineIcon } from './Icon.jsx'
-import { Art, Panel } from './Silk.jsx'
+import { Panel } from './Silk.jsx'
 import Guide from './Guide.jsx'
 import StampWall from './StampWall.jsx'
 import ModCodex from './ModCodex.jsx'
@@ -13,10 +13,11 @@ import Landscape from './Landscape.jsx'
 import ToyPortrait from './ToyPortrait.jsx'
 import title from '../assets/title.webp'
 import './paperHome.css'
+import './collection.css'
 
 function HomeDialog({ className, label, close, children }) {
   const ref = useRef(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
     el.showModal()
     return () => el.close()
@@ -33,25 +34,50 @@ function HomeDialog({ className, label, close, children }) {
   )
 }
 
-function HomeMenu({ setPanel, play, soundOn, onToggleSound }) {
+function ClassicStart({ play }) {
   return (
-    <HomeDialog className="home-menu" label="游戏菜单" close={() => setPanel(null)}>
-      <button className="menu-close" aria-label="关闭菜单" onClick={() => setPanel(null)}><Icon name="close"/></button>
-      <div className="menu-rack">
-        <div className="mode-tags">
-          <button type="button" onClick={() => play('endless')}><Art name="fish"/><span>无尽模式</span></button>
-          <button type="button" onClick={() => play('leisure')}><Art name="boat"/><span>闲甩模式</span></button>
-          <button type="button" onClick={() => play('practice')}><Art name="target"/><span>练习模式</span></button>
-        </div>
-        <div className="menu-tools">
-          <button type="button" onClick={() => setPanel('stamps')}><Art name="book"/>我的图鉴</button>
-          <button type="button" onClick={() => setPanel('help')}><Art name="scroll"/>玩法说明</button>
-          <button type="button" aria-pressed={soundOn} onClick={onToggleSound}>
-            <Art name="bell"/>
-            <span>声音<b aria-hidden="true">{soundOn ? '开' : '关'}</b></span>
-          </button>
+    <button type="button" className="home-start" title={`经典模式，${ROUND_TIME} 秒`} onClick={() => play('classic')}>
+      <LineIcon name="classic"/>开始
+    </button>
+  )
+}
+
+function HomeMenu({ setPanel, play, soundOn, onToggleSound }) {
+  const close = () => setPanel(null)
+  const items = [
+    ['endless', '无尽模式', () => play('endless')],
+    ['leisure', '闲甩模式', () => play('leisure')],
+    ['practice', '练习模式', () => play('practice')],
+    ['book', '我的图鉴', () => setPanel('stamps')],
+    ['help', '玩法说明', () => setPanel('help')],
+    ['sound', '声音', onToggleSound],
+  ]
+  return (
+    <HomeDialog className="home-menu" label="游戏菜单" close={close}>
+      <button type="button" className="menu-close" aria-label="关闭菜单" onClick={close}><Icon name="close"/></button>
+      <div className="menu-tags">
+        {items.map(([icon, label, action], index) => {
+          const sound = icon === 'sound'
+          return (
+            <button key={icon} type="button" style={{ '--idx': index }}
+              aria-haspopup={icon === 'book' || icon === 'help' ? 'dialog' : undefined}
+              aria-pressed={sound ? soundOn : undefined} onClick={action}>
+              <i className="bead" aria-hidden="true"/>
+              {sound ? <Icon name={soundOn ? 'sound' : 'muted'}/> : <LineIcon name={icon}/>}
+              {label}
+              {sound && <span aria-hidden="true">{soundOn ? '开' : '关'}</span>}
+            </button>
+          )
+        })}
+        <div className="menu-tail" aria-hidden="true">
+          <i className="bead"/>
+          <svg viewBox="0 0 42 36" fill="currentColor">
+            <path d="M18 1Q18 22 2 28Q5 11 18 1M18 1Q26 19 40 19Q35 6 18 1M18 1Q16 23 25 35Q30 19 18 1"/>
+          </svg>
         </div>
       </div>
+      {/* showModal 会让弹窗外的按钮失去交互。 */}
+      <ClassicStart play={play}/>
     </HomeDialog>
   )
 }
@@ -81,6 +107,13 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   const [panel, setPanel] = useState(null)
   const [scenic, setScenic] = useState(false)
   const [seen] = useState(readSeenMods)
+  const menuButton = useRef(null)
+  const wasOpen = useRef(false)
+  useLayoutEffect(() => {
+    // 从挂签切换到图鉴或说明时，原来的触发按钮已被卸载。
+    if (!panel && wasOpen.current) menuButton.current.focus({ preventScroll: true })
+    wasOpen.current = !!panel
+  }, [panel])
   const play = mode => {
     if (mode === 'leisure' || mode === 'practice') unlockAudio()
     onSelect(mode)
@@ -100,10 +133,8 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
       <div className="home-layout">
         <h1 className="brand"><img draggable="false" src={title} alt="竹知了"/><span className="seal"><Icon name="cicada"/></span></h1>
         <ToyPortrait soundOn={soundOn}/>
-        <button type="button" className="home-start" title={`经典模式，${ROUND_TIME} 秒`} onClick={() => play('classic')}>
-          <LineIcon name="classic"/>开始
-        </button>
-        <button type="button" className="menu-toggle" aria-label="菜单" aria-haspopup="dialog"
+        {!panel && <ClassicStart play={play}/>}
+        <button ref={menuButton} type="button" className="menu-toggle" aria-label="菜单" aria-haspopup="dialog"
           aria-expanded={panel === 'menu'} onClick={() => setPanel('menu')}>
           <LineIcon name="menu"/>
         </button>

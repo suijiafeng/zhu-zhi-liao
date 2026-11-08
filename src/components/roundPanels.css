@@ -1,0 +1,280 @@
+/* 开局与结算固定签首和按钮，中间只有一个滚动区。 */
+.silk:is(.begin, .finish) .canvasCopy {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.silk .intro { flex: none; }
+.silk .actionCol { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.silk .story { min-height: 0; }
+.story:has(details[open]) {
+  padding-bottom: 10px;
+  mask-image: linear-gradient(black calc(100% - 14px), transparent);
+}
+.silk .scenario {
+  margin-top: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border-block: 1px solid var(--line);
+  padding: 15px 0;
+  gap: 12px;
+}
+.scenario h3 { font-size: 20px; letter-spacing: .04em; margin: 3px 0; }
+.scenario p { color: var(--soft); text-wrap: pretty; }
+.scenario .rate {
+  color: var(--accent);
+  font: 600 13px/1.2 var(--round);
+  text-align: center;
+  padding: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-radius: 16px 6px 16px 16px;
+  min-width: 62px;
+}
+.rate b { display: block; font: 600 18px/1.2 var(--digits); }
+.story ul { line-height: 1.53; padding: 0 0 0 1.4em; margin: 0 0 12px; color: var(--soft); }
+.story li + li { margin-top: 5px; }
+.story li::marker { color: var(--jade); }
+.silk .motion {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 11px 1px 0 0;
+}
+.motion b { font-size: 15px; }
+.motion p { font: 400 13px/1.5 var(--font-body); color: var(--soft); margin-top: 1px; }
+.motion button {
+  color: var(--jade);
+  font: 600 14px/1 var(--round);
+  padding: 11px 13px;
+  white-space: nowrap;
+  min-width: 64px;
+  text-align: center;
+  border-radius: 20px 7px 20px 20px;
+  border: 1px solid var(--kit);
+  min-height: 42px;
+}
+.motion.denied button { color: var(--accent); border-color: currentColor; }
+.motion button[aria-disabled=true] { border-color: transparent; background: var(--spot); cursor: default; scale: 1; }
+.motion.pending button { color: var(--soft); }
+
+/* 暂停、退出与练习完成 */
+.silk .figures {
+  display: flex;
+  justify-content: space-evenly;
+  margin: 20px 0 0;
+  border-block: 1px solid var(--line);
+  padding: 13px 0;
+  line-height: 1.2;
+}
+.figures > div { flex: 1; display: grid; gap: 4px; position: relative; }
+.figures > div + div::before {
+  content: "";
+  width: 1px;
+  height: 76%;
+  position: absolute;
+  left: 0;
+  top: 12%;
+  background: var(--line);
+}
+.figures span { font: 500 13px var(--round); letter-spacing: .04em; color: var(--soft); }
+.figures strong { font: 600 27px/1.2 var(--digits); font-variant-numeric: tabular-nums; }
+.figures em { font: 500 14px var(--round); margin-left: 3px; }
+.pause .note { font-size: 13px; color: var(--soft); margin-top: 16px; }
+.pause .task { margin: 18px 0 0; border-block: 1px solid var(--line); font: 600 16px/1.6 var(--round); padding: 12px 0; }
+.silk.confirm { width: min(calc(var(--space-x) - 26px), 84vw, 369px); }
+.confirm p { font-size: 15px; color: var(--soft); margin: 11px auto 25px; text-wrap: balance; }
+.silk.confirm h2 { padding-left: .5em; font-size: clamp(22px, 8cqw, 27px); }
+.silk.problem h2 { padding: 0; font-size: clamp(20px, 7.3cqw, 27px); }
+.complete .steps { margin-top: 21px; display: flex; position: relative; justify-content: space-between; }
+.steps::before { height: 1px; content: ""; background: var(--line); position: absolute; inset: 15px 7% auto; z-index: -1; }
+.steps div { width: 16%; display: grid; justify-items: center; gap: 5px; font-size: 13px; color: var(--soft); }
+.steps span {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  background: var(--action);
+  color: var(--actionText);
+  border-radius: 50%;
+  font: 600 16px var(--round);
+}
+
+/* 结算。用分数栏的实际宽度给单位和纪录印留出空间。 */
+.finish h2 { font-size: clamp(21px, 7.3cqw, 29px); }
+.finish .score {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0 10px;
+  flex-wrap: wrap;
+  color: var(--jade);
+  font: 600 clamp(32px, 13cqw, 50px)/1.3 var(--digits);
+}
+.score b {
+  --reserve: 28px;
+  font: inherit;
+  font-size: clamp(21px, calc((100cqw - var(--reserve)) / var(--places) * 1.6), 1em);
+  white-space: nowrap;
+}
+.score:has(.record) b { --reserve: 96px; }
+.score small { margin-left: 4px; font: 600 17px var(--round); }
+.score .record {
+  color: var(--accent);
+  border: 1.5px solid;
+  font: 700 14px/1.1 var(--display);
+  letter-spacing: 1px;
+  border-radius: 4px;
+  rotate: 5deg;
+  padding: 5px;
+  margin-block: 2px;
+}
+.finish .high { margin-top: 1px; }
+.finish .figures { padding: 11px 0; margin-top: 13px; }
+.finish .figures strong { font-size: 22px; }
+.finish details p, .finish .rest {
+  display: flex;
+  gap: 3px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+  color: var(--soft);
+}
+.winnings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 15px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.winnings .lineHead { white-space: nowrap; }
+.awards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.won { display: flex; align-items: center; gap: 5px; font: 500 clamp(12px, 4cqw, 15px)/1.4 var(--round); }
+.won .stampFace { flex: none; }
+.winnings.many { display: block; text-align: left; padding-block: 11px; }
+.many .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 6px; margin-top: 10px; }
+.many .won { font-size: 13px; gap: 7px; }
+.many .stampFace { width: 28px; font-size: 18px; margin: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .finish .cup { position: relative; }
+  .score .record { animation: seal-in .38s ease-out .22s backwards; }
+  .won .stampFace { animation: seal-in .32s ease-out calc(.32s + min(var(--order), 6) * .085s) backwards; }
+  .finish:has(.record) .cup::before, .finish:has(.record) .cup::after {
+    content: "";
+    position: absolute;
+    width: 16%;
+    aspect-ratio: 1;
+    left: -7%;
+    top: 26%;
+    background: #ffc154;
+    clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%);
+    animation: trophy-glint .72s ease-out .2s both;
+  }
+  .finish:has(.record) .cup::after { left: 90%; top: 8%; animation-delay: .36s; }
+  @keyframes seal-in {
+    0% { opacity: 0; transform: scale(1.55) rotate(-10deg); }
+    68% { opacity: 1; transform: scale(.93); }
+  }
+  @keyframes trophy-glint {
+    0%, 100% { opacity: 0; scale: .25; }
+    45% { opacity: 1; scale: 1; }
+    100% { translate: 0 -16px; rotate: 35deg; }
+  }
+}
+
+@media (max-height: 665px) {
+  .sketch { height: 90px; margin-bottom: 7px; }
+  .sketch .object { width: 84px; margin-top: 7px; }
+  .sketch .kitten { width: 101px; margin-top: 0; }
+  .silk .scenario { margin-top: 10px; padding-block: 10px; }
+  .silk .motion { padding-top: 7px; }
+  .silk .buttons { margin-top: 10px; }
+  .finish .figures { margin-top: 6px; padding-block: 6px; }
+  .winnings.many { padding-block: 7px; }
+  .story summary { min-height: 40px; }
+}
+@media (max-width: 529px) and (max-height: 665px) {
+  .finish:has(.many) .sketch { height: 58px; }
+  .finish:has(.many) .object { width: 57px; }
+  .many .awards { gap: 5px; margin-top: 6px; }
+}
+@media (max-width: 362px) {
+  .finish .score { font-size: 33px; }
+  .score .record { font-size: 12px; }
+  .motion p, .winnings .lineHead { font-size: 12px; }
+  .won .stampFace { width: 25px; font-size: 16px; }
+  .winnings, .awards { gap: 6px; }
+  .many .won { font-size: 12px; gap: 4px; }
+}
+
+/* 手机横放时插画在左，右边留给长列表和操作按钮。 */
+@media (min-width: 530px) and (min-aspect-ratio: 6/5) and (max-height: 850px) {
+  .silk.split { width: min(90vw, var(--space-x), 686px); }
+  .silk.split .canvasCopy {
+    display: grid;
+    align-items: center;
+    padding: 18px 24px;
+    grid-template-columns: 40% minmax(0, 1fr);
+    column-gap: 24px;
+    min-height: min(69dvh, 302px, var(--panel-height));
+  }
+  .split .actionCol { max-height: calc(var(--panel-height) - 36px); }
+  .split .sketch {
+    height: min(31dvh, 143px);
+    margin: 0 0 8px;
+    background: none;
+    mask-image: linear-gradient(90deg, transparent, black 13%, black 87%, transparent);
+  }
+  .split .sketch .object { width: min(29dvh, 124px); margin: 0; }
+  .pause .sketch .kitten { width: min(34dvh, 148px); }
+  .split h2 { font-size: 23px; }
+  .split .high { margin-top: 4px; font-size: 13px; }
+  .silk .figures { border-top: 0; padding: 6px 0 12px; margin: 0; }
+  .figures strong { font-size: 22px; }
+  .pause .note, .pause .task { margin: 0; padding-top: 6px; }
+  .pause .task { border-top: 0; }
+  .silk.pause .chime { inset: 12px auto auto 12px; }
+  .silk .actionCol > .choice { margin-top: 10px; }
+  .silk .low { margin: 2px auto 0; }
+  .complete .steps { margin-top: 0; }
+  .silk .scenario { margin-top: 0; padding: 4px 0 12px; border-top: none; }
+  .story ul { font-size: 13px; line-height: 1.45; }
+  .story li + li { margin-top: 3px; }
+  .silk .motion { padding-top: 6px; }
+  .finish .score { font-size: clamp(25px, 5cqw, 34px); margin-top: 6px; }
+  .score .record { font-size: 12px; padding: 4px; }
+  .finish h2 { font-size: 21px; }
+  .finish .figures { padding: 4px 0 9px; }
+  .finish .rest, .finish details p { margin-bottom: 6px; font-size: 13px; }
+  .winnings { padding-block: 9px; }
+  .winnings.many { padding-block: 7px; }
+  .many .awards { margin-top: 6px; gap: 5px; }
+  .many .won { font-size: 12px; }
+  .many .stampFace { width: 22px; margin: 1px; font-size: 15px; }
+  .finish:has(.many) .figures { padding-bottom: 6px; }
+  .finish:has(.many) .figures > div { gap: 1px; }
+  .finish:has(.many) summary { min-height: 35px; }
+  .confirm .sketch { height: clamp(62px, 24dvh, 112px); }
+  .confirm .sketch .object { width: min(22dvh, 93px); margin: 0; }
+  .confirm p { margin: 6px 0 17px; }
+}
+@media (max-height: 460px) and (max-width: 529px) {
+  .split .sketch { display: none; }
+  .split .canvasCopy { padding-block: 14px; }
+  .split h2 { font-size: 20px; }
+  .split .score { font-size: 26px; }
+}
+@media (max-height: 367px) {
+  .split .intro .sketch { height: 25dvh; margin-bottom: 4px; }
+  .split .intro .object { width: 24dvh; }
+  .split .intro .score { font-size: 26px; margin-top: 2px; }
+  .silk .buttons { margin-top: 8px; }
+  .silk .scenario { padding-block: 3px; }
+  .scenario h3 { margin: 0; font-size: 17px; }
+  .motion p { font-size: 12px; }
+}

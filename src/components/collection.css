@@ -1,0 +1,219 @@
+.silk.guide, .silk.booklet { width: min(90vw, var(--space-x), 424px); }
+.silk:is(.guide, .booklet) .canvasCopy {
+  display: flex;
+  flex-direction: column;
+  padding-top: 22px;
+}
+.silk:is(.guide, .booklet) h2 {
+  font-size: 25px;
+  text-align: left;
+  letter-spacing: .055em;
+}
+.silk :is(.lessons, .sealwall, .scrollList) {
+  min-height: 84px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #538b8666 transparent;
+}
+.silk :is(.lessons, .sealwall, .scrollList)::-webkit-scrollbar { width: 3px; }
+.silk :is(.lessons, .sealwall, .scrollList)::-webkit-scrollbar-thumb { background: #538b8666; }
+.silk :is(.lessons, .stampinfo, .entry) p {
+  font: 400 14px/1.55 var(--font-body);
+  color: var(--soft);
+  text-wrap: pretty;
+}
+
+/* 玩法说明 */
+.lessons { margin-top: 16px; }
+.lessons:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; }
+.lessons > div {
+  display: flex;
+  gap: 13px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.lessons .how { width: 43px; flex: none; color: var(--jade); align-self: flex-start; margin-top: 5px; }
+.lessons .accent { color: var(--accent); }
+.lessons h3 { margin-bottom: 4px; }
+.guide .canvasCopy > .choice { margin-top: 8px; flex: none; }
+
+/* 我的图鉴 */
+.switches { display: flex; flex: none; margin-top: 18px; border-bottom: 1px solid var(--line); }
+.switches button {
+  flex: 1;
+  min-height: 44px;
+  position: relative;
+  color: var(--light);
+  font-size: 16px;
+  font-weight: 500;
+}
+.switches button[aria-pressed=true] { color: var(--jade); font-weight: 700; }
+.switches button[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 9px -1px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 3px;
+}
+.switches small, .scrollList summary small { font: 500 14px var(--digits); margin-left: 3px; }
+.collectHint {
+  margin: 12px auto 0;
+  padding: 5px 8px;
+  background: var(--spot);
+  color: var(--jade);
+  font: 600 13px/1.55 var(--round);
+  border-radius: 16px 6px 16px 16px;
+}
+
+.sealwall {
+  margin: 18px -5px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 11px 3px;
+}
+.collectHint + .sealwall { margin-block: 10px; }
+.sealwall button {
+  padding: 8px 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border-radius: 16px 6px 16px 16px;
+  font: 500 clamp(11px, 3.85cqw, 14px)/1.55 var(--round);
+  color: var(--light);
+}
+.sealwall .stampFace { width: clamp(36px, 13cqw, 47px); font-size: clamp(21px, 8cqw, 30px); }
+.sealwall button.inked { color: var(--ink); }
+.sealwall button:not(.inked) .stampFace {
+  position: relative;
+  background: none;
+  border-color: currentColor;
+  color: var(--light);
+  opacity: .78;
+  box-shadow: none;
+}
+.sealwall button:not(.inked) .stampFace::after {
+  position: absolute;
+  content: "";
+  inset: 2px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+.sealwall button:nth-child(3n+2) .stampFace { rotate: 5deg; }
+.sealwall button[aria-pressed=true] { background: var(--spot); color: var(--jade); box-shadow: inset 0 0 0 1px var(--jade); }
+.stampinfo { border-top: 1px solid var(--line); padding-top: 12px; }
+.stampinfo .lineHead { font-size: 16px; color: var(--ink); margin-bottom: 5px; flex-wrap: wrap; }
+.stampinfo small { font-size: 12px; color: var(--jade); }
+
+.scrollList {
+  margin-top: 4px;
+  max-height: min(410px, 50dvh);
+  padding-bottom: 20px;
+  mask-image: linear-gradient(#000 94%, transparent);
+}
+.silk .scrollList summary {
+  font-size: 16px;
+  color: var(--jade);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f0faf5;
+}
+.home[data-night=true] .scrollList summary { background: #16374e; }
+.scrollList .entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  border-top: 1px dashed var(--line);
+  padding: 9px 0;
+  min-height: 62px;
+}
+.entry i {
+  color: var(--light);
+  background: var(--spot);
+  width: 22px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  text-align: center;
+  font: 600 14px/22px var(--round);
+  flex: none;
+}
+.entry .saw { color: var(--actionText); background: var(--action); }
+.silk .entry h3 { font-size: 16px; }
+.silk .entry p { font-size: 13px; margin-top: 3px; }
+.entry b { margin-left: auto; color: var(--accent); font: 600 16px var(--digits); }
+
+@media (max-height: 710px) {
+  .silk:is(.guide, .booklet) h2 { font-size: 23px; }
+  .lessons { margin-top: 12px; }
+  .lessons > div { padding: 10px 0; }
+  .silk .lessons h3 { font-size: 16px; }
+  .sealwall { gap: 2px 3px; margin-block: 12px; }
+}
+@media (max-width: 360px) {
+  .lessons > div { gap: 10px; }
+  .lessons .how { width: 35px; }
+  .collectHint { font-size: 12px; }
+}
+@media (max-height: 610px) {
+  .switches { margin-top: 4px; }
+  .collectHint { margin-top: 6px; }
+  .stampinfo { padding-top: 6px; }
+  .booklet .sealwall { margin-block: 6px; }
+  .sealwall button { padding: 5px 0; gap: 3px; }
+  .sealwall .stampFace { width: 32px; font-size: 20px; }
+  .lessons > div { padding-block: 8px; }
+  .silk .lessons p { font-size: 13px; }
+}
+
+/* 横屏将说明排成两列。图鉴左侧保留切换和详情，右侧单独滚动。 */
+@media (min-width: 530px) and (min-aspect-ratio: 6/5) and (max-height: 850px) {
+  .silk.guide, .silk.booklet { width: min(90vw, var(--space-x), 686px); }
+  .silk:is(.guide, .booklet) h2 { font-size: 21px; }
+  .silk.guide .canvasCopy { padding: 16px 23px 17px; }
+  .lessons { display: grid; grid-template-columns: 1fr 1fr; column-gap: 21px; margin-top: 10px; }
+  .lessons .how { width: 34px; }
+  .lessons > div { padding: 8px 0; gap: 9px; }
+  .silk .lessons h3 { font-size: 16px; margin-bottom: 1px; }
+  .silk .lessons p { font-size: 13px; }
+  .guide .canvasCopy > .choice { margin: 6px auto 0; width: 44%; }
+  .silk.guide .closeSheet { top: 10px; right: 14px; }
+  .silk.booklet .canvasCopy {
+    display: grid;
+    grid-template-columns: 32% minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto);
+    column-gap: 22px;
+    padding: 19px 25px 19px 31px;
+    align-content: safe center;
+    min-height: min(var(--panel-height), 73dvh, 340px);
+  }
+  .silk.booklet .canvasCopy:has(.scrollList) { grid-template-rows: 1fr auto auto 1fr; }
+  .silk.booklet h2 { grid-area: 1 / 1; text-align: center; align-self: end; }
+  .booklet .switches { grid-area: 2 / 1; flex-direction: column; margin-top: 8px; align-self: center; border: none; }
+  .booklet .switches button { min-height: 38px; }
+  .booklet .collectHint { grid-area: 3 / 1; font-size: 12px; margin-top: 8px; align-self: start; }
+  .booklet .stampinfo { grid-area: 4 / 1; align-self: start; border: none; }
+  .booklet .stampinfo p { font-size: 13px; }
+  .silk.booklet .closeSheet { top: 4px; left: 4px; }
+  .booklet :is(.sealwall, .scrollList) {
+    grid-area: 1 / 2 / 5;
+    align-self: center;
+    max-height: min(calc(var(--panel-height) - 38px), 66dvh, 308px);
+    margin: 0;
+  }
+  .booklet .sealwall { gap: 6px; }
+  .booklet .sealwall button { padding: 4px 0; font-size: 13px; gap: 4px; }
+  .booklet .stampFace { width: clamp(30px, 10.2dvh, 45px); font-size: clamp(17px, 6.5dvh, 26px); }
+  .silk .scrollList summary { min-height: 36px; }
+}
+@media (max-height: 355px) {
+  .silk:is(.guide, .booklet) .canvasCopy { padding-block: 12px; }
+  .lessons > div { padding: 4px 0; }
+  .lessons { margin-top: 5px; }
+  .silk .lessons p { font-size: 12px; }
+  .lessons .how { width: 28px; }
+  .silk.guide .canvasCopy > .choice { min-height: 38px; margin-top: 1px; }
+}

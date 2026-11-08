@@ -14,9 +14,13 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
     if (!ctx) return
     const view = { top: 0, height: 1, quiet }
     if (!game) {
-      let last
+      let last, night
       view.light = darkness => {
         const shade = Math.round(darkness * 40) / 40
+        if (night !== (darkness >= .5)) {
+          night = darkness >= .5
+          canvas.parentElement.dataset.night = String(night)
+        }
         if (last === shade) return
         canvas.parentElement.style.setProperty('--shade', shade)
         last = shade

@@ -27,6 +27,7 @@ import { Button, Panel } from './Silk.jsx'
 import { useGameCanvas } from './useGameCanvas.js'
 import { useGameInput } from './useGameInput.js'
 import './gamePaper.css'
+import './roundPanels.css'
 
 function readHud(S) {
   if (S.practice) return practiceHud(S)
@@ -270,7 +271,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
             <p id="exit-note">{S.practice ? '下次练习将从第一步开始。' : '本局分数不会计入纪录。'}</p>
             <div className="buttons">
               <Button onClick={onBack}>确认退出</Button>
-              <Button main autoFocus onClick={resume}>取消</Button>
+              <Button main autoFocus onClick={resume}>{S.practice ? '继续练习' : '继续游戏'}</Button>
             </div>
           </Panel>
         )}

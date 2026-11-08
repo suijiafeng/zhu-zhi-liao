@@ -5,9 +5,10 @@ import { breakThreshold, inZone, isQuietForNap, isScaringCat } from '../physics.
 import { clamp } from '../utils.js'
 import { swingAxes } from '../swing.js'
 import { rodPose } from '../rod.js'
+import { roundRect } from './paths.js'
 
 const TAU = Math.PI * 2
-const display = '"Kaiti SC", STKaiti, KaiTi, "Songti SC", serif'
+const cueFont = '"Yuanti SC", "PingFang SC", "Microsoft YaHei", sans-serif'
 
 function glint(ctx, x, y, size) {
   ctx.beginPath()
@@ -176,22 +177,50 @@ export function drawFireworks(ctx, S) {
 }
 
 export function drawFeedback(ctx, S) {
-  const { cx, cy, w, h, orbitY } = S.layout
+  if (!S.toasts.length) return
+  const { cx, cy, w, h, hangLength, toyWidth, gaugeBottom } = S.layout
+  const { night } = S.environment
+  // 以自然悬垂的最低点留空，挂签固定在竹蝉与速度提示之间。
+  const bottom = cy + hangLength * .95 + toyWidth * .36
+  const y = Math.min(bottom + 72, h - gaugeBottom - 94)
   ctx.save()
   ctx.textAlign = 'center'
-  ctx.lineJoin = 'round'
+  ctx.textBaseline = 'middle'
   for (const toast of S.toasts) {
     // The score already shows the combo. Keep this lane clear for event cues.
     if (toast.level === 'celebration' && S.combo) continue
-    const y = cy + orbitY + clamp((h - 220 - cy - orbitY) / 2, 40, 92)
-    const maxWidth = Math.min(w * .83, 510)
+    const size = (toast.big ? 24 : 20) + (w > h * 1.4 ? 3 : 0)
+    const maxWidth = Math.min(w * .83 - 40, 510)
     ctx.globalAlpha = clamp(toast.life / 18, 0, 1)
-    ctx.font = 'bold ' + (toast.big ? 24 : 20) + 'px ' + display
-    ctx.lineWidth = 5
-    ctx.strokeStyle = toast.level === 'danger' ? '#8c2108' : '#123226'
-    ctx.fillStyle = toast.big ? '#fff0a7' : '#fffdf2'
-    ctx.strokeText(toast.text, cx, y, maxWidth)
-    ctx.fillText(toast.text, cx, y, maxWidth)
+    ctx.font = '600 ' + size + 'px ' + cueFont
+    const width = Math.min(ctx.measureText(toast.text)?.width ?? size * toast.text.length, maxWidth) + 40
+    const radius = size / 2 + 9
+    const top = y - radius
+    const right = cx + width / 2
+    const paper = ctx.createLinearGradient(cx - width / 2, top, right, y + radius)
+    paper.addColorStop(0, night ? '#17475df5' : '#fffff8f7')
+    paper.addColorStop(1, night ? '#0b2f4cf0' : '#ecffffef')
+    roundRect(ctx, cx - width / 2, top, width, radius * 2, [radius, 7, radius, radius])
+    ctx.fillStyle = paper
+    ctx.fill()
+    ctx.lineWidth = 1
+    ctx.strokeStyle = night ? '#ffe9a970' : '#fffef0e0'
+    ctx.stroke()
+
+    const eye = right - 17
+    const bead = ctx.createRadialGradient(eye - 2, top - 2, 0, eye, top, 5)
+    bead.addColorStop(0, '#fffdea')
+    bead.addColorStop(.4, '#ef6133')
+    bead.addColorStop(1, '#872c19')
+    ctx.beginPath()
+    ctx.arc(eye, top, 5, 0, TAU)
+    ctx.fillStyle = bead
+    ctx.fill()
+
+    ctx.fillStyle = toast.level === 'danger'
+      ? (night ? '#ffcd83' : '#ba4929')
+      : (night ? '#fff9e4' : '#134854')
+    ctx.fillText(toast.text, cx, y + 1, maxWidth)
   }
   ctx.restore()
 }
