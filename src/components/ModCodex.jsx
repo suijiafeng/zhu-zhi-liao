@@ -1,32 +1,28 @@
 import { groupedMods } from '../game/scenarios.js'
-import './collection.css'
 
 export default function ModCodex({ seen }) {
   return (
-    <div className="collection-codex">
+    <div className="scrollList">
       {groupedMods().map(({ key, label, mods }, index) => {
         const count = mods.filter((mod) => seen.has(mod.id)).length
         return (
-          <details className="collection-group" key={key} open={index === 0}>
+          <details key={key} open={index === 0}>
             <summary>
               {label}
-              <span>已遇 {count}/{mods.length}</span>
+              <small>已遇 {count}/{mods.length}</small>
             </summary>
-            <ul className="collection-list">
-              {mods.map(({ id, name, desc, mult }) => {
-                const collected = seen.has(id)
-                return (
-                  <li className="collection-entry" key={id} data-collected={collected}>
-                    <div className="collection-name">
-                      <strong>{name}</strong>
-                      {collected && <span>已遇</span>}
-                      {mult > 1 && <span>得分 ×{mult}</span>}
-                    </div>
-                    <p>{desc}</p>
-                  </li>
-                )
-              })}
-            </ul>
+            {mods.map(({ id, name, desc, mult }) => {
+              const collected = seen.has(id)
+              return (
+                <div className="entry" key={id}>
+                  <i className={collected ? 'saw' : undefined} role="img" aria-label={collected ? '已遇' : '未遇'}>
+                    {collected ? '遇' : '未'}
+                  </i>
+                  <div><h3>{name}</h3><p>{desc}</p></div>
+                  {mult > 1 && <b>×{mult}</b>}
+                </div>
+              )
+            })}
           </details>
         )
       })}

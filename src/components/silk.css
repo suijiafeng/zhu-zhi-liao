@@ -1,0 +1,592 @@
+/* 首页使用原生对话框，对局把同一张签纸放在画布上。 */
+.curtain, .silkHome {
+  --ink: #253e36;
+  --red: #ae4229;
+  --hair: #a479393e;
+  --dim: #705b45;
+  --space-x: calc(100vw - var(--safe-left) - var(--safe-right));
+  --space-y: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  --digits: "Times New Roman", serif;
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+}
+.curtain, .silkHome::backdrop {
+  background: linear-gradient(#0d2c4440, #173d4a70 67%, #0d2e3f83);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.curtain {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  pointer-events: auto;
+}
+.silkHome {
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  margin: auto;
+  width: fit-content;
+  max-width: var(--space-x);
+  max-height: var(--space-y);
+  overflow: visible;
+  background: none;
+}
+.home:has(.silkHome) .home-layout, .game-shell:has(.curtain) .game-canvas { visibility: hidden; }
+.game-shell:has(.curtain) .landscape-art { filter: saturate(1.16); }
+
+/* 上下两片保留竹竿、绳结和流苏的比例，中段只拉伸纸纹。滚动区域始终在金边以内。 */
+.silk {
+  container-type: inline-size;
+  width: min(var(--space-x), 446px);
+  text-align: center;
+  font: 400 14px/1.62 var(--font-body);
+}
+.silk.confirm { width: min(var(--space-x), 97vw, 405px); }
+.silk.guide, .silk.booklet { width: min(var(--space-x), 470px); }
+.silk .sign {
+  --head: 27.7cqw;
+  --foot: 30cqw;
+  --edge: 31cqw;
+  --sheet-height: 150cqw;
+  --room: calc(var(--space-y) - var(--head) - var(--foot) - 8px);
+  position: relative;
+  isolation: isolate;
+  padding: var(--head) 12.4cqw var(--foot);
+  filter: drop-shadow(0 6px 14px #101f3648);
+}
+.sign::before, .sign::after, .paperFill {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  background: url('../assets/frame.webp') no-repeat center top / 100% var(--sheet-height);
+}
+.sign::before, .sign::after { height: var(--edge); }
+.sign::before { top: 0; }
+.sign::after { bottom: 0; background-position: center bottom; }
+.paperFill {
+  inset-block: calc(var(--edge) - 1px);
+  background-position: center 48%;
+  background-size: 100% 169%;
+}
+.canvasCopy {
+  position: relative;
+  max-height: var(--room);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a7683566 transparent;
+  padding-bottom: 2px;
+}
+.object {
+  display: block;
+  flex: none;
+  aspect-ratio: 1;
+  background: url('../assets/mementos.webp') no-repeat;
+  background-size: 300% 200%;
+  pointer-events: none;
+}
+.object.extra { background-image: url('../assets/objects.webp'); }
+.object.toy { background: url('../assets/cicada.webp') center / contain no-repeat; aspect-ratio: 1.45; rotate: 5deg; }
+.silk .object { width: 54px; filter: drop-shadow(0 2px 1px #85351a18); }
+.canvasCopy > .object { width: clamp(84px, 27cqw, 125px); margin: -4px auto 5px; }
+.silk h2 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  font: 700 clamp(23px, 7.75cqw, 34px)/1.33 var(--kai);
+  letter-spacing: .09em;
+  text-indent: .09em;
+  text-wrap: balance;
+}
+.silk h3 { font: 700 20px/1.35 var(--song); letter-spacing: .05em; }
+.silk h2::before, .silk h2::after, .lineHead::before, .lineHead::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--red);
+  rotate: 45deg;
+  box-shadow: inset 0 0 0 1px #932b20, inset 0 0 0 2px #ffefcd;
+}
+.silk .high {
+  margin: 5px auto 0;
+  color: var(--dim);
+  font: 600 15px/1.5 var(--song);
+  letter-spacing: .06em;
+  font-variant-numeric: lining-nums;
+}
+.lineHead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font: 700 15px/1.6 var(--song);
+  letter-spacing: .1em;
+  text-indent: .1em;
+  color: #945231;
+}
+.lineHead::before, .lineHead::after { width: 4px; height: 4px; box-shadow: none; background: #b98c47; }
+
+/* 朱砂主按钮与浅色次按钮 */
+.silk :is(button, summary):focus-visible { outline: 2px solid var(--red); outline-offset: -2px; box-shadow: none; }
+.silk :is(.canvasCopy, .lessons, .scrollList):focus-visible { outline: 1px solid #bb8e50; outline-offset: 2px; }
+.silk button:active { transform: scale(.97); }
+.silk .closeSheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #805832;
+  display: grid;
+  place-items: center;
+}
+.closeSheet svg { width: 22px; stroke-width: 1.5; }
+.silk .buttons { margin: 20px auto 2px; display: grid; grid-template-columns: .85fr 1.14fr; gap: 13px; }
+.silk .choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  font: 700 clamp(17px, 5.4cqw, 23px)/1.2 var(--kai);
+  letter-spacing: .07em;
+  text-indent: .07em;
+  min-height: 49px;
+  background: linear-gradient(#fff8e691, #f4e3c398);
+  color: #604227;
+  border: 1px solid #be9c66;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 3px #fff5e1, inset 0 0 0 4px #cfa77778;
+  text-shadow: 0 1px #fff;
+}
+.silk .choice.primary {
+  background: linear-gradient(175deg, #be482c, #a2301b);
+  border-color: #952817;
+  box-shadow: inset 0 0 0 3px #b24024, inset 0 0 0 4px #f8df9bba, inset 0 -4px 5px #74251574;
+  color: #fff8de;
+  text-shadow: 0 1px 2px #722b13;
+}
+.silk .choice.primary:focus-visible { outline-color: #fff0ad; outline-offset: -5px; }
+.silk .choice small { font: 600 14px var(--song); letter-spacing: .02em; padding-left: .65em; border-left: 1px solid #fff6; }
+.silk .canvasCopy > .choice { width: 75%; min-width: 174px; margin: 18px auto 0; }
+.silk .low { display: flex; align-items: center; justify-content: center; margin: 12px auto 0; width: 100%; }
+.silk .low button { flex: 1; min-height: 40px; font: 700 16px var(--song); color: #64482f; position: relative; }
+.silk .low button + button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(50% - 9px);
+  width: 1px;
+  height: 18px;
+  background: #b98d53a3;
+}
+@media (hover: hover) {
+  .silk button:not(.primary):hover, .silk summary:hover { color: var(--red); }
+  .silk .choice.primary:hover { filter: brightness(1.08); }
+  .silk .chime:hover .object { rotate: 9deg; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .silk .sign { animation: hang-paper .42s cubic-bezier(.23, .72, .32, 1.08) both; transform-origin: 50% 4%; }
+  @keyframes hang-paper { from { opacity: 0; transform: translateY(-16px) rotate(-1deg); } }
+  .silk button, .silk summary { transition: color .18s, transform .2s; }
+  .silk summary::after { transition: rotate .2s; }
+}
+
+/* 对局数字和可展开说明 */
+.silk .figures {
+  display: flex;
+  margin: 19px auto 15px;
+  border-block: 1px solid var(--hair);
+  padding: 13px 0;
+}
+.silk .figures div { flex: 1; display: grid; gap: 6px; position: relative; }
+.silk .figures div + div::before {
+  content: "";
+  position: absolute;
+  top: 12%;
+  left: 0;
+  height: 76%;
+  width: 1px;
+  background: var(--hair);
+}
+.silk .figures span { font: 600 14px var(--song); letter-spacing: .07em; color: #775636; }
+.silk .figures strong { font: 500 28px/1.2 var(--digits); font-variant-numeric: tabular-nums; }
+.silk .figures em { font: 600 15px var(--song); margin-left: 4px; }
+.silk details { border-block: 1px solid var(--hair); text-align: left; }
+.silk summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  min-height: 47px;
+  font: 700 17px var(--song);
+  letter-spacing: .07em;
+}
+.silk summary::-webkit-details-marker { display: none; }
+.silk summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  border-bottom: 1.6px solid;
+  border-right: 1.6px solid;
+  color: #9e6039;
+  margin-left: auto;
+  margin-right: 7px;
+  translate: 0 -2px;
+}
+.silk details[open] > summary::after { rotate: 225deg; translate: 0 2px; }
+.silk summary .object { width: 32px; }
+.silk:is(.begin, .finish) details[open] summary { color: var(--red); }
+.silk .scenario {
+  margin-top: 19px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: linear-gradient(90deg, transparent, #f5d8a43b 20%, #f5d8a453 53%, #f5d8a43b 80%, transparent);
+  border-top: 1px solid var(--hair);
+  padding: 9px 0 18px;
+  position: relative;
+}
+.silk .scenario h3 { font: 700 24px/1.42 var(--song); letter-spacing: .09em; margin: 2px auto; }
+.silk .scenario p { color: var(--dim); letter-spacing: .04em; }
+.silk .scenario .object { width: 86px; margin: 0 auto 6px; }
+.silk .scenario .rate {
+  position: absolute;
+  top: 16px;
+  right: 2px;
+  color: var(--red);
+  font: 700 13px/1.2 var(--song);
+  padding: 5px 7px;
+  border: 1px solid #bb4d31aa;
+  box-shadow: inset 0 0 0 2px #ffefd5, inset 0 0 0 3px #bd654444;
+  rotate: 4deg;
+  border-radius: 5px 4px;
+}
+.silk .rate b { display: block; font: 600 17px/1.2 var(--digits); }
+.silk.begin ul { padding: 0 0 0 1.5em; margin: 0 0 12px; }
+.silk.begin li + li { margin-top: 5px; }
+.silk.begin li::marker { color: var(--red); }
+.silk .shake { display: inline-block; color: var(--red); line-height: 40px; }
+.silk button.shake { text-decoration: underline; text-underline-offset: 3px; }
+.silk .chime {
+  position: absolute;
+  top: 3px;
+  right: 0;
+  display: grid;
+  justify-items: center;
+  font: 600 13px/1.3 var(--song);
+  color: #81482c;
+}
+.chime .object { width: 40px; transform-origin: 50% 4%; }
+.chime[aria-pressed=false] .object { filter: grayscale(1); rotate: 16deg; }
+.silk .canvasCopy > .kitten { width: min(34cqw, 140px); margin: -2cqw auto -.5cqw; }
+.silk .note { font-size: 13px; color: var(--dim); margin-top: 14px; }
+.silk .task { margin: 19px 0; border-block: 1px solid var(--hair); font: 600 16px/1.6 var(--song); padding: 12px 0; }
+.silk.confirm p { font-size: 15px; color: var(--dim); margin: 13px auto 24px; text-wrap: balance; }
+.silk.confirm h2 { letter-spacing: .04em; text-indent: .2em; }
+.silk.problem h2 { font-size: clamp(20px, 6.4cqw, 26px); }
+
+/* 结算与练习完成。纪录章参与排版，长分数可自然换行。 */
+.silk .score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font: 600 clamp(34px, 12.5cqw, 54px)/1.3 var(--digits);
+  color: var(--red);
+  font-variant-numeric: tabular-nums;
+}
+.score small { font: 700 20px var(--song); }
+.silk .score span {
+  white-space: nowrap;
+  margin-left: 6px;
+  border: 1.4px solid var(--red);
+  font: 700 clamp(12px, 3.9cqw, 17px)/1.1 var(--kai);
+  border-radius: 3px 5px;
+  padding: 6px 4px;
+  rotate: 8deg;
+  box-shadow: inset 0 0 0 2px #f8edd5, inset 0 0 0 3px #b6422f90;
+}
+.silk.finish .canvasCopy > .cup { width: 23cqw; margin: 0 auto .5cqw; }
+.silk.finish .figures { margin: 10px auto 0; padding: 10px 0; }
+.silk.finish .figures strong { font-size: 22px; }
+.silk.finish details { border-top: 0; }
+.silk.finish .high { margin: 0 auto 13px; }
+.silk.finish details p, .silk .rest {
+  display: flex;
+  gap: 3px 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin-bottom: 7px;
+  color: #715036;
+}
+.silk .winnings { padding: 10px 0 14px; border-bottom: 1px solid var(--hair); }
+.silk .winnings > div + div { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 7px; }
+.silk .won { display: flex; align-items: center; gap: 7px; font: 600 15px var(--song); }
+.silk .stampFace {
+  width: 39px;
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  border-radius: 14% 9% 14% 9%;
+  font: 700 25px/1 var(--kai);
+  background: #b43a24;
+  color: #fff4d6;
+  border: 2px solid #ab391f;
+  box-shadow: inset 0 0 0 1px currentColor;
+  rotate: -5deg;
+}
+.silk.complete .canvasCopy > .toy { width: 29cqw; margin: 12px auto; }
+.silk .steps {
+  margin: 19px 0 22px;
+  display: flex;
+  isolation: isolate;
+  position: relative;
+  justify-content: space-between;
+  font: 600 15px var(--song);
+}
+.silk .steps::before { content: ""; position: absolute; top: 15px; height: 1px; inset-inline: 10%; background: #b2965e; z-index: -1; }
+.silk .steps div { flex: 1; }
+.silk .steps span {
+  font: 600 18px/1 sans-serif;
+  display: grid;
+  place-content: center;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto 9px;
+  background: #f3ebce;
+  border: 1px solid #bb9c61;
+  color: #265b47;
+  border-radius: 50%;
+}
+
+/* 玩法、印章和彩头 */
+.silk.guide .canvasCopy { display: grid; }
+.silk .lessons { margin-top: 12px; overflow-y: auto; overscroll-behavior: contain; }
+.silk .lessons > div { display: flex; align-items: start; gap: 12px; border-top: 1px solid var(--hair); text-align: left; padding: 9px 0; }
+.silk .lessons h3 { font: 700 21px/1.3 var(--kai); margin-bottom: 2px; }
+.silk .lessons p { font-size: 14px; line-height: 1.5; color: #5e503c; }
+.silk .lessons .how { width: 38px; flex: none; margin-top: 4px; color: #306950; }
+.silk .lessons .accent { color: var(--red); }
+.silk.guide .canvasCopy > .choice { margin-top: 12px; }
+.silk .switches { display: flex; justify-content: center; border-bottom: 1px solid var(--hair); margin-top: 10px; }
+.silk .switches button { min-height: 44px; flex: 1; font: 700 17px var(--song); position: relative; color: #705b45; }
+.silk .switches button[aria-pressed=true] { color: var(--red); }
+.silk .switches button[aria-pressed=true]::after { content: ""; position: absolute; bottom: -1px; inset-inline: 15%; height: 2px; background: var(--red); }
+.silk .switches small { font: 14px var(--digits); }
+.silk .sealwall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 1px; padding: 19px 0 16px; }
+.silk .sealwall button { display: grid; gap: 7px; place-items: center; font: 600 clamp(12px, 3.6cqw, 15px)/1.4 var(--song); }
+.silk .sealwall .stampFace { width: clamp(38px, 11.8cqw, 51px); font-size: clamp(25px, 7.6cqw, 32px); }
+.silk .sealwall button:nth-child(2n) .stampFace { rotate: 3deg; }
+.silk .sealwall button:not(.inked) .stampFace { background: transparent; border-color: #b09a77; color: #958065; rotate: 0deg; }
+.silk .sealwall button[aria-pressed=true] .stampFace { outline: 1px solid #b68942; outline-offset: 3px; }
+.silk .sealwall button[aria-pressed=true] span { color: var(--red); }
+.silk .stampinfo { padding-top: 13px; border-top: 1px solid var(--hair); }
+.silk .stampinfo p { font-size: 13px; margin-top: 4px; text-wrap: balance; }
+.silk .scrollList {
+  max-height: clamp(115px, var(--room) - 114px, 375px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c1a47588 transparent;
+}
+.silk .scrollList summary { font: 700 20px var(--kai); gap: 10px; }
+.silk .scrollList small { font: 14px var(--digits); color: #785737; }
+.silk .scrollList details { border-top: none; }
+.silk .entry { display: flex; align-items: center; gap: 11px; border-top: 1px dashed var(--hair); padding: 8px 4px; }
+.silk .entry h3 { font-size: 16px; }
+.silk .entry p { font: 400 13px/1.5 var(--font-body); margin-top: 4px; color: var(--dim); }
+.silk .entry i { color: #8a765c; flex: none; font: 700 15px var(--kai); border: 1px solid; padding: 3px; border-radius: 3px; }
+.silk .entry i.saw { background: #b4472b; border-color: #b4472b; color: #fff8d9; rotate: -4deg; }
+.silk .entry b { font: 600 15px var(--digits); color: #a94029; margin-left: auto; }
+
+/* 给短屏留出手势区。详情和长列表可在纸面内滚动。 */
+@media (max-height: 800px) {
+  .silk, .silk.guide, .silk.booklet { width: min(var(--space-x), 55dvh); }
+  .silk .lessons { margin-top: 9px; }
+}
+@media (max-height: 705px) {
+  .silk .lessons .how { width: 32px; }
+  .silk .lessons p { font-size: 13px; line-height: 1.45; }
+  .silk .lessons > div { padding: 6px 0; }
+  .silk .figures, .silk.finish .figures { padding: 8px 0; margin-block: 9px; }
+  .silk .canvasCopy > .object { width: 21cqw; }
+  .silk .canvasCopy > .kitten { width: 26cqw; }
+  .silk.finish .canvasCopy > .cup { width: 19cqw; }
+  .silk .winnings { padding: 8px 0; }
+  .silk .sealwall { gap: 10px 2px; padding: 12px 0; }
+  .silk .choice { min-height: 46px; }
+  .silk .buttons, .silk .canvasCopy > .choice { margin-top: 12px; }
+}
+@media (max-height: 650px), (max-width: 350px) {
+  .silk.finish .figures { padding-block: 4px; margin-block: 5px 0; }
+  .silk.finish .canvasCopy > .cup { width: 15cqw; margin-bottom: 0; }
+  .silk.finish summary { min-height: 40px; }
+  .silk .winnings { padding-block: 6px; }
+  .silk.finish .score { font-size: 36px; line-height: 1.1; }
+  .silk .winnings .won { font-size: 13px; gap: 4px; }
+  .silk .winnings .stampFace { width: 31px; font-size: 20px; }
+}
+@media (max-height: 625px) {
+  .silk, .silk.guide, .silk.booklet, .silk.confirm { width: min(var(--space-x), 364px); }
+  .silk .sign { --head: 26cqw; --foot: 28cqw; }
+  .silk .lessons { margin-top: 4px; }
+  .silk .lessons > div { padding: 4px 0; gap: 8px; }
+  .silk .lessons h3 { margin-bottom: 0; font-size: 18px; }
+  .silk .lessons .how { width: 28px; }
+  .silk.guide .canvasCopy > .choice { margin-top: 6px; }
+  .silk .sealwall { padding: 9px 0; }
+  .silk .sealwall .stampFace { width: 36px; }
+  .silk .high { margin-top: 0; }
+  .silk .scenario { margin-top: 10px; padding-bottom: 10px; }
+  .silk .scenario .object { width: 62px; }
+  .silk .choice { min-height: 43px; }
+}
+
+/* 矮横屏：标题与统计分列，右侧展开详情时仍可滚到末尾。 */
+@media (max-height: 580px) and (min-aspect-ratio: 6/5) {
+  .silk:not(.confirm) { width: min(var(--space-x), 660px); }
+  .silk:not(.confirm) h2 { font-size: 26px; letter-spacing: .05em; gap: 9px; }
+  .silk .sign {
+    --head: min(19cqw, var(--space-y) * .244);
+    --foot: min(20cqw, var(--space-y) * .25);
+    --edge: min(21cqw, var(--space-y) * .27);
+    --sheet-height: min(101.6cqw, var(--space-y) * 1.306);
+  }
+  .silk.confirm { width: min(var(--space-x), 480px); }
+  .silk.confirm .canvasCopy {
+    display: grid;
+    grid-template-columns: 28% 72%;
+    align-items: center;
+  }
+  .silk.confirm .canvasCopy > .object { grid-row: 1 / 3; width: min(20cqw, 24dvh); margin: auto; }
+  .silk.confirm h2 { font-size: 23px; align-self: end; gap: 8px; }
+  .silk.confirm p { margin: 6px 0 0; align-self: start; font-size: 14px; }
+  .silk.confirm :is(.buttons, .choice:only-of-type) { grid-column: 1 / -1; margin-top: 10px; }
+  .silk:is(.pause, .begin, .finish, .complete) .canvasCopy {
+    display: grid;
+    grid-template-columns: minmax(0, 42fr) minmax(0, 54fr);
+    column-gap: 4%;
+    align-items: center;
+    align-content: start;
+  }
+  .silk:is(.pause, .begin, .finish, .complete) .canvasCopy > * { grid-column: 2; }
+  .silk:is(.pause, .begin, .finish, .complete) .canvasCopy > :is(h2, .high, .object, .score) { grid-column: 1; margin: 0 auto; }
+  .silk:is(.pause, .finish, .complete) .canvasCopy > .object { grid-row: 1; width: min(105px, 21dvh); }
+  .silk:is(.pause, .finish, .complete) .canvasCopy h2 { grid-row: 2; max-width: 100%; }
+  .silk:is(.pause, .complete) .high, .silk.finish .score { grid-row: 3; }
+  .silk .high { font-size: 13px; }
+  .silk .figures, .silk.finish .figures, .silk .steps { grid-row: 1; padding: 4px 0; margin: 0; width: 100%; }
+  .silk .figures strong, .silk.finish .figures strong { font-size: 20px; }
+  .silk .figures span, .silk .figures em { font-size: 13px; }
+  .silk .choice { min-height: 41px; font-size: 18px; }
+  .silk .buttons { margin: 5px 0 0; width: 100%; gap: 8px; }
+  .silk .low button { font-size: 14px; min-height: 33px; }
+  .silk.pause .chime { grid-column: 1; grid-row: 1; inset: 0 auto auto 0; font-size: 12px; }
+  .silk.pause .chime .object { width: 34px; }
+  .silk.pause .note { grid-row: 2; margin: 4px 0; }
+  .silk.pause .task { grid-row: 1; margin: 0; }
+  .silk:is(.pause, .complete) .canvasCopy > .choice { grid-row: 3; margin: 0 auto; width: 96%; }
+  .silk:is(.pause, .complete) .low { grid-row: 4; margin-top: 0; }
+  .silk .steps span { width: 26px; height: 26px; }
+  .silk .steps { font-size: 14px; }
+
+  .silk.finish .score { line-height: 1; font-size: 36px; }
+  .silk.finish .score span {
+    position: absolute;
+    top: 10%;
+    left: 1%;
+    font-size: 12px;
+    rotate: -9deg;
+    writing-mode: vertical-lr;
+  }
+  .silk.finish h2 { font-size: 23px; }
+  .silk.finish .high { grid-row: 4; margin-top: 6px; }
+  .silk.finish .winnings { grid-row: 2; padding: 6px 0; }
+  .silk.finish .winnings .lineHead { display: none; }
+  .silk.finish .winnings > div + div { margin: 0; }
+  .silk.finish details, .silk.begin details { grid-row: 3; }
+  .silk.finish .buttons, .silk.begin .buttons { grid-row: 4; }
+  .silk.begin .canvasCopy .shake { grid-column: 1; grid-row: 3; font-size: 13px; line-height: 32px; }
+  .silk.begin .canvasCopy h2 { grid-row: 1; align-self: end; }
+  .silk.begin .high { grid-row: 2; align-self: start; }
+  .silk.begin .scenario {
+    grid-row: 1 / 3;
+    display: grid;
+    grid-template-columns: 61px 1fr;
+    align-items: center;
+    margin: 0;
+    padding: 6px 0;
+  }
+  .silk.begin .scenario .object { width: 61px; margin: 0; }
+  .silk.begin .scenario .rate {
+    position: static;
+    grid-column: 1 / -1;
+    justify-self: center;
+    padding: 3px 6px;
+    margin-top: 4px;
+    font-size: 12px;
+    rotate: none;
+  }
+  .silk.begin .scenario .rate b { display: inline; font-size: 14px; }
+  .silk.begin .scenario .lineHead { display: none; }
+  .silk.begin .scenario h3 { font-size: 19px; }
+  .silk.begin .scenario p { font-size: 13px; }
+  .silk.begin summary, .silk.finish summary { min-height: 36px; font-size: 15px; }
+
+  .silk .lessons { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; margin-top: 4px; }
+  .silk.guide .canvasCopy { grid-template-columns: 1fr 42%; align-items: center; }
+  .silk.guide .lessons { grid-column: 1 / -1; grid-row: 2; align-self: stretch; }
+  .silk .lessons .how { width: 29px; }
+  .silk.guide .lessons > div { padding: 4px 0; gap: 6px; }
+  .silk.guide .lessons h3 { font-size: 16px; }
+  .silk.guide .lessons p { font-size: 12px; line-height: 1.35; }
+  .silk.guide .canvasCopy > .choice {
+    grid-row: 1;
+    grid-column: 2;
+    margin: 0 44px 0 0;
+    min-height: 36px;
+    min-width: 0;
+    width: auto;
+  }
+  .silk.booklet .canvasCopy {
+    display: grid;
+    grid-template-columns: 32% 65%;
+    column-gap: 3%;
+    align-content: safe center;
+    min-height: min(205px, var(--room));
+  }
+  .silk.booklet .sealwall, .silk.booklet .scrollList { grid-column: 2; grid-row: 1 / 4; }
+  .silk.booklet h2 { grid-column: 1; grid-row: 1; font-size: 22px; align-self: end; }
+  .silk.booklet h2::before, .silk.booklet h2::after { display: none; }
+  .silk.booklet .switches { grid-column: 1; grid-row: 2; flex-direction: column; align-self: center; margin-top: 3px; }
+  .silk.booklet .switches button { min-height: 32px; font-size: 14px; }
+  .silk .switches small { font-size: 12px; }
+  .silk.booklet .stampinfo { grid-column: 1; grid-row: 3; align-self: start; padding: 5px 0; border: 0; }
+  .silk .stampinfo p { font-size: 12px; line-height: 1.4; }
+  .silk .sealwall { padding: 0; gap: 5px; align-self: center; }
+  .silk .sealwall button { font-size: 12px; gap: 4px; }
+  .silk .sealwall .stampFace { width: 33px; font-size: 20px; }
+  .silk.booklet .closeSheet { left: 0; top: 0; width: 28px; height: 28px; }
+  .silk.booklet .closeSheet svg { width: 17px; }
+  .silk.booklet .scrollList { max-height: var(--room); }
+}
+@media (max-height: 416px) and (min-aspect-ratio: 6/5) {
+  .silk .figures strong, .silk.finish .figures strong { font-size: 17px; }
+  .silk .winnings { padding: 3px 0; }
+  .silk.finish .score { font-size: 30px; }
+  .silk .figures div { gap: 2px; }
+  .silk .choice { min-height: 36px; }
+  .silk .canvasCopy > .choice { margin-top: 6px; }
+  .silk .sealwall .stampFace { width: 29px; }
+  .silk .sealwall button { gap: 2px; }
+}

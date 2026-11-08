@@ -32,8 +32,6 @@
   pointer-events: auto;
 }
 .play-exit:active { opacity: .7; }
-.exit-card { max-width: 360px; }
-.exit-card p { margin-top: 8px; }
 
 .hud {
   position: relative;
@@ -172,15 +170,6 @@
   height: 100%;
 }
 
-.practice-choices {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin-top: 16px;
-  gap: 8px;
-}
-.practice-choices .btn-primary { grid-column: 1 / -1; }
-.practice-choices .btn-ghost { padding-inline: 0; }
-
 @media (max-height: 460px) {
   .play-bar { --tool-size: 38px; }
   .practice-copy { margin: 0 auto; padding-block: 6px; }
@@ -201,52 +190,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .play-action, .hud-clock { transition: none; }
-}
-
-.ready-best {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.ready-scenario {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  margin: 14px 0;
-  border-block: 1px solid var(--divider);
-  background: #ffffff0a;
-  color: var(--sunlight);
-  text-align: left;
-}
-
-.ready-scenario > span {
-  flex: none;
-  margin-left: auto;
-  font: 600 14px/1.4 var(--font-body);
-  font-variant-numeric: tabular-nums;
-}
-
-.ready-scenario strong { font: 700 clamp(17px, 2.6vmin, 23px)/1.3 var(--font-display); }
-.ready-scenario p { margin: 3px 0 0; color: var(--mist); font: 14px/1.45 var(--font-body); }
-.pause-card .pause-status { margin: 10px 0; font: 700 19px/1.4 var(--font-display); color: var(--sunlight); }
-.pause-card #pause-note { margin: 12px 0 18px; font: 15px/1.6 var(--font-body); text-wrap: balance; color: var(--mist); }
-.pause-card .overlay-actions { display: grid; grid-template-columns: 1fr 1fr; }
-.pause-card .btn-primary {
-  grid-column: 1 / -1;
-  justify-self: center;
-  width: clamp(144px, 19dvh, 176px);
-  min-height: 48px;
-  letter-spacing: .12em;
-}
-.pause-card .btn-ghost { padding-inline: 8px; }
-
-@media (max-height: 460px) {
-  .ready-card .ready-rules summary { padding-block: .35em; }
-  .ready-scenario { margin: 7px 0; padding: 6px 10px; }
-  .ready-scenario p { font-size: 13px; }
-  .pause-card .pause-status { margin: 4px 0; }
-  .pause-card #pause-note { margin: 6px 0 10px; }
 }

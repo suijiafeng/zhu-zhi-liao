@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { STAMPS } from '../game/stamps.js'
-import './collection.css'
+import { Rule } from './Silk.jsx'
 
 export default function StampWall({ earned }) {
   const [selected, setSelected] = useState(STAMPS[0])
@@ -8,34 +8,30 @@ export default function StampWall({ earned }) {
 
   return (
     <>
-      <div className="stamp-detail" id={detailId} aria-live="polite">
-        <span className="stamp-detail__head">
-          {selected.name}
-          <small>{earned.includes(selected.id) ? '已获得' : '未获得'}</small>
-        </span>
-        <span>{selected.desc}</span>
-      </div>
-      <div className="stamp-grid">
+      <div className="sealwall">
         {STAMPS.map((s) => {
           const got = earned.includes(s.id)
-          const legendary = s.id === 'zodiac12'
           const active = selected.id === s.id
           return (
             <button
               key={s.id}
               type="button"
-              className={`stamp ${got ? 'earned' : 'locked'}${legendary ? ' legendary' : ''}`}
+              className={got ? 'inked' : undefined}
               aria-label={`${s.name}，${got ? '已获得' : '未获得'}`}
               aria-pressed={active}
               aria-controls={detailId}
               aria-describedby={active ? detailId : undefined}
               onClick={() => setSelected(s)}
             >
-              <span className="stamp-seal" aria-hidden="true">{s.seal}</span>
-              <span className="nm">{s.name}</span>
+              <em className="stampFace" aria-hidden="true">{s.seal}</em>
+              <span>{s.id === 'zodiac12' ? '集福' : s.name}</span>
             </button>
           )
         })}
+      </div>
+      <div className="stampinfo" id={detailId} aria-live="polite">
+        <Rule>{selected.name}</Rule>
+        <p>{earned.includes(selected.id) ? '已获得' : '未获得'} · {selected.desc}</p>
       </div>
     </>
   )

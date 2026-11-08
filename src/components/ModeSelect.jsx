@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { unlockAudio } from '../audio/context.js'
-import { hasTouchInput } from '../game/motion.js'
 import { STAMPS } from '../game/stamps.js'
 import { MODS } from '../game/scenarios.js'
 import { readSeenMods } from '../game/seenScenarios.js'
-import { COMBO_SHIELD_AT, ROUND_TIME } from '../game/constants.js'
+import { ROUND_TIME } from '../game/constants.js'
 import { Icon, LineIcon } from './Icon.jsx'
+import { Art, Panel } from './Silk.jsx'
+import Guide from './Guide.jsx'
 import StampWall from './StampWall.jsx'
 import ModCodex from './ModCodex.jsx'
 import Landscape from './Landscape.jsx'
@@ -36,16 +37,21 @@ function HomeMenu({ setPanel, play, soundOn, onToggleSound }) {
   return (
     <HomeDialog className="home-menu" label="游戏菜单" close={() => setPanel(null)}>
       <button className="menu-close" aria-label="关闭菜单" onClick={() => setPanel(null)}><Icon name="close"/></button>
-      <button type="button" onClick={() => play('endless')}><LineIcon name="endless"/>无尽模式</button>
-      <button type="button" onClick={() => play('leisure')}><LineIcon name="leisure"/>闲甩模式</button>
-      <button type="button" onClick={() => play('practice')}><LineIcon name="practice"/>练习模式</button>
-      <hr/>
-      <button type="button" onClick={() => setPanel('stamps')}><LineIcon name="book"/>我的图鉴</button>
-      <button type="button" onClick={() => setPanel('help')}><LineIcon name="help"/>玩法说明</button>
-      <button type="button" aria-pressed={soundOn} onClick={onToggleSound}>
-        <Icon name={soundOn ? 'sound' : 'muted'}/>声音
-        <span aria-hidden="true">{soundOn ? '开' : '关'}</span>
-      </button>
+      <div className="menu-rack">
+        <div className="mode-tags">
+          <button type="button" onClick={() => play('endless')}><Art name="fish"/><span>无尽模式</span></button>
+          <button type="button" onClick={() => play('leisure')}><Art name="boat"/><span>闲甩模式</span></button>
+          <button type="button" onClick={() => play('practice')}><Art name="target"/><span>练习模式</span></button>
+        </div>
+        <div className="menu-tools">
+          <button type="button" onClick={() => setPanel('stamps')}><Art name="book"/>我的图鉴</button>
+          <button type="button" onClick={() => setPanel('help')}><Art name="scroll"/>玩法说明</button>
+          <button type="button" aria-pressed={soundOn} onClick={onToggleSound}>
+            <Art name="bell"/>
+            <span>声音<b aria-hidden="true">{soundOn ? '开' : '关'}</b></span>
+          </button>
+        </div>
+      </div>
     </HomeDialog>
   )
 }
@@ -53,33 +59,19 @@ function HomeMenu({ setPanel, play, soundOn, onToggleSound }) {
 function HomeDetails({ panel, setPanel, play, stamps, seen, practiced }) {
   const help = panel === 'help'
   const close = () => setPanel(null)
-  const label = help ? '怎么玩' : '我的图鉴'
+  const label = help ? '玩法说明' : '我的图鉴'
   return (
-    <HomeDialog className="overlay-card home-dialog" label={label} close={close}>
-      <div className="dialog-heading">
-        <h2>{label}</h2>
-        <button type="button" className="round-btn" aria-label="关闭" onClick={close}><Icon name="close"/></button>
-      </div>
+    <HomeDialog className="silkHome" label={label} close={close}>
       {help ? (
-        <>
-          <ol className="help-list">
-            <li><strong>画圈</strong>按住画面绕竹棒转，进了红区就放慢</li>
-            <li><strong>得分</strong>绿区半秒一拍，连击 {COMBO_SHIELD_AT} 次得护盾</li>
-            <li><strong>掐线和放飞</strong>按住「掐线」消音，蓄满后点「放飞」{hasTouchInput() ? '或摇一摇手机' : '。空格掐线，F 放飞'}</li>
-            <li><strong>闲甩</strong>甩出蝉鸣，停下听树梢的回应</li>
-          </ol>
-          <button className="btn btn-primary" type="button" onClick={() => play('practice')}>{practiced ? '再练一次' : '开始练习'}</button>
-        </>
+        <Guide close={close} onPractice={() => play('practice')} practiced={practiced}/>
       ) : (
-        <>
-          <div className="book-tabs">
-            <button type="button" aria-pressed={panel === 'stamps'} onClick={() => setPanel('stamps')}>印章 {stamps.length}/{STAMPS.length}</button>
-            <button type="button" aria-pressed={panel === 'mods'} onClick={() => setPanel('mods')}>彩头 {seen.size}/{MODS.length}</button>
+        <Panel home close={close} title={label} kind="booklet">
+          <div className="switches">
+            <button type="button" aria-pressed={panel === 'stamps'} onClick={() => setPanel('stamps')}>印章 <small>{stamps.length}/{STAMPS.length}</small></button>
+            <button type="button" aria-pressed={panel === 'mods'} onClick={() => setPanel('mods')}>彩头 <small>{seen.size}/{MODS.length}</small></button>
           </div>
-          <div className="book-content" key={panel}>
-            {panel === 'stamps' ? <StampWall earned={stamps}/> : <ModCodex seen={seen}/>}
-          </div>
-        </>
+          {panel === 'stamps' ? <StampWall earned={stamps}/> : <ModCodex seen={seen}/>}
+        </Panel>
       )}
     </HomeDialog>
   )

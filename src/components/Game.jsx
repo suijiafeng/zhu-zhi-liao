@@ -23,6 +23,7 @@ import FlyButton from './FlyButton.jsx'
 import OverlayReady from './OverlayReady.jsx'
 import OverlayResult from './OverlayResult.jsx'
 import PauseMenu from './PauseMenu.jsx'
+import { Button, Panel } from './Silk.jsx'
 import { useGameCanvas } from './useGameCanvas.js'
 import { useGameInput } from './useGameInput.js'
 import './gamePaper.css'
@@ -230,7 +231,8 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
 
   return (
     <div className={`game-shell ${S.environment.night ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}>
-      <Landscape readyRef={landscapeReady} fieldRef={wrapRef} game={S} active={phase === 'playing' || phase === 'ready'} />
+      <Landscape readyRef={landscapeReady} fieldRef={wrapRef} game={S}
+        quiet={phase === 'playing' && !S.leisure} active={phase === 'playing' || phase === 'ready'} />
       <div className="playfield" ref={wrapRef}>
         <canvas
           ref={canvasRef}
@@ -263,16 +265,14 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
           </>
         )}
         {phase === 'exiting' && (
-          <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="exit-title" aria-describedby="exit-note">
-            <div className="overlay-card exit-card">
-              <h2 id="exit-title">{S.practice ? '退出练习？' : '退出本局？'}</h2>
-              <p id="exit-note">{S.practice ? '下次练习将从第一步开始。' : '本局分数不会计入纪录。'}</p>
-              <div className="overlay-actions">
-                <button type="button" className="btn btn-primary" autoFocus onClick={resume}>取消</button>
-                <button type="button" className="btn btn-ghost" onClick={onBack}>确认退出</button>
-              </div>
+          <Panel kind="confirm" title={S.practice ? '退出练习？' : '退出本局？'}
+            cover={S.practice ? 'target' : 'spool'} describedBy="exit-note">
+            <p id="exit-note">{S.practice ? '下次练习将从第一步开始。' : '本局分数不会计入纪录。'}</p>
+            <div className="buttons">
+              <Button onClick={onBack}>确认退出</Button>
+              <Button main autoFocus onClick={resume}>取消</Button>
             </div>
-          </div>
+          </Panel>
         )}
         {phase === 'paused' && (
           <PauseMenu mode={mode} hud={hud} onResume={resume} onRestart={start} onBack={onBack}
@@ -280,13 +280,10 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
             soundOn={soundOn} onToggleSound={onToggleSound} />
         )}
         {phase === 'unavailable' && (
-          <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="canvas-error">
-            <div className="overlay-card">
-              <h2 id="canvas-error">无法打开游戏画布</h2>
-              <p>请刷新页面，或换用支持 Canvas 的浏览器。</p>
-              <button className="btn btn-primary" type="button" autoFocus onClick={onBack}>返回首页</button>
-            </div>
-          </div>
+          <Panel kind="confirm problem" title="无法打开游戏画布" cover="house" describedBy="canvas-note">
+            <p id="canvas-note">请刷新页面，或换用<br />支持 Canvas 的浏览器。</p>
+            <Button main autoFocus onClick={onBack}>返回首页</Button>
+          </Panel>
         )}
         {phase === 'ready' && (
           <OverlayReady mode={mode} mod={S.mod} onStart={start} onBack={onBack} touchDevice={touchDevice}
