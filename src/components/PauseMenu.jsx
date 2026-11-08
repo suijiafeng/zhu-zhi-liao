@@ -3,7 +3,7 @@ import SoundToggle from './SoundToggle.jsx'
 
 export default function PauseMenu({ mode, hud, scene, modName, onResume, onRestart, onBack, soundOn, onToggleSound }) {
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" aria-describedby={mode !== 'leisure' ? 'pause-note' : undefined}>
+    <div className="overlay pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" aria-describedby={mode !== 'leisure' ? 'pause-note' : undefined}>
       <div className="overlay-card pause-card">
         <div className="dialog-heading">
           <h2 id="pause-title">已暂停</h2>

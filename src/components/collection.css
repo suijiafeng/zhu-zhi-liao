@@ -9,25 +9,24 @@
   min-height: 4.25rem;
   margin: 0 0 10px;
   padding: 7px 12px;
-  border: 1px solid #c7a15d;
+  border: 1px solid #ffdd9d80;
   border-radius: 10px;
-  background: linear-gradient(#fff9e8, #fbedcb);
-  box-shadow: inset 0 0 0 2px #fff8df, 0 2px 4px #79582915;
-  color: #63491f;
+  background: #124957;
+  color: var(--mist);
   font: 500 .875rem/1.45 var(--font-body);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .stamp-detail .stamp-detail__head {
-  color: #174c3a;
+  color: var(--sunlight);
   font-size: 1rem;
   font-weight: 700;
 }
 
 .stamp-detail .stamp-detail__head small {
   margin-left: 6px;
-  color: #95501a;
+  color: var(--sunlight);
   font: 500 .8rem var(--font-body);
 }
 
@@ -49,10 +48,10 @@
   min-height: 48px;
   padding: 10px 4px;
   scroll-margin-top: 4.75rem;
-  border: 1px solid #c8b28c;
+  border: 1px solid var(--divider);
   border-radius: 10px;
-  background: #f4eddc;
-  color: #63553e;
+  background: #ffffff09;
+  color: #d2e5e7;
   font: 500 .875rem/1.35 var(--font-body);
   text-align: center;
   cursor: pointer;
@@ -72,7 +71,7 @@
   aspect-ratio: 1;
   border: 2px solid currentColor;
   border-radius: 15% 10% 14% 9% / 10% 15% 9% 14%;
-  color: #8b806c;
+  color: #a3bec3;
   font: 600 1.75rem/1 "Kaiti SC", STKaiti, KaiTi, var(--font-display);
 }
 
@@ -86,9 +85,9 @@
 
 .stamp-grid .stamp.earned,
 .collection-entry[data-collected="true"] {
-  background: #fffcf1;
-  border-color: #c7a15d;
-  color: #174c3a;
+  background: #ffffff16;
+  border-color: #ffdd9d80;
+  color: var(--sunlight);
 }
 
 .stamp-grid .stamp.legendary {
@@ -101,20 +100,20 @@
 }
 
 .stamp-grid .stamp[aria-pressed="true"] {
-  border-color: #216444;
-  background: #e6efd9;
-  color: #174c3a;
-  box-shadow: inset 0 0 0 1px #216444;
+  border-color: var(--sunlight);
+  background: #ffdc9126;
+  color: var(--sunlight);
+  box-shadow: inset 0 0 0 1px var(--sunlight);
 }
 
 .stamp-grid .stamp:focus-visible,
 .collection-group summary:focus-visible {
-  outline: 2px solid #174c3a;
+  outline: 2px solid var(--sunlight);
   outline-offset: 1px;
 }
 
 .collection-group {
-  border-bottom: 1px solid #b08a515c;
+  border-bottom: 1px solid var(--divider);
   text-align: left;
 }
 
@@ -126,7 +125,7 @@
   padding: 4px 8px;
   list-style: none;
   cursor: pointer;
-  color: #174c3a;
+  color: var(--sunlight);
   font: 600 1.125rem/1.3 var(--font-display);
 }
 
@@ -136,7 +135,7 @@
 
 .collection-group summary span {
   margin-left: auto;
-  color: #795829;
+  color: var(--mist);
   font: 500 .85rem var(--font-body);
   font-variant-numeric: tabular-nums;
 }
@@ -147,7 +146,7 @@
   width: 7px;
   height: 7px;
   transform: rotate(45deg);
-  border: solid #986c37;
+  border: solid var(--sunlight);
   border-width: 0 2px 2px 0;
 }
 
@@ -170,10 +169,10 @@
 
 .collection-entry {
   padding: 10px;
-  border: 1px solid #ac874955;
+  border: 1px solid var(--divider);
   border-radius: 10px;
-  background: #f4eddc;
-  color: #625944;
+  background: #ffffff09;
+  color: #d2e5e7;
   font-family: var(--font-body);
   overflow-wrap: anywhere;
 }
@@ -196,18 +195,18 @@
 
 .collection-entry[data-collected="true"] .collection-name span {
   font-weight: 600;
-  color: #ad3821;
+  color: var(--sunlight);
 }
 
 .collection-entry p {
   margin: 4px 0 0;
   font-size: .875rem;
   line-height: 1.5;
-  color: #6a5b42;
+  color: var(--mist);
 }
 
 @media (hover: hover) {
-  .stamp-grid .stamp:hover { border-color: #216444; }
+  .stamp-grid .stamp:hover { border-color: var(--sunlight); }
   .collection-group summary:hover { background: #bd8f3012; }
 }
 

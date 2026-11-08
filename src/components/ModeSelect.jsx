@@ -35,6 +35,7 @@ function HomeDialog({ className, label, close, children }) {
 function HomeMenu({ setPanel, play, soundOn, onToggleSound }) {
   return (
     <HomeDialog className="home-menu" label="游戏菜单" close={() => setPanel(null)}>
+      <button className="menu-close" aria-label="关闭菜单" onClick={() => setPanel(null)}><Icon name="close"/></button>
       <button type="button" onClick={() => play('endless')}><LineIcon name="endless"/>无尽模式</button>
       <button type="button" onClick={() => play('leisure')}><LineIcon name="leisure"/>闲甩模式</button>
       <button type="button" onClick={() => play('practice')}><LineIcon name="practice"/>练习模式</button>
@@ -112,7 +113,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
         </button>
         <button type="button" className="menu-toggle" aria-label="菜单" aria-haspopup="dialog"
           aria-expanded={panel === 'menu'} onClick={() => setPanel('menu')}>
-          {panel === 'menu' ? <Icon name="close"/> : <LineIcon name="menu"/>}
+          <LineIcon name="menu"/>
         </button>
       </div>
       {panel === 'menu' ? (

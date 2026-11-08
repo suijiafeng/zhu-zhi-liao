@@ -42,42 +42,63 @@
 }
 .menu-toggle svg { width: 58%; height: 58%; filter: drop-shadow(0 1px 2px #0f495880); }
 .home-menu {
-  --top: calc(var(--safe-top) + var(--inset) + var(--size) + 4px);
+  --top: max(15dvh, calc(var(--safe-top) + var(--inset) + var(--size) + 6px));
   position: fixed;
   inset: var(--top) calc(var(--safe-right) + var(--edge)) auto auto;
   margin: 0;
-  width: clamp(162px, 24cqmin, 202px);
-  max-height: calc(100dvh - var(--top) - var(--safe-bottom) - 10px);
-  padding: 6px;
-  border: 1px solid #fff6;
-  border-radius: 18px;
-  background: #0a394bd9;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 8px 28px #062c462b;
-  color: #fffef5;
+  width: clamp(144px, 23cqmin, 196px);
+  max-height: calc(100dvh - var(--top) - var(--safe-bottom) - 6px);
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--mist);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.home-menu::backdrop { background: transparent; }
+.home-menu::backdrop {
+  background: linear-gradient(to left, #053447f5, #043849e6 max(25%, 125px),
+    #063b5122 max(45%, 195px), transparent max(60%, 250px));
+}
 .home-menu button {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: clamp(44px, 5.8cqmin, 54px);
-  gap: .8em;
-  padding: 0 1em;
-  font: 500 clamp(15px, 2cqmin, 18px)/1.4 var(--font-body);
+  min-height: clamp(44px, 6cqmin, 54px);
+  gap: 9px;
+  padding: 0 12px;
+  font: 500 clamp(14px, 2cqmin, 17px)/1.4 var(--font-body);
+  letter-spacing: .05em;
   border-radius: 12px;
 }
+.home-menu .menu-close {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--inset));
+  right: calc(var(--safe-right) + var(--edge));
+  width: var(--size);
+  height: var(--size);
+  justify-content: center;
+  padding: 0;
+}
 .home-menu svg { width: 1.35em; height: 1.35em; flex: none; }
-.home-menu span { margin-left: auto; opacity: .8; font-size: .9em; }
-.home-menu hr { height: 1px; border: 0; background: #ffffff38; margin: 4px 12px; }
+.menu-close svg { width: 24px; height: 24px; }
+.home-menu button:nth-of-type(n+2):nth-of-type(-n+4) { font-size: clamp(16px, 2.3cqmin, 19px); }
+.home-menu button:nth-of-type(n+2):nth-of-type(-n+4) svg { color: var(--sunlight); }
+.home-menu button + button { margin-top: clamp(0px, 5dvh - 22px, 9px); }
+.home-menu span { font-size: .82em; background: #fff3; border-radius: 5px; padding: 1px 4px; }
+.home-menu hr { height: 1px; border: 0; background: #ffffff85; margin: clamp(5px, 3dvh, 16px) 0; }
 .home-menu button:focus-visible { outline: 2px solid #fffe; outline-offset: -2px; box-shadow: none; }
 .home-menu button:active { background: #ffffff24; }
-@container (max-height: 360px) {
-  .home-menu { padding: 4px; }
-  .home-menu button { min-height: clamp(36px, (100cqh - var(--inset) - var(--size) - 34px) / 6, 44px); }
+.home:has(dialog[open]) .menu-toggle, .home:has(.home-dialog) .home-start { visibility: hidden; }
+@container (max-height: 400px) {
+  .home-menu { padding: 0 6px; }
+  .home-menu button { min-height: clamp(36px, 11cqh, 44px); }
+  .home-menu hr { margin: 5px 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-menu button:not(.menu-close) { animation: menu-in .22s ease-out backwards; }
+  .home-menu hr ~ button { animation-delay: .06s; }
+  @keyframes menu-in { from { opacity: 0; transform: translateX(12px); } }
+  .home-layout :is(.brand, .home-start, .toy-stage) { transition: left .24s, top .24s, translate .24s, width .24s; }
 }
 .brand {
   position: absolute;
@@ -88,8 +109,10 @@
   line-height: 0;
   transition: opacity .2s;
 }
-@container (max-width: 620px) {
-  .home-layout:has(.menu-toggle[aria-expanded=true]) .brand { opacity: 0; }
+@container (max-aspect-ratio: 9/10) {
+  .home-layout:has([aria-expanded=true]) .brand { left: 32%; top: 18%; width: min(37cqw, 20cqh); }
+  .home-layout:has([aria-expanded=true]) .toy-stage { translate: -10% 0; }
+  .home-layout:has([aria-expanded=true]) .home-start { left: 32%; }
 }
 .brand img { width: 100%; filter: url(#silk) drop-shadow(0 2px 5px #15597970); }
 .seal {
