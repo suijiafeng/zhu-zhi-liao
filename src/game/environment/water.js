@@ -8,6 +8,6 @@ export const currents = {
 export function waterOptions(modId, weather) {
   if (Object.hasOwn(currents, modId)) return [modId]
   if (weather === 'fog') return ['lake', 'stream']
-  if (['storm', 'hail', 'wind'].includes(weather)) return ['river', 'sea']
+  if (['storm', 'thunderstorm', 'blizzard', 'hail', 'wind'].includes(weather)) return ['river', 'sea']
   return ['lake', 'stream', 'river']
 }

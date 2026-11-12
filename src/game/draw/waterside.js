@@ -6,6 +6,7 @@ import { drawHaze, drawWeather } from './weather.js'
 import { drawVillage, drawWillows } from './village.js'
 import { drawRiver } from './river.js'
 import { dockLayout, drawDock } from './dock.js'
+import { winterCover } from './foliage.js'
 import { drawWaterFeatures } from './vegetation.js'
 import { drawCanopy, drawFallingLeaves } from './canopy.js'
 import { drawShoreAir, drawWaterAir } from './atmosphere.js'
@@ -48,8 +49,9 @@ function swallow(ctx, wing) {
 }
 
 function swallows(ctx, scene, t) {
-  const { w, h, darkness, rain, hail, fog, birds = 4, season, nextSeason, seasonMix } = scene
-  const warmth = season === 'winter' ? seasonMix : nextSeason === 'winter' ? 1 - seasonMix : 1
+  const { w, h, darkness, rain, hail, fog, birds = 4, shelter } = scene
+  if (shelter >= 1) return
+  const warmth = 1 - winterCover(scene)
   const scare = scene.motion.scare
   const flock = hasSkyBirds(scene.life) ? 1 - (scene.lifeAlpha ?? 1) : 1
   const visible = warmth * (1 - darkness) * (1 - Math.max(rain, hail, fog)) * flock
@@ -60,10 +62,11 @@ function swallows(ctx, scene, t) {
     const p = journey * 1.55 - i * (portrait ? .052 : .035)
     if (p < 0 || p > 1) continue
     const phase = t * 16 + i * 2
-    const flap = Math.max(scare, Math.sin(t * 2.6 - i * .7))
+    const flee = scene.returning ? 0 : clamp((shelter - i * .035) * 1.25, 0, 1)
+    const flap = Math.max(scare, flee, Math.sin(t * 2.6 - i * .7))
     const scale = .62 + .14 * i
-    const x = w * (1.03 - 1.06 * p)
-    const y = h * (portrait ? .365 : .32) + 40 * Math.sin(p * 6.3) - i * 20 + Math.sin(phase) * 2
+    const x = w * (1.03 - 1.06 * p - 1.12 * flee)
+    const y = h * ((portrait ? .365 : .32) - .17 * flee) + 40 * Math.sin(p * 6.3) - i * 20 + Math.sin(phase) * 2
     ctx.save()
     const lift = Math.sin(Math.PI * (1 - scare) ** .45)
     ctx.translate(x - lift * (30 + i * 18), y - lift * (45 + i * 22))
@@ -137,6 +140,7 @@ export function createWaterside(ctx, view) {
     Object.assign(scene, game?.environment ?? homeEnvironment(t))
     scene.quiet = view?.quiet ?? (!!game && game.mode !== 'leisure')
     scene.titleScreen = !game
+    scene.weatherTick = game?.tick ?? t * 60
     if (!game) view?.light?.(scene.darkness)
     if (!game && scene.skyEvent === 'rainbow') scene.detailAlpha *= .25
     scene.sun = celestialPosition(scene)

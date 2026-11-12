@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { roundEnvironment, describeEnvironment } from '../src/game/environment.js'
 import { homeEnvironment } from '../src/game/environment/home.js'
 import { currents } from '../src/game/environment/water.js'
-import { weatherTypes } from '../src/game/environment/weather.js'
+import { isSevereWeather, thunderPhase, weatherTypes } from '../src/game/environment/weather.js'
 import { periods } from '../src/game/environment/time.js'
 import { celestialPosition } from '../src/game/draw/sky.js'
 import { createGameState, resetRound, updateLayout } from '../src/game/state.js'
@@ -19,9 +19,16 @@ test('home keeps a continuous two-minute cycle across all four seasons', () => {
   let last = phases[0]
   for (let tick = 1; tick <= 3600; tick++) {
     const scene = homeEnvironment(tick / 30)
-    for (const field of ['darkness', 'rain', 'snow', 'hail', 'fog', 'windStrength', 'cloudCover']) {
+    for (const field of ['darkness', 'rain', 'snow', 'hail', 'fog', 'windStrength', 'cloudCover', 'thunderstorm', 'blizzard']) {
       assert.ok(scene[field] >= 0 && scene[field] <= 1)
       assert.ok(Math.abs(last[field] - scene[field]) < .03, field)
+    }
+    if (scene.blizzard) assert.ok(scene.season === 'winter' && scene.snow === 1 && !scene.life)
+    if (scene.thunderstorm) assert.ok(scene.season === 'summer' && scene.rain >= .58 && !scene.life)
+    assert.ok(Math.abs(scene.shelter - last.shelter) < .035)
+    if (isSevereWeather(scene.weather)) {
+      assert.equal(scene.shelter, 1)
+      assert.equal(scene.life, null)
     }
     if (scene.season !== last.season) {
       assert.equal(last.nextSeason, scene.season)
@@ -30,6 +37,23 @@ test('home keeps a continuous two-minute cycle across all four seasons', () => {
     }
     last = scene
   }
+})
+
+test('the summer storm reaches its lightning beat and winter snow turns into a blizzard', () => {
+  for (const [leaving, back] of [[36.91, 46.5], [96.91, 102.75]]) {
+    const retreat = homeEnvironment(leaving)
+    const returning = homeEnvironment(back)
+    assert.ok(retreat.shelter > 0 && retreat.shelter < 1 && !retreat.returning)
+    assert.ok(returning.shelter > 0 && returning.shelter < 1 && returning.returning)
+  }
+  const summer = homeEnvironment(42)
+  assert.equal(summer.thunderstorm, 1)
+  assert.equal(thunderPhase(42 * 60), 0)
+  assert.equal(thunderPhase(119), -1)
+  assert.equal(thunderPhase(120 + 480), 0)
+  const winter = homeEnvironment(98.75)
+  assert.equal(winter.blizzard, 1)
+  assert.equal(winter.waterside, 'bambooSnow')
 })
 
 test('the sun rises on the left and sets on the right, out of sight at both handoffs', () => {
@@ -80,9 +104,22 @@ test('seasonal weather and river conditions stay natural without consuming gamep
         assert.ok(['spring', 'summer'].includes(scene.season))
         assert.ok(['noon', 'afternoon', 'dusk'].includes(scene.period))
       }
-      if (scene.weather === 'storm') {
+      if (scene.weather === 'storm' || scene.weather === 'thunderstorm') {
         assert.notEqual(scene.season, 'winter')
         assert.ok(scene.rain === 1 && scene.windStrength > .6)
+      }
+      if (scene.weather === 'thunderstorm') {
+        assert.equal(scene.thunderstorm, 1)
+        assert.equal(scene.season, 'summer')
+        assert.ok(['afternoon', 'dusk', 'evening', 'night'].includes(scene.period))
+      }
+      if (scene.weather === 'blizzard') {
+        assert.equal(scene.blizzard, 1)
+        assert.ok(scene.snow === 1 && scene.temperature <= 0 && scene.windStrength > .7)
+      }
+      if (scene.blizzard || scene.thunderstorm) {
+        assert.ok(['river', 'sea'].includes(scene.waterId))
+        assert.ok(scene.humidity >= .92 && !scene.afterRain)
       }
       if (scene.weather === 'fog') {
         assert.ok(scene.hour <= 10 && scene.windStrength < .1)

@@ -1,10 +1,17 @@
 import { mixColor, mixPalette } from './color.js'
 import { drawEaves } from './waterDrops.js'
 import { driftTufts } from './vegetation.js'
+import { drawPeachTree } from './peach.js'
 
 // 河岸以水线为原点。窄屏减少两岸的房屋数，保留桥、塔和近处的柳树。
 function scaleFor({ w, h }) {
   return Math.min(h / 1000, .58 + w / 4000)
+}
+
+// 岸景与飘落的花瓣共用树冠位置，树根落在石岸上沿。
+export function peachPosition({ w, h, shore }) {
+  const size = Math.min(.98, w / 1510, h / 1000)
+  return { x: w * .9, y: shore - 15 * scaleFor({ w, h }), size }
 }
 
 function randomStream() {
@@ -354,6 +361,7 @@ export function drawVillage(ctx, scene) {
   ctx.scale(size, size)
   bridge(ctx, style)
   ctx.restore()
+  drawPeachTree(ctx, peachPosition(scene), style, random)
 }
 
 // 枝条的根部扎在主枝上，越往末端越容易受风，细叶更晚转向。
@@ -446,7 +454,7 @@ export function drawWillows(ctx, scene, t, wind) {
     foliage: mixPalette(day, night, darkness),
   }
   const unit = scaleFor(scene)
-  for (const [x, size] of [[w * .12, 1], [w * .38, .42], [w * .89, .58]]) {
+  for (const [x, size] of [[w * .12, 1], [w * .38, .42]]) {
     ctx.save()
     ctx.translate(x, shore)
     ctx.scale(unit * size, unit * size)

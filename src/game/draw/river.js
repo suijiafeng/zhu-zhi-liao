@@ -95,7 +95,7 @@ function wavelets(ctx, w, depth, t, chop, darkness, drift) {
 function moonReflection(ctx, { w, h, sun }, depth, t, chop) {
   const radius = Math.min(w, h) * .037
   const step = radius / 11
-  ctx.fillStyle = '#fff4bf'
+  ctx.fillStyle = '#d9efff'
   for (let i = -10; i <= 10; i++) {
     const wave = i * 1.7 - t * 2.4
     const lift = Math.sin(wave) + .45 * Math.cos(i * 3.8 + t * 3.2)
@@ -187,12 +187,12 @@ export function drawRiver(ctx, scene, t, wind) {
     glow.addColorStop(0, color + '00')
     glow.addColorStop(.5, color + '55')
     glow.addColorStop(1, color + '00')
-    ctx.globalAlpha = sun.visibility * (sun.night ? .46 : .85)
+    ctx.globalAlpha = sun.visibility * sun.light * (sun.night ? .46 : .85)
     ctx.fillStyle = glow
     ctx.fillRect(sun.x - span, 0, span * 2, depth)
     if (sun.night && scene.fullMoon) moonReflection(ctx, scene, depth, waveTime, chop)
     glimmer(ctx, sun.x, depth, span * (sun.night ? .53 : .86), waveTime,
-      color, sun.visibility * (sun.night ? .67 : 1))
+      color, sun.visibility * sun.light * (sun.night ? .67 : 1))
   }
   if (darkness > 0) {
     for (const x of [.06, .21, .29, .4, .49, .6, .72, .83, .94]) {

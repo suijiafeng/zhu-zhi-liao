@@ -56,5 +56,7 @@ button:focus-visible, summary:focus-visible {
   .playfield { bottom: 0; }
 }
 .game-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+/* 继续对局时画布接回快捷键焦点，避免浏览器沿屏幕四边描线。 */
+.game-canvas:focus { outline: none; }
 .game-canvas:active { cursor: grabbing; }
 .ui-chrome { pointer-events: none; z-index: 2; }

@@ -8,15 +8,50 @@ const TAU = Math.PI * 2
 const hand = typeof Image === 'function' ? new Image() : null
 if (hand) hand.src = new URL('../../assets/hand.webp', import.meta.url).href
 
-// 从拇指上方裁开，余下的杆身由 shaft 按实时弯曲量绘制。
-const cut = 755
-function drawGrip(ctx, scale, darkness) {
+// 将原画沿竿轴转正一次，掌心在 (104, 952)，竿顶和拇指上方的直段分别距掌心 944、176 像素。
+const palm = { x: 104, y: 952 }
+const tip = 944, handle = 176
+let texture, shade
+
+function rodTexture(darkness) {
+  if (!hand?.complete || !hand.naturalWidth) return null
+  if (texture && shade === darkness) return texture
+  const canvas = texture ?? document.createElement('canvas')
+  canvas.width = 432
+  canvas.height = 1704
+  const ink = canvas.getContext('2d')
+  if (!ink) return null
+  ink.translate(palm.x, palm.y)
+  ink.scale(-1, 1)
+  ink.rotate(-GRIP_ANGLE)
+  if (darkness > 0) ink.filter = `brightness(${1 - .22 * darkness}) saturate(${1 - .16 * darkness})`
+  ink.drawImage(hand, -GRIP.x, -GRIP.y)
+  texture = canvas
+  shade = darkness
+  return texture
+}
+
+function paintedRod(ctx, image, scale, length, flex) {
+  // 手掌到拇指固定。上段按原画的纵坐标分段，竹节、红线和高光始终跟随同一处竹纹。
+  const parts = 8
+  const sourceStep = (tip - handle) / parts
+  const reach = (length + 3) / scale
+  const step = (reach - handle) / parts
+  const offset = i => flex / scale * (1 - i / parts) ** 2
   ctx.save()
-  ctx.scale(-scale, scale)
-  ctx.rotate(-GRIP_ANGLE)
-  if (darkness > 0) ctx.filter = `brightness(${1 - .22 * darkness}) saturate(${1 - .16 * darkness})`
-  const w = hand.naturalWidth, h = hand.naturalHeight - cut
-  ctx.drawImage(hand, 0, cut, w, h, -GRIP.x, cut - GRIP.y, w, h)
+  ctx.scale(scale, scale)
+  const base = palm.y - handle
+  ctx.drawImage(image, 0, base, image.width, image.height - base,
+    -palm.x, -handle, image.width, image.height - base)
+  // 相邻区段沿同一条抛物线相接，多采样几行相同的纹理，防止旋转时出现透明细缝。
+  for (let i = 0; i < parts; i++) {
+    const x = offset(i)
+    ctx.save()
+    ctx.transform(1, 0, (offset(i + 1) - x) / sourceStep, step / sourceStep, x, i * step - reach)
+    const rows = sourceStep + 6
+    ctx.drawImage(image, palm.x - 24, palm.y - tip + i * sourceStep, 48, rows, -24, 0, 48, rows)
+    ctx.restore()
+  }
   ctx.restore()
 }
 
@@ -122,33 +157,29 @@ function shaft(ctx, end, restEnd, flex) {
 export function drawBamboo(ctx, S) {
   ctx.save()
   const { length, restLength, baseX, baseY, angle, flex, gripScale } = rodPose(S)
-  const held = hand?.complete && hand.naturalWidth
-  const handle = held ? (GRIP.y - cut) * gripScale : 19
-  const end = length - handle
+  const image = rodTexture(S.environment.darkness)
   ctx.translate(baseX, baseY)
   ctx.rotate(angle)
-  if (held) drawGrip(ctx, gripScale, S.environment.darkness)
+  if (image) paintedRod(ctx, image, gripScale, length, flex)
   ctx.translate(0, -length)
-  ctx.save()
-  const width = held ? 2.15 * gripScale : 1
-  ctx.scale(width, 1)
-  shaft(ctx, end, restLength - handle, flex / width)
-  ctx.restore()
-
-  const red = finish(ctx, 8, ['#751609', '#cd321b', '#ff7244', '#bc210c', '#70160e', '#d53714'])
-  ctx.fillStyle = red
-  ctx.lineWidth = 1.2
-  ctx.strokeStyle = '#661a09'
-  if (!held) {
+  if (!image) {
+    // 原画加载中或画布不可用时保留矢量竿。
+    ctx.save()
+    shaft(ctx, length - 19, restLength - 19, flex)
+    ctx.restore()
+    ctx.fillStyle = finish(ctx, 8, ['#751609', '#cd321b', '#ff7244', '#bc210c', '#70160e', '#d53714'])
+    ctx.lineWidth = 1.2
+    ctx.strokeStyle = '#661a09'
     roundRect(ctx, -8, length - 22, 16, 23, 4)
     ctx.fill()
     ctx.stroke()
   }
   // 杆梢缠线和节拍光圈跟着铜环一起走。
   ctx.translate(flex, -8)
-  ctx.rotate(Math.atan(2 * flex / (end + 8)))
+  const span = image ? length + 3 - handle * gripScale : length - 11
+  ctx.rotate(Math.atan(2 * flex / span))
   ctx.translate(0, 8)
-  for (let i = 0; i < 6; i++) {
+  if (!image) for (let i = 0; i < 6; i++) {
     roundRect(ctx, -6.6, 8 + i * 3.65, 13.2, 4, 2)
     ctx.fill()
     ctx.stroke()

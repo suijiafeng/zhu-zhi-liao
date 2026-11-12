@@ -1,9 +1,12 @@
 import { mixPalette } from './color.js'
+import { thunderPhase } from '../environment/weather.js'
 
 // 霞光会同时改变天顶、地平线和云底。远山雷暴只压暗背阳一岸的积云。
 const embers = ['#54366c', '#ea5d5c', '#ffa43b', '#ffe39c', '#8b385c', '#ffb04b']
+const thunderClouds = ['#1f2744', '#3d496a', '#8697aa', '#a8bac6', '#242943', '#929cb5']
 
 export function skyColors(palette, scene) {
+  if (scene.thunderstorm) return mixPalette(palette, thunderClouds, scene.thunderstorm * (1 - .55 * scene.darkness))
   return scene.skyEvent === 'fieryClouds' ? mixPalette(palette, embers, scene.detailAlpha ?? 1) : palette
 }
 
@@ -75,7 +78,11 @@ function distantStorm(ctx, { w, shore }, t) {
   if (phase > 1.35) return
   const pulse = Math.sin(Math.PI * phase / 1.35) ** 3
   const cycle = Math.floor((t + 6.8) / 8.5)
-  ctx.translate(x + width * .28 * Math.cos(cycle * 8), y)
+  discharge(ctx, x + width * .28 * Math.cos(cycle * 8), y, width, shore, pulse, cycle)
+}
+
+function discharge(ctx, x, y, width, shore, pulse, cycle) {
+  ctx.translate(x, y)
   glow(ctx, 0, 0, width * .6, width * .44, '#dcdcff', pulse * .86)
   ctx.globalAlpha *= pulse ** 4
   ctx.strokeStyle = '#eaeaff'
@@ -216,6 +223,24 @@ function airLayer(painters) {
   }
 }
 
-export const drawSkyAir = airLayer({ rainbow, doubleRainbow: rainbow, distantStorm, cloudRays, sunshower })
+const skyAir = airLayer({ rainbow, doubleRainbow: rainbow, distantStorm, cloudRays, sunshower })
+
+export function drawSkyAir(ctx, scene, t) {
+  skyAir(ctx, scene, t)
+  if (!scene.thunderstorm) return
+  const { w, shore, weatherTick, thunderstorm } = scene
+  const phase = thunderPhase(weatherTick)
+  if (Math.abs(phase) > 42) return
+  const pulse = Math.cos(phase * Math.PI / 84) ** 2
+  const cycle = Math.floor(weatherTick / 480)
+  const x = w * (cycle % 2 ? .73 : .27)
+  const y = shore * .39
+  const width = Math.min(.36 * w, 500)
+  ctx.save()
+  ctx.globalAlpha *= thunderstorm
+  glow(ctx, x, y, width, shore * .56, '#b6caff', pulse * .55)
+  discharge(ctx, x, y, width, shore * 2.2, pulse, cycle)
+  ctx.restore()
+}
 export const drawShoreAir = airLayer({ goldenMist, sunbeams, heatHaze })
 export const drawWaterAir = airLayer({ steamFog })

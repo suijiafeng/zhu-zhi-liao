@@ -2,17 +2,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { allScenes } from '../scripts/scenes.mjs'
 import { createWaterside } from '../src/game/draw/waterside.js'
+import { dockLayout } from '../src/game/draw/dock.js'
+import { koi } from '../src/game/draw/wildlife/water.js'
 
-// 优先选一次能覆盖三种新景物的真实组合，再补齐只能单独出现的景物。
+// 优先选一次能覆盖多层的组合，也保留强降水时没有动物和天象的样例。
 function* samples() {
   const choices = new Map()
   for (const scene of allScenes([{ id: 'plain' }])) {
-    const ids = [scene.skyEvent, scene.waterside, scene.life].filter(Boolean)
+    const ids = [scene.weather, scene.skyEvent, scene.waterside, scene.life].filter(Boolean)
     const key = ids.join('/')
-    if (ids.length && !choices.has(key)) choices.set(key, { ids, scene })
+    if (!choices.has(key)) choices.set(key, { ids, scene })
   }
   const seen = new Set()
-  for (const count of [3, 2, 1]) {
+  for (const count of [4, 3, 2, 1]) {
     for (const { ids, scene } of choices.values()) {
       if (ids.filter(id => !seen.has(id)).length !== count) continue
       for (const id of ids) seen.add(id)
@@ -53,6 +55,22 @@ function fakeContext(canvas, stacks) {
   })
 }
 
+test('koi clear the dock and lotus leaves throughout the swim and leap', () => {
+  for (const [w, h] of [[850, 1840], [1000, 1000], [1778, 1000], [2300, 1000]]) {
+    const shore = Math.round(h * (h > w ? .821 : .766))
+    const dock = dockLayout(w, h, shore)
+    const scene = { w, shore, dock, darkness: 0 }
+    const ctx = fakeContext({ width: w, height: h }, [])
+    const tail = 47 * Math.max(.92, dock.pondScale)
+    for (let tick = 0; tick < 12 * 24; tick++) {
+      koi(ctx, scene, tick / 24, { alarm: 10 })
+      assert.ok(scene.prey.x - tail > dock.width)
+      assert.ok(scene.prey.x + tail < w - 535 * dock.pondScale)
+      assert.ok(scene.prey.y > shore && scene.prey.y < h)
+    }
+  }
+})
+
 test('nature scenes render finite geometry and balance canvas state on phone and desktop', t => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'document')
   const stacks = []
@@ -65,11 +83,15 @@ test('nature scenes render finite geometry and balance canvas state on phone and
   assert.ok(scenes.length)
   for (const [width, height] of [[390, 844], [1280, 800]]) {
     const draw = createWaterside(fakeContext({ width, height }, stacks))
+    for (const time of [11.13, 35.62, 36.91, 42, 46.5, 80, 96.91, 102.75, 109]) {
+      draw(time)
+      assert.ok(stacks.every(stack => !stack.length))
+    }
     for (const [i, environment] of scenes.entries()) {
-      const { skyEvent, waterside, life } = environment
-      const label = `${width}×${height} ${skyEvent}/${waterside}/${life}`
-      for (const time of [.95, 3.1]) {
-        assert.doesNotThrow(() => draw(i * 13 + time, { mode: 'leisure', environment }), label)
+      const { weather, skyEvent, waterside, life } = environment
+      const label = `${width}×${height} ${weather}/${skyEvent}/${waterside}/${life}`
+      for (const tick of [120, 186]) {
+        assert.doesNotThrow(() => draw(i * 8 + tick / 60, { mode: 'leisure', environment, tick }), label)
         assert.ok(stacks.every(stack => !stack.length), `${label} unbalanced save`)
       }
     }

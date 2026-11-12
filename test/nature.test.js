@@ -25,9 +25,12 @@ test('each nature item is reachable and later choices respect earlier conditions
     }
     if (s.waterside === 'shoreIce') {
       assert.ok(s.season === 'winter' && s.temperature < 0)
-      assert.ok(!['koi', 'frog', 'egret', 'turtle'].includes(s.life))
+      assert.ok(!['ducks', 'koi', 'frog', 'egret', 'turtle'].includes(s.life))
     }
-    if (s.weather === 'storm' || s.weather === 'hail') assert.equal(s.life, null)
+    if (['storm', 'hail', 'thunderstorm', 'blizzard'].includes(s.weather)) {
+      assert.equal(s.life, null)
+      assert.equal(s.shelter, 1)
+    }
   }
   const catalog = [...skyEvents, ...vegetation, ...wildlife]
   assert.equal(seen.size, catalog.length)
@@ -35,11 +38,25 @@ test('each nature item is reachable and later choices respect earlier conditions
   assert.ok(spring)
 })
 
+test('ducklings only swim in warm, still water during spring or summer daylight', () => {
+  const ducks = wildlife.find(item => item.id === 'ducks')
+  const lake = { season: 'spring', hour: 6, weather: 'clear', waterId: 'lake', waterTemperature: 15, windStrength: .2 }
+  assert.ok(ducks.when(lake))
+  assert.ok(ducks.when({ ...lake, season: 'summer', waterId: 'stream', weather: 'rain', rain: .58 }))
+  for (const change of [
+    { season: 'autumn' }, { season: 'winter' }, { hour: 5 }, { hour: 18 }, { waterTemperature: 14 },
+    { waterId: 'river' }, { waterId: 'sea' }, { windStrength: .8 }, { weather: 'storm', rain: 1 }, { waterside: 'shoreIce' },
+  ]) assert.equal(ducks.when({ ...lake, ...change }), false)
+})
+
 test('a crescent faces the setting or rising sun and a new moon casts no reflections', () => {
   const at = (hour, moonPhase) => celestialPosition({ hour, moonPhase, cloudCover: .1, w: 1000, shore: 800 })
   assert.ok(at(19, 'crescent').x > at(19, 'full').x)
   assert.ok(at(5, 'crescent').x < at(5, 'full').x)
   assert.equal(at(23, 'new').visibility, 0)
+  assert.equal(at(12, 'new').light, 1)
+  assert.deepEqual(['new', 'crescent', 'half', 'gibbous', 'full'].map(phase => at(20, phase).light),
+    [0, .18, .5, .76, 1])
   assert.equal(at(12, 'new').visibility, 1)
 })
 

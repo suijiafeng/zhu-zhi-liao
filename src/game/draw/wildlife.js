@@ -1,9 +1,10 @@
-import { koi, frog, turtle } from './wildlife/water.js'
+import { ducks, koi, frog, turtle } from './wildlife/water.js'
 import { butterfly, dragonfly, traceInsect } from './wildlife/insects.js'
 import { egret, geese, bat, sparrow, swallow } from './wildlife/birds.js'
 
 // water 在码头后，near 在码头前。会飞过天空的来客会替代远处的燕群。
 const visitors = {
+  ducks: { water: ducks },
   koi: { water: koi },
   turtle: { water: turtle },
   frog: { near: frog },
@@ -35,7 +36,7 @@ export function createWildlife(scene) {
       const { life, motion } = scene
       if (visitor !== visitors[life]) {
         visitor = visitors[life]
-        state = { alarm: 10, scare: 0, approach: 0, dt: 0, arrival: t, home: motion.tipX == null }
+        state = { alarm: 10, scare: 0, approach: 0, dt: 0, home: motion.tipX == null }
         lastTime = t
       }
       if (!visitor) return
@@ -44,12 +45,13 @@ export function createWildlife(scene) {
       state.alarm = motion.scare > state.scare ? (1 - motion.scare) * 1.6 : state.alarm + state.dt
       state.scare = motion.scare
       lastTime = t
-      const age = t - state.arrival
+      // 首页按出场时段计时，对局沿用场景时间。全屏或旋转重绘时不从头起步。
+      const age = scene.lifeAge ?? t
       visitor.prepare?.(scene, age, state)
       draw(visitor.water, ctx, age)
     },
     near(ctx, t, wind) {
-      if (visitor) draw(visitor.near, ctx, t - state.arrival, wind)
+      if (visitor) draw(visitor.near, ctx, scene.lifeAge ?? t, wind)
     },
   }
 }

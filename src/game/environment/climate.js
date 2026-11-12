@@ -12,9 +12,10 @@ const ordinary = { weight: 5, warmth: 0, moisture: 0, breeze: 1 }
 const humid = { weight: 3, warmth: -2, moisture: .12, breeze: .76 }
 const dry = { weight: 3, warmth: 2, moisture: -.12, breeze: 1.24 }
 const clearing = { weight: 4, warmth: -1, moisture: .2, breeze: .9, afterRain: true }
+const wetWeather = ['rain', 'snow', 'fog', 'hail', 'storm', 'blizzard', 'thunderstorm']
 
 export function climateOptions({ season, weather }) {
-  if (['rain', 'snow', 'fog', 'hail', 'storm'].includes(weather)) return [ordinary, humid]
+  if (wetWeather.includes(weather)) return [ordinary, humid]
   if (season !== 'winter' && ['clear', 'cloudy'].includes(weather)) return [ordinary, humid, dry, clearing]
   return [ordinary, humid, dry]
 }
@@ -24,10 +25,10 @@ export function localClimate(scene, air) {
   const { low, high, water } = climate[season]
   const warm = .5 + .5 * Math.cos((hour - 14) * Math.PI / 12)
   const degrees = low + (high - low) * warm + air.warmth - 3 * warm * cloudCover
-  const wet = ['rain', 'fog', 'storm', 'snow', 'hail'].includes(weather)
+  const wet = wetWeather.includes(weather)
   const moisture = .78 - .3 * warm + cloudCover * .14 + air.moisture
   return {
-    temperature: Math.round(weather === 'snow' ? Math.min(0, degrees) : degrees),
+    temperature: Math.round(scene.snow ? Math.min(0, degrees) : degrees),
     waterTemperature: water + air.warmth * .5,
     humidity: clamp(moisture, wet ? .92 : air.afterRain ? .87 : .3, 1),
     afterRain: !!air.afterRain,

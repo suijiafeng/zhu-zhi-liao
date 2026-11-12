@@ -1,4 +1,5 @@
 import { DUET_TARGET_TICKS } from '../constants.js'
+import { isSevereWeather } from '../environment/weather.js'
 import { isQuietForNap } from '../physics.js'
 import { clamp } from '../utils.js'
 import { drawCat } from './cat.js'
@@ -248,7 +249,7 @@ function drawGolden(ctx, S, ev) {
   }
 }
 
-// 竖屏让出顶部灯笼和连击数，横屏利用轨道两边的留白。
+// 竖屏让出顶部分数和连击数，横屏利用轨道两边的留白。
 function perchHeight({ w, h, cy, orbitY }) {
   return w < h ? cy + orbitY : cy + 12
 }
@@ -285,6 +286,17 @@ export function drawLeisureEcho(ctx, S, W, H) {
   ctx.save()
   ctx.lineCap = ctx.lineJoin = 'round'
   ctx.globalAlpha = Math.min(1, life / 25, (100 - life) / 10)
-  drawPerch(ctx, S, W - 60, perchHeight(S.layout), life / 100, -1)
+  const y = perchHeight(S.layout)
+  if (isSevereWeather(S.environment.weather)) {
+    const reach = S.reducedMotion ? 18 : 8 + 32 * (1 - life / 100)
+    for (const radius of [reach, reach + 9, reach + 18]) {
+      ctx.beginPath()
+      ctx.arc(W - 32, y, radius, Math.PI - .7, Math.PI + .7)
+      stroke(ctx, '#164655', 4)
+      stroke(ctx, '#dffff8', 2)
+    }
+  } else {
+    drawPerch(ctx, S, W - 60, y, life / 100, -1)
+  }
   ctx.restore()
 }

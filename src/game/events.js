@@ -1,4 +1,5 @@
 import { DUET_TARGET_TICKS } from './constants.js'
+import { isSevereWeather } from './environment/weather.js'
 import { clamp, rand, visualRand } from './utils.js'
 import { inZone, isQuietForNap, isScaringCat } from './physics.js'
 import { nextEventCooldown } from './scenarios.js'
@@ -109,8 +110,11 @@ export function maybeSpawnEvent(S, addToast) {
     return
   }
 
+  // 风暴里动物躲避，原本的出场机会留给松香和阵风，不跳过本轮事件。
+  const severe = isSevereWeather(S.environment.weather)
   if (Math.random() < 0.1) {
-    spawnGolden(S, addToast)
+    if (severe) spawnRosin(S, addToast)
+    else spawnGolden(S, addToast)
     return
   }
 
@@ -120,9 +124,9 @@ export function maybeSpawnEvent(S, addToast) {
   const gustHi = duetHi + 0.2
   const catHi = gustHi + 0.18
   if (r < napP) spawnNap(S, addToast)
-  else if (r < duetHi) spawnDuet(S, addToast)
+  else if (r < duetHi && !severe) spawnDuet(S, addToast)
   else if (r < gustHi) spawnGust(S, addToast)
-  else if (r < catHi) spawnCat(S, addToast)
+  else if (r < catHi && !severe) spawnCat(S, addToast)
   else spawnRosin(S, addToast)
 }
 

@@ -134,12 +134,49 @@ function body(c, t, colors, pose) {
   paw(c, dx + 4, dy * .53, pawX, pawY, colors)
 }
 
+// 四爪交替落在木板上。步相按走过的距离计算，慢慢走回来时步幅也会缩短。
+function trot(c, colors, distance, returning, state) {
+  const { coat, dark, white } = colors
+  const stride = returning ? 74 : 104
+  const phase = distance * Math.PI * 2 / stride
+  const back = -38 + 3 * Math.sin(2 * phase)
+  const tail = returning ? -49 : -15
+  c.beginPath()
+  c.moveTo(-28, back)
+  c.bezierCurveTo(-55, back + 6, -60, tail, -85, tail - 9 + 6 * Math.cos(phase))
+  stroke(c, dark, 14)
+  stroke(c, '#f7a337', 11)
+  c.setLineDash([4, 9])
+  stroke(c, dark, 11)
+  c.setLineDash([])
+  for (const side of [1, -1]) {
+    for (const leg of [1, -1]) {
+      const beat = phase + (side === leg ? 0 : Math.PI) + leg * .4
+      const hip = leg * 25
+      const step = Math.sin(beat) * stride * .17
+      const lift = Math.max(0, Math.cos(beat)) * 13
+      paw(c, hip, back, hip + step, -5 - lift, colors)
+    }
+    if (side === 1) {
+      oval(c, 0, back, 43, 20, coat)
+      oval(c, 12, back + 11, 23, 7, white)
+      for (const x of [-22, -10, 2]) oval(c, x, back - 11, 3, 8, dark, -.26)
+    }
+  }
+  state.dx = 38
+  state.dy = back - 15
+  state.tilt = .07 + .08 * Math.sin(2 * phase)
+}
+
 export function drawTabby(c, scene, t, breeze, alert) {
-  const { darkness, dock: { cat: { x, y, size } } } = scene
-  const state = pose(scene, t, alert, x, y, size)
+  const { darkness, dock, shelter, returning } = scene
+  const { x, y, size } = dock.cat
+  const state = pose(scene, t, Math.max(alert, ease(shelter / .11)), x, y, size)
+  const travel = Math.max(0, (shelter - .12) / .88) * (x + size * 100)
   c.save()
-  c.translate(x, y)
+  c.translate(x - travel, y + Math.min(x, travel) / dock.width * 44 * dock.deckScale)
   c.scale(size, size)
+  if (travel && !returning) c.scale(-1, 1)
   const dark = mixColor('#a64215', '#652e29', darkness)
   const white = mixColor('#fff7dc', '#ffdb9d', darkness)
   const coat = c.createLinearGradient(-31, -11, 21, -28)
@@ -150,7 +187,8 @@ export function drawTabby(c, scene, t, breeze, alert) {
   const colors = { dark, white, coat }
   oval(c, -8, 0, 53 + state.stretch * 23, 8, '#38192657')
   c.translate(0, -9 * state.spring)
-  body(c, t, colors, state)
+  if (travel) trot(c, colors, (returning ? -travel : travel) / size, returning, state)
+  else body(c, t, colors, state)
   face(c, t, breeze, colors, state)
   c.restore()
 }

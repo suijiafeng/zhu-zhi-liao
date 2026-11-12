@@ -21,6 +21,10 @@ export function LineIcon({ name }) {
     <svg viewBox="0 0 32 32" aria-hidden="true" stroke="currentColor" fill="none"
       strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
       {name === 'menu' && <path strokeWidth="2.2" d="M4 8h24M4 16h24M4 24h24"/>}
+      {name === 'fullscreen' && <path strokeWidth="2" d="M12 5H5v7M20 5h7v7M5 20v7h7M27 20v7h-7"/>}
+      {name === 'shrink' && <path strokeWidth="2" d="M5 12h7V5M27 12h-7V5M12 27v-7H5M20 27v-7h7"/>}
+      {name === 'pause' && <path fill="currentColor" d="M9 6h4v20H9zM19 6h4v20h-4z"/>}
+      {name === 'exit' && <path strokeWidth="2" d="M16 5H6v22h10M13 16h15M22 10l6 6-6 6"/>}
       {name === 'practice' && <><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="6.5"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/></>}
       {name === 'book' && <path d="M3 6.5Q9 4 16 8Q23 4 29 6.5V26Q22.5 23.5 16 27Q9.5 23.5 3 26ZM16 8V27" />}
       {name === 'help' && <><circle cx="16" cy="16" r="12.25"/><path strokeWidth="2" d="M11.9 12.1C12.5 6.2 22.2 7.3 20.4 13.3C19.6 15.7 16 15.7 16 19.1M16 23h.05"/></>}

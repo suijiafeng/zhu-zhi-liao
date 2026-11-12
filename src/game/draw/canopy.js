@@ -1,5 +1,6 @@
 import { mixColor, mixPalette } from './color.js'
-import { drawSeasonLayers } from './foliage.js'
+import { branchPainter, drawSeasonLayers } from './foliage.js'
+import { peachPosition } from './village.js'
 import { bead, glint } from './waterDrops.js'
 import { snowLoad, snowFall, frostTwig } from './branchSnow.js'
 
@@ -47,33 +48,6 @@ function leafPalette(season, darkness) {
   if (darkness === 0) return sun
   if (darkness === 1) return moon
   return sun.map((shades, i) => mixPalette(shades, moon[i], darkness))
-}
-
-function blossom(ctx, x, y, size, tilt, colors) {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.rotate(tilt)
-  ctx.scale(size, size * .85)
-  ctx.beginPath()
-  for (let i = 0; i < 5; i++) {
-    ctx.moveTo(0, 0)
-    ctx.bezierCurveTo(-8, -7, -6, -15, 0, -12)
-    ctx.bezierCurveTo(7, -15, 8, -7, 0, 0)
-    ctx.rotate(2 * Math.PI / 5)
-  }
-  ctx.fillStyle = colors.petal
-  ctx.fill()
-  ctx.lineWidth = 1.2
-  ctx.strokeStyle = colors.edge
-  ctx.stroke()
-  ctx.fillStyle = '#c74969'
-  ctx.beginPath()
-  ctx.arc(0, 0, 4, 0, 2 * Math.PI)
-  ctx.fill()
-  ctx.fillStyle = '#ffe99a'
-  ctx.fillRect(-1, -3, 3, 3)
-  ctx.fillRect(-3, 1, 2, 2)
-  ctx.restore()
 }
 
 const lobes = [[-4, -18], [5, -10], [12, -30], [15, -16], [30, -24],
@@ -151,11 +125,55 @@ function snowCaps(ctx, reach, rise, bend, index, colors, load, t) {
   }
 }
 
-// 主枝从边缘伸向画面，叶簇的位置和方向都由主枝同一条曲线给出。
-function branch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
+// 秋枫有独立的木质枝干，从右侧伸入画面。
+function mapleCrown(ctx, span, t, breeze, colors) {
+  const bark = mixColor('#593227', '#241e32', colors.darkness)
+  const rim = mixColor('#b97d57', '#61485b', colors.darkness)
+  const sway = breeze * 9 + Math.sin(t * 1.3) * 3
+  const limb = branchPainter(ctx, bark, rim)
+  ctx.save()
+  ctx.lineCap = 'round'
+  const fork = span * .23
+  const elbow = span * .51
+  const height = 82 + sway * .45
+  limb(-16, 154, 26, 64, fork, 68, 24)
+  limb(fork, 68, fork + 32, 98, elbow, height, 14)
+  limb(elbow, height, span * .72, 13, span * .93, 46 + sway, 9)
+  limb(9 + fork * .25, 87.5, 36, 170, 67, 228 + sway, 12)
+  // 每条小枝用同一根贝塞尔曲线定位叶柄，风吹时一起摆动。
+  const twigs = [
+    [fork, 68, span * .18, -37], [fork, 68, span * .52, 153],
+    [elbow, height, span * .75, -24], [elbow, height, span * .7, 107],
+    [span * .93, 46 + sway, span, 95], [span * .93, 46 + sway, span * 1.09, 17],
+    [67, 228 + sway, 27, 300], [67, 228 + sway, 115, 269],
+    [fork, 68, span * .35, 23], [fork, 68, span * .16, 149],
+    [elbow, height, span * .85, 87], [67, 228 + sway, 137, 195],
+    [span * .93, 46 + sway, span * .86, 139],
+  ]
+  twigs.forEach(([x, y, dx, dy], i) => {
+    const bow = (i % 2 ? -1 : 1) * 23
+    dy += sway + 5 * Math.sin(t * 1.9 + i)
+    limb(x, y, (x + dx) / 2 + bow, (y + dy) / 2 - 16, dx, dy, 5)
+    for (let j = 1; j <= 4; j++) {
+      const p = (j + (j === 4 ? 0 : .31 * Math.cos(i * 6.7 + j * 3))) / 4
+      const bend = 2 * p * (1 - p)
+      const angle = (i + 2) * j * 1.7 + .13 * Math.sin(t * 3 + j) + breeze * .17
+      ctx.save()
+      ctx.translate(x + (dx - x) * p + bend * bow, y + (dy - y) * p - 16 * bend)
+      ctx.rotate(1.34 + 1.17 * Math.sin(angle))
+      const k = 1 + .31 * Math.cos(angle)
+      ctx.scale(k, k)
+      maple(ctx, colors.palette[(i + j) % 4])
+      ctx.restore()
+    }
+  })
+  ctx.restore()
+}
+
+// 竹节上只长成簇的披针形竹叶，入秋仍保持竹青色。
+function bambooBranch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
   const { season, palette, snowDepth } = colors
   const winter = season === 'winter'
-  const flowering = season === 'spring' && index !== 0 && index !== 3
   const load = winter && snowLoad(t, index, colors)
   const shake = colors.scare * Math.sin(33 * t + index)
   const flex = breeze * 22 + Math.sin(1.7 * t + index) * 6 + shake * 5
@@ -168,10 +186,10 @@ function branch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
   ctx.beginPath()
   ctx.moveTo(0, 0)
   ctx.quadraticCurveTo(reach / 2, rise / 2 + bend, reach, rise)
-  ctx.strokeStyle = flowering ? '#623934' : palette[0][0]
-  ctx.lineWidth = flowering || winter ? 7 : 4
+  ctx.strokeStyle = palette[0][0]
+  ctx.lineWidth = winter ? 7 : 4
   ctx.stroke()
-  ctx.strokeStyle = flowering ? '#b97a5f' : palette[2][1]
+  ctx.strokeStyle = palette[2][1]
   ctx.lineWidth = 1.4
   ctx.stroke()
   if (snowDepth && index !== 3) snowCaps(ctx, reach, rise, bend, index, colors, load, t)
@@ -182,33 +200,25 @@ function branch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
     ctx.save()
     ctx.translate(u * reach, u * rise + 2 * u * (1 - u) * bend)
     ctx.rotate(Math.atan2(rise + 2 * bend * (1 - 2 * u), reach) - breeze * .19)
-    const spread = winter || flowering ? 1 : 2
+    const spread = winter ? 1 : 2
     for (let j = -spread; j <= spread; j++) {
       const p = phase + j * 2.7
       const flutter = Math.sin(t * 3.4 + p) * .11 + .08 * Math.cos(t * 4.7 + p) + shake * .2
-      const size = (82 + 24 * Math.cos(p * 5) + 9 * Math.sin(phase)) * (flowering || winter ? .68 : 1)
+      const size = (82 + 24 * Math.cos(p * 5) + 9 * Math.sin(phase)) * (winter ? .68 : 1)
       const shade = Math.max(0, Math.round(1.36 + .97 * Math.sin(p) + .86 * (u - .5) - index * .09))
       ctx.save()
       ctx.rotate(.28 + j * (.9 / spread) + Math.sin(p) * .27 + flutter * .63)
-      if ((flowering && j !== 0) || (winter && index % 2 === 0)) {
-        // 小枝随主枝弯曲，花簇留在同一枝梢。
+      if (winter && index % 2 === 0 && j === 0) {
         ctx.beginPath()
         ctx.moveTo(0, 0)
         ctx.quadraticCurveTo(size * .38, -7, size, 0)
-        ctx.strokeStyle = winter ? palette[0][0] : '#734435'
+        ctx.strokeStyle = palette[0][0]
         ctx.lineWidth = 3
         ctx.stroke()
-        if (winter && colors.rime) frostTwig(ctx, size, colors)
-        if (flowering) {
-          blossom(ctx, size * .48, -5, .91 + .18 * Math.sin(p), phase, colors)
-          blossom(ctx, size, 0, 1.28 + .24 * Math.cos(p), p, colors)
-        }
-      } else if (season === 'autumn' && index !== 0 && index !== 3) {
-        ctx.scale(size / 58, size / 64)
-        maple(ctx, palette[shade])
+        if (colors.rime) frostTwig(ctx, size, colors)
       } else {
-        const tip = size * (.18 + .12 * Math.sin(phase) + flutter)
-        blade(ctx, size, size * (.17 + .035 * Math.sin(p + t * 2)), tip, palette[shade])
+        const tip = size * (.23 + .12 * Math.sin(phase) + flutter)
+        blade(ctx, size, size * (.13 + .022 * Math.sin(p + t * 2)), tip, palette[shade])
         if (colors.dew && j === 1) {
           ctx.globalAlpha *= colors.dew
           bead(ctx, size, tip, 4.3 + 1.6 * Math.sin(phase), Math.cos(t * 2.4 + phase))
@@ -244,92 +254,6 @@ function culm(ctx, palette, x, y, tilt, r) {
   ctx.restore()
 }
 
-function lantern(ctx, x, drop, size, t, breeze, darkness) {
-  ctx.save()
-  ctx.translate(x, -5)
-  const swing = -.15 * breeze + Math.sin(t * 1.96 + drop) * .038
-  ctx.rotate(swing)
-  ctx.fillStyle = '#542c21'
-  ctx.fillRect(-1.7, 0, 3.4, drop)
-  ctx.translate(0, drop)
-  ctx.scale(size, size)
-  if (darkness) {
-    ctx.save()
-    ctx.globalAlpha *= darkness
-    const halo = ctx.createRadialGradient(0, 0, 18, 0, 0, 143)
-    halo.addColorStop(0, '#ffd55bcd')
-    halo.addColorStop(.4, '#ff8e2859')
-    halo.addColorStop(1, '#ff932600')
-    ctx.fillStyle = halo
-    ctx.fillRect(-143, -143, 286, 286)
-    ctx.restore()
-  }
-  const gold = ctx.createLinearGradient(-24, 0, 24, 0)
-  gold.addColorStop(0, '#742917')
-  gold.addColorStop(.25, '#cb7328')
-  gold.addColorStop(.66, '#ffeb7f')
-  gold.addColorStop(1, '#bc5b18')
-  const paper = ctx.createRadialGradient(16, 5, 4, 0, -5, 63)
-  paper.addColorStop(0, mixColor('#ff944a', '#ffed92', darkness))
-  paper.addColorStop(.52, mixColor('#ef4327', '#ffa42e', darkness))
-  paper.addColorStop(.88, mixColor('#bb2518', '#e94119', darkness))
-  paper.addColorStop(1, '#761318')
-  ctx.beginPath()
-  ctx.ellipse(0, 0, 56, 52, 0, 0, 2 * Math.PI)
-  ctx.fillStyle = paper
-  ctx.fill()
-  ctx.lineWidth = 2
-  ctx.strokeStyle = '#ffba56'
-  ctx.stroke()
-  for (let j = -2; j <= 2; j++) {
-    ctx.beginPath()
-    ctx.moveTo(8 * j, -50)
-    ctx.bezierCurveTo(31 * j, -37, 31 * j, 37, 8 * j, 50)
-    ctx.strokeStyle = '#97201894'
-    ctx.lineWidth = 2.6
-    ctx.stroke()
-    ctx.strokeStyle = '#ffda718f'
-    ctx.lineWidth = 1.4
-    ctx.stroke()
-  }
-  for (const y of [-52, 54]) {
-    ctx.fillStyle = gold
-    ctx.fillRect(-20, y - 5, 40, 10)
-    ctx.fillRect(-23, y - 4, 46, 3)
-    ctx.fillStyle = '#531915'
-    ctx.fillRect(-19, y, 38, 2)
-  }
-  ctx.strokeStyle = '#ffe17c'
-  ctx.lineWidth = 2.2
-  for (let j = -2; j <= 2; j++) {
-    const dx = 14 * j, dy = 43 - Math.abs(j) * 3
-    ctx.beginPath()
-    ctx.moveTo(dx - 6, dy - 6)
-    ctx.quadraticCurveTo(dx - 3, dy - 7, dx, dy)
-    ctx.quadraticCurveTo(dx + 3, dy - 7, dx + 6, dy - 6)
-    ctx.stroke()
-    ctx.fillStyle = '#ffe17c'
-    ctx.fillRect(dx - 1.6, dy - 11, 3.2, 4)
-  }
-  ctx.translate(0, 58)
-  ctx.rotate(swing * 1.6 + .05 * Math.sin(2.8 * t))
-  ctx.fillStyle = gold
-  ctx.fillRect(-2, -1, 4, 22)
-  ctx.beginPath()
-  ctx.arc(0, 20, 6, 0, Math.PI * 2)
-  ctx.fill()
-  for (let i = -6; i <= 6; i++) {
-    ctx.beginPath()
-    ctx.moveTo(i * .58, 25)
-    const tip = 9 * breeze + 6 * Math.sin(3.2 * t + i * .13)
-    ctx.quadraticCurveTo(i * .72, 56, i * 2.4 + tip, 81 + 4 * Math.cos(i))
-    ctx.strokeStyle = ['#e39a21', '#ffe377', '#ba571c'][(i + 6) % 3]
-    ctx.lineWidth = 2.7
-    ctx.stroke()
-  }
-  ctx.restore()
-}
-
 export function drawCanopy(ctx, scene, t, wind) {
   const { w, h, darkness, waterside, detailAlpha = 1 } = scene
   const scale = Math.min(1.15, w / 990, h / 960)
@@ -343,29 +267,29 @@ export function drawCanopy(ctx, scene, t, wind) {
     ctx.translate(x, 0)
     ctx.scale(side * scale, scale)
     drawSeasonLayers(ctx, scene, season => {
+      const tree = !left && season === 'autumn'
       const colors = {
-        season, palette: leafPalette(season, darkness),
+        season, darkness, palette: leafPalette(tree || season === 'winter' ? season : 'summer', darkness),
         side, scare: scene.motion?.scare ?? 0,
         rime: waterside === 'rime' ? detailAlpha : 0,
         dew: waterside === 'dew' ? detailAlpha : 0,
         sunlit: waterside === 'sunlitSnow',
         shedding: waterside === 'bambooSnow' || waterside === 'sunlitSnow' ? detailAlpha : 0,
-        petal: mixColor('#ffe1dc', '#ff9db1', darkness),
-        edge: mixColor('#ed8797', '#bc526b', darkness),
         snow: mixColor('#fcffff', '#b0d4ef', darkness),
         snowDepth: (season === 'winter' ? 9 : 0) + (scene.snow || 0) * 5,
       }
-      branch(ctx, -23, 74, span * .66, -102, 36, t, breeze, 0, colors)
-      branch(ctx, -15, -6, span * .84, 71, -44, t, breeze, 4, colors)
-      branch(ctx, span * .34, -37, span * .64, 92, -4, t, side * wind(x + side * span * scale), 1, colors)
-      branch(ctx, 36, -40, span * .47, left ? 207 : 184, -77, t, breeze, 2, colors)
-      branch(ctx, -46, 9, 86, (left ? 250 : 201) + (tall ? 92 : 0), -12, t, breeze, 3, colors)
+      if (tree) {
+        mapleCrown(ctx, span, t, breeze, colors)
+        return
+      }
+      bambooBranch(ctx, -23, 74, span * .66, -102, 36, t, breeze, 0, colors)
+      bambooBranch(ctx, -15, -6, span * .84, 71, -44, t, breeze, 4, colors)
+      bambooBranch(ctx, span * .34, -37, span * .64, 92, -4, t, side * wind(x + side * span * scale), 1, colors)
+      bambooBranch(ctx, 36, -40, span * .47, left ? 207 : 184, -77, t, breeze, 2, colors)
+      bambooBranch(ctx, -46, 9, 86, (left ? 250 : 201) + (tall ? 92 : 0), -12, t, breeze, 3, colors)
       culm(ctx, colors.palette, -32, left ? 307 : 248, .53, 14)
       culm(ctx, colors.palette, -41, left ? 385 : 306, .61, 7)
     })
-    if (left) lantern(ctx, 197, tall ? 309 : 247, .62, t, breeze, darkness)
-    const drop = left ? (tall ? 146 : 106) : (tall ? 232 : 189)
-    lantern(ctx, left ? 134 : 123, drop, left ? 1.03 : .94, t, breeze, darkness)
     ctx.restore()
   }
 }
@@ -380,6 +304,7 @@ function fallingLeaves(ctx, scene, season, t, wind) {
   const { w, h, shore, darkness = scene.night ? 1 : 0 } = scene
   if (season === 'winter') return
   const spring = season === 'spring'
+  const peach = spring && peachPosition(scene)
   const autumn = season === 'autumn'
   const palette = leafPalette(season, darkness)
   const opacity = ctx.globalAlpha
@@ -390,10 +315,11 @@ function fallingLeaves(ctx, scene, season, t, wind) {
     if (afloat > 4) continue
     const p = Math.min(1, elapsed / 7.5)
     const phase = elapsed * 2.17 + i * 17
-    const x = w * landing[i]
-    const y = shore + (h - shore) * (.24 + i % 4 * .12)
+    const x = spring ? peach.x - w * (.21 * landing[i] - .045) : w * landing[i]
+    const y = shore + (h - shore) * (spring ? .12 + i % 4 * .06 : .24 + i % 4 * .12)
     const air = wind(x)
     ctx.save()
+    const k = spring ? peach.size * .56 : 1
     if (afloat >= 0) {
       // 水圈留在落点，叶子继续漂流。
       const radius = 3 + (spring ? 15 : 26) * afloat
@@ -405,12 +331,15 @@ function fallingLeaves(ctx, scene, season, t, wind) {
       ctx.stroke()
       ctx.translate(x + 9 * afloat, y + Math.sin(afloat * 3) * 2)
       ctx.globalAlpha = opacity * Math.min(1, 4 - afloat)
-      ctx.scale(.25, .12)
+      ctx.scale(.25 * k, .12 * k)
     } else {
-      const sway = 46 * Math.sin(phase) + 32 * air + w * (i >= 4 && x > w / 2 ? .08 : -.13)
-      ctx.translate(x + sway * (1 - p), y * p + 9 * Math.sin(phase * 2) * (1 - p))
+      const source = spring ? peach.x + Math.sin(i * 4) * 98 * peach.size
+        : autumn ? w * (.65 + .33 * ((i * .618) % 1)) : x - .13 * w
+      const top = spring ? peach.y - (158 + Math.cos(i * 5) * 31) * peach.size : 0
+      const sway = k * (46 * Math.sin(phase) + 32 * air) + source - x
+      ctx.translate(x + sway * (1 - p), y * p + (top + 9 * Math.sin(phase * 2)) * (1 - p))
       ctx.rotate(.61 * Math.cos(phase) + .29)
-      ctx.scale(.25, .23 * Math.cos(phase * 1.72))
+      ctx.scale(.25 * k, .23 * k * Math.cos(phase * 1.72))
     }
     if (spring) {
       ctx.beginPath()
@@ -428,7 +357,7 @@ function fallingLeaves(ctx, scene, season, t, wind) {
       maple(ctx, palette[1 + i % 3])
     } else {
       ctx.translate(-45, -5)
-      blade(ctx, 93, 34, 15, palette[3])
+      blade(ctx, 93, 13, 19, palette[3])
     }
     ctx.restore()
   }

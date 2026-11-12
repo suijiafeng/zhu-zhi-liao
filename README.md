@@ -8,7 +8,14 @@
 
 ![横屏首页，竹蝉悬在河面上方，石桥后方挂着一道彩虹](docs/screenshots/home.jpg)
 
-在首页点一下竹蝉就能听到叫声，拖到一旁再松手可以看它回摆。轻点空白处能隐藏标题和按钮，静看水乡从清晨走到夜晚。再点一下就能回来。
+在首页点一下竹蝉就能听到叫声，拖到一旁再松手可以看它回摆。**轻点空白处看四季**，再点一下就能回来。每季约半分钟，春天留意右岸的桃花和水里的小鸭，夏天看荷塘上空的闪电，入秋有雁阵和晚霞，冬夜能看到岸边结冰。
+
+<p align="center">
+  <a href="docs/screenshots/spring.jpg"><img src="docs/screenshots/spring.jpg" width="49%" alt="春日桃花落入水中，两只小鸭跟着白鸭游过石桥"></a>
+  <a href="docs/screenshots/thunder.jpg"><img src="docs/screenshots/thunder.jpg" width="49%" alt="夏日雷暴，荷塘上空的闪电照亮了云层"></a>
+  <a href="docs/screenshots/latefall.jpg"><img src="docs/screenshots/latefall.jpg" width="49%" alt="秋日黄昏，燕子飞过红枫下的晚霞"></a>
+  <a href="docs/screenshots/blizzard.jpg"><img src="docs/screenshots/blizzard.jpg" width="49%" alt="冬日暴风雪，竹叶和码头覆上积雪"></a>
+</p>
 
 ## 怎么玩
 
@@ -47,11 +54,17 @@
 | 掐线消音 | 按住「掐线」，松开恢复 | 按住空格键或「掐线」 |
 | 放飞（闲甩除外） | 蓄满后点「放飞」，也可摇一摇 | 点「放飞」或按 `F` |
 | 接蝉（经典、无尽） | 看准时机点「接蝉」 | 点「接蝉」或再按 `F` |
-| 退出 | 点右上角「退出」 | 点击右上角「退出」 |
+| 全屏 | 右上角菜单 → 全屏 | 右上角菜单 → 全屏 |
+| 暂停 | 右上角菜单 → 暂停 | 菜单 → 暂停，或按 `Esc` |
+| 退出 | 右上角菜单 → 退出 | 右上角菜单 → 退出 |
 
 摇一摇需要设备支持运动传感器。若开演前出现「摇一摇放飞」，可点「开启」授权。没有授权也能点「放飞」，接蝉仍需点按。
 
-退出经典、无尽和练习时需要确认，选「继续游戏」或「继续练习」可接着玩。闲甩可直接退出。切到后台或窗口失去焦点时，对局会自动暂停。电脑上可按 `Esc` 暂停或继续。
+点右上角的三横线打开[对局菜单](docs/screenshots/roundmenu.jpg)，画面和计时会停在当前进度。点空白处、点 × 或按 `Esc` 收起菜单就能继续。
+
+- **全屏**　浏览器支持时，点「全屏」或「退出全屏」切换显示方式。切换成功后自动继续本局。
+- **暂停**　进入[暂停界面](docs/screenshots/pause.jpg)，可以调声音、继续游戏或重新开始。对局中切到后台或窗口失去焦点也会自动暂停。
+- **退出**　经典、无尽和练习需要确认，选「继续游戏」或「继续练习」可接着玩。闲甩直接返回首页。
 
 ## 得分与接蝉
 
@@ -74,6 +87,8 @@
 | 金蝉 | 在金蝉飞过时保持绿区即可接住，和放飞后的「接蝉」是两种操作。 |
 
 安静守盹、掐线挡风、在亮橙区驱猫时，已有连击和欢呼会保留。
+
+遇到暴风雨、雷暴、暴风雪或冰雹，动物会躲起来。对局里原本的野猫、金蝉和野蝉对唱会换成松香或阵风。闲甩时停下来，可以听到远处的回声。
 
 ## 结算与图鉴
 
@@ -119,10 +134,10 @@ npm run dev
 | --- | --- |
 | 输入与计时 | [输入处理](src/components/useGameInput.js) 统一鼠标和触屏操作。[游戏时钟](src/game/clock.js) 按时间戳处理手势，以每秒 60 步推进模拟。 |
 | 竹竿、棉线与竹蝉 | [摆动](src/game/swing.js) 计算重力、惯性和拉力。[棉线](src/game/draw/rope.js) 分为 14 段，[重心](src/game/balance.js) 与挂点分开计算。 |
-| 动态水乡 | [场景绘制](src/game/draw/waterside.js) 让竹叶、柳条和灯笼共用一阵风。[河面](src/game/draw/river.js) 采样当前帧的岸景，随波打散倒影。 |
+| 动态水乡 | [场景绘制](src/game/draw/waterside.js) 让竹叶、柳条和水波共用一阵风。[桃树](src/game/draw/peach.js) 随季节开花、展叶、落叶，[河面](src/game/draw/river.js) 采样当前帧的岸景，随波打散倒影。 |
 | 蝉鸣 | [音色参数](src/audio/cicadaTone.js) 由真实转角、转速和绳力决定。[发声器](src/audio/cicadaVoice.js) 实时合成摩擦声与竹筒共鸣。 |
 | 玩法 | [计分](src/game/scoring.js)、[事件](src/game/events.js) 和 [接蝉](src/game/flight.js) 分别处理节拍、随机来客和接蝉时机。 |
-| 菜单与弹窗 | [首页菜单](src/components/ModeSelect.jsx)与[对局挂签](src/components/Silk.jsx)随场景切换日夜配色。[对局布局](src/components/roundPanels.css)在手机横屏时将插画和操作分列显示。 |
+| 菜单与弹窗 | 首页和对局共用[串珠菜单](src/components/TagMenu.jsx)，与[对局弹窗](src/components/Silk.jsx)一起随场景切换日夜配色。[对局布局](src/components/roundPanels.css)在手机横屏时将插画和操作分列显示。 |
 
 [阅读技术说明](docs/implementation.md)，了解一次画圈如何带动竿梢、绷紧棉线、发出蝉鸣，以及调整各项参数时应查看哪些文件。
 

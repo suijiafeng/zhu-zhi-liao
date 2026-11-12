@@ -1,4 +1,5 @@
 import { BEAT_TICKS, CAT_SCARE_LO, DUET_TARGET_TICKS, FLIGHT_TICKS } from '../constants.js'
+import { isSevereWeather } from '../environment/weather.js'
 import { CATCH_TICKS, GOLD_TICKS, catchStage } from '../flight.js'
 import { isLeisureSinging } from '../modes/leisure.js'
 import { practicePinchReady } from '../modes/practice.js'
@@ -158,10 +159,11 @@ export function drawSpeedGauge(ctx, S, H, CX) {
 
 export function drawLeisureGauge(ctx, S, CX, H) {
   if (!S.leisure.guide && !S.broken && !S.pinched && !S.leisure.echo && S.speed < .01) return
+  const severe = isSevereWeather(S.environment.weather)
   const message = S.broken ? '正在重新系线'
-    : S.leisure?.echo > 0 ? '树梢有回应'
+    : S.leisure.echo > 0 ? (severe ? '远处传来回声' : '树梢有回应')
     : S.pinched ? '掐线中'
-    : S.leisure?.armed ? '停一停，听树梢'
+    : S.leisure.armed ? (severe ? '停一停，听回声' : '停一停，听树梢')
     : isLeisureSinging(S) ? '竹蝉在唱'
     : '慢慢画圈'
   gauge(ctx, S, CX, H - Math.max(65, S.layout.gaugeBottom), [message], true)

@@ -1,28 +1,32 @@
-// 沿月球的明暗交界线切出月相。入夜后亮面向西，凌晨向东。
+// 月面受光面积同时控制明暗交界线、月晕和水中反光。
+export const moonLight = { new: 0, crescent: .18, half: .5, gibbous: .76, full: 1 }
+
 export function moonFace(ctx, scene) {
   const phase = scene.moonPhase ?? 'full'
   if (phase === 'full') {
     ctx.arc(0, 0, 1, 0, Math.PI * 2)
     return
   }
-  const bend = phase === 'half' ? 0 : phase === 'gibbous' ? -.48 : .48
+  const bend = 1 - 2 * moonLight[phase]
+  ctx.save()
   if (scene.waning ?? scene.hour < 6) ctx.scale(-1, 1)
   ctx.rotate(.28)
   ctx.arc(0, 0, 1, -Math.PI / 2, Math.PI / 2)
   if (bend) ctx.ellipse(0, 0, Math.abs(bend), 1, 0, Math.PI / 2, -Math.PI / 2, bend > 0)
   ctx.closePath()
+  ctx.restore()
 }
 
 function moonHalo(ctx, { sun, w, h }, t) {
   const r = Math.min(w, h) * .18
   const halo = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, r)
-  halo.addColorStop(0, '#fffde190')
+  halo.addColorStop(0, '#e2f4ff90')
   halo.addColorStop(.56, '#a4d1ff10')
   halo.addColorStop(.68, '#eeb88946')
   halo.addColorStop(.73, '#f1f7eb9c')
   halo.addColorStop(.79, '#abd5ff68')
   halo.addColorStop(1, '#9bcfff00')
-  ctx.globalAlpha *= sun.visibility * (.84 + .16 * Math.sin(t * .47))
+  ctx.globalAlpha *= sun.visibility * sun.light * (.84 + .16 * Math.sin(t * .47))
   ctx.fillStyle = halo
   ctx.fillRect(sun.x - r, sun.y - r, 2 * r, 2 * r)
 }

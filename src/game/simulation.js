@@ -1,6 +1,6 @@
 import { stepPractice } from './modes/practice.js'
 import { stepLeisure, softenLeisureSpeed } from './modes/leisure.js'
-import { sndWildWa } from '../audio/sfx.js'
+import { sndThunder, sndWildWa } from '../audio/sfx.js'
 import { stepPhysics } from './physics.js'
 import { stepScoring } from './scoring.js'
 import { updateEvent } from './events.js'
@@ -9,6 +9,7 @@ import { endlessTickEnd } from './modes/endless.js'
 import { stepScene } from './draw/scene.js'
 import { consumeSpin } from './clock.js'
 import { stepReactions } from './environment/interactions.js'
+import { isSevereWeather, thunderPhase } from './environment/weather.js'
 
 export function stepGame(S, helpers, timestamp, playing) {
   S.tick++
@@ -22,13 +23,15 @@ export function stepGame(S, helpers, timestamp, playing) {
     } else if (S.mode === 'leisure') {
       stepLeisure(S, () => {
         S.echoStop?.()
-        S.echoStop = sndWildWa()
+        S.echoStop = isSevereWeather(S.environment.weather) ? sndWildWa(.045) : sndWildWa()
       })
     } else {
       stepScoring(S, helpers)
       updateEvent(S, helpers)
     }
     if (stepReactions(S)) sndWildWa(.035)
+    // 雷声比云间闪电晚约三分之二秒，菜单、暂停时不积压延时回调。
+    if (S.environment.thunderstorm && !S.fever && thunderPhase(S.tick) === 40) sndThunder()
     if (S.speed > 0.12 && !S.pinched && S.flight === 0 && S.tick % 12 === 0) {
       S.waves.push({ r: 30, life: 40 })
     }

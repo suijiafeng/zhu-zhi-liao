@@ -1,5 +1,5 @@
 import { mixColor, mixPalette } from './color.js'
-import { drawSeasonLayers } from './foliage.js'
+import { drawSeasonLayers, winterCover } from './foliage.js'
 import { drawTabby } from './tabby.js'
 import { driftTufts } from './vegetation.js'
 import { wetPad } from './waterDrops.js'
@@ -320,12 +320,12 @@ export function dockLayout(w, h, shore) {
 }
 
 export function drawDock(ctx, scene, t, wind, alert) {
-  const { w, h, darkness, seasonMix, waterside, detailAlpha = 1 } = scene
+  const { w, h, darkness, waterside, detailAlpha = 1 } = scene
   const light = {
     darkness,
     fluff: waterside === 'reedTufts' ? detailAlpha : 0,
     beads: waterside === 'lotusDrops' ? detailAlpha : 0,
-    winter: (scene.season === 'winter' ? 1 - seasonMix : 0) + (scene.nextSeason === 'winter' ? seasonMix : 0),
+    winter: winterCover(scene),
     snow: mixColor('#fcffff', '#c1d8ee', darkness),
     darkWood: mixColor('#613e2a', '#11192d', darkness),
     paleWood: mixColor('#ffd48b', '#af855d', darkness),
@@ -342,13 +342,7 @@ export function drawDock(ctx, scene, t, wind, alert) {
   ctx.scale(width / 500, deckScale)
   jetty(ctx, light, breeze, Math.min(1, width / (500 * deckScale)), t)
   ctx.restore()
-  const shelter = Math.max(scene.hail, 0, (scene.rain - .6) / .4)
-  if (shelter < 1) {
-    ctx.save()
-    ctx.globalAlpha *= 1 - shelter
-    drawTabby(ctx, scene, t, breeze, alert)
-    ctx.restore()
-  }
+  if (scene.shelter < 1) drawTabby(ctx, scene, t, breeze, alert)
 
   ctx.translate(w, h)
   ctx.scale(pondScale, pondScale)

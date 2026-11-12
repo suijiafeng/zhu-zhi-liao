@@ -1,12 +1,9 @@
 import { clamp, visualRand } from '../utils.js'
-import { roundRect } from './paths.js'
 
 export function drawBackground(ctx, S, W, H, illustrated) {
   // 水乡画布已有实时天光和月亮，前景只叠加狂欢反馈。
   if (illustrated && !S.fever) return
-  const dark = !!S.mod?.dark
   const bg = S.mod?.bg
-  const feverT = S.fever > 0 ? 0.5 + 0.5 * Math.sin(S.tick * 0.2) : 0
   const g = ctx.createLinearGradient(0, 0, 0, H)
 
   if (S.fever > 0) {
@@ -22,7 +19,7 @@ export function drawBackground(ctx, S, W, H, illustrated) {
   }
   ctx.save()
   if (illustrated) {
-    // Keep the lanterns and the village visible through weather and fever tints.
+    // 狂欢时保留远处村落和水面。
     ctx.globalAlpha = .17
   }
   ctx.fillStyle = g
@@ -43,89 +40,22 @@ export function drawBackground(ctx, S, W, H, illustrated) {
     const mx = W - 76
     const my = 64
     const halo = ctx.createRadialGradient(mx, my, 6, mx, my, 46)
-    halo.addColorStop(0, 'rgba(255,244,214,0.35)')
-    halo.addColorStop(1, 'rgba(255,244,214,0)')
+    halo.addColorStop(0, 'rgba(157,206,255,0.35)')
+    halo.addColorStop(1, 'rgba(157,206,255,0)')
     ctx.fillStyle = halo
     ctx.beginPath()
     ctx.arc(mx, my, 46, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = '#fff6df'
+    ctx.fillStyle = '#e1f1ff'
     ctx.beginPath()
     ctx.arc(mx, my, 22, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = 'rgba(210,195,150,0.4)'
+    ctx.fillStyle = 'rgba(73,124,175,0.28)'
     ctx.beginPath()
     ctx.arc(mx - 7, my - 5, 4, 0, Math.PI * 2)
     ctx.arc(mx + 6, my + 7, 3, 0, Math.PI * 2)
     ctx.fill()
   }
-
-  const lanternOffset = S.mode === 'practice' ? (W / H < .7 ? 106 : 64) : S.mode === 'leisure' ? 44 : 28
-  ctx.save()
-  ctx.translate(0, lanternOffset)
-  for (let i = 0; i < Math.ceil(W / 100); i++) {
-    const lx = 40 + i * 110
-    const sway = Math.sin(S.tick * (S.fever > 0 ? 0.12 : 0.02) + i) * (S.fever > 0 ? 9 : 4)
-    if (dark) {
-      const glow = ctx.createRadialGradient(lx + sway, 48, 4, lx + sway, 48, 42)
-      glow.addColorStop(0, 'rgba(255,176,70,0.4)')
-      glow.addColorStop(1, 'rgba(255,176,70,0)')
-      ctx.fillStyle = glow
-      ctx.beginPath()
-      ctx.arc(lx + sway, 48, 42, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    const size = i % 2 ? .87 : 1
-    ctx.save()
-    ctx.translate(lx + sway, 48)
-    ctx.scale(size, size)
-    ctx.strokeStyle = dark ? '#7d6440' : '#a8834f'
-    ctx.lineWidth = 1.2
-    ctx.beginPath()
-    ctx.moveTo(-sway / size, (-lanternOffset - 48) / size)
-    ctx.quadraticCurveTo(-sway * .5, -31, 0, -20)
-    ctx.stroke()
-    const paper = ctx.createLinearGradient(-16, 0, 16, 0)
-    if (feverT > 0) {
-      const hue = S.reducedMotion ? 32 : (S.tick * 3 + i * 90) % 360
-      paper.addColorStop(0, `hsl(${hue},58%,39%)`)
-      paper.addColorStop(.4, `hsl(${hue},77%,62%)`)
-      paper.addColorStop(1, `hsl(${hue},62%,37%)`)
-    } else {
-      paper.addColorStop(0, dark ? '#a8422c' : '#a53a2e')
-      paper.addColorStop(.39, dark ? '#f8a25d' : '#e77c55')
-      paper.addColorStop(.68, '#d75039')
-      paper.addColorStop(1, '#943126')
-    }
-    ctx.fillStyle = paper
-    ctx.strokeStyle = 'rgba(107,52,32,.44)'
-    ctx.lineWidth = .7
-    ctx.beginPath()
-    ctx.ellipse(0, 0, 15.5, 18, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-    // Faint bamboo ribs follow the curved paper instead of a flat circle.
-    ctx.strokeStyle = 'rgba(118,45,24,.25)'
-    for (const bend of [-11,-5,5,11]) {
-      ctx.beginPath()
-      ctx.moveTo(0, -17)
-      ctx.bezierCurveTo(bend, -10, bend, 10, 0, 17)
-      ctx.stroke()
-    }
-    ctx.fillStyle = dark ? '#d9a45a' : '#bb7b38'
-    roundRect(ctx, -6.5, -21, 13, 4.5, 1)
-    ctx.fill()
-    roundRect(ctx, -5.5, 16.4, 11, 4, 1)
-    ctx.fill()
-    ctx.strokeStyle = dark ? '#d4a55c' : '#a77743'
-    ctx.lineWidth = 1.1
-    ctx.beginPath()
-    ctx.moveTo(0, 20)
-    ctx.quadraticCurveTo(sway * .35, 25, sway * .4, 29)
-    ctx.stroke()
-    ctx.restore()
-  }
-  ctx.restore()
 }
 
 // A light ink wash below the clear playing space: distant rooflines

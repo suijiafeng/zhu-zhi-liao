@@ -79,7 +79,29 @@ function snow(ctx, { w, h, snow, darkness }, t) {
   }
 }
 
-function hailstones(ctx, { w, h, shore, dock, darkness, hail, windStrength }, t) {
+// 飞雪与普通雪花分别运动，风暴增强时淡入近景，避免换天气时整片雪瞬移。
+function blowingSnow(ctx, { w, h, blizzard }, t) {
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = '#effaff'
+  const count = Math.min(drops.length, Math.ceil(w * h / 4600))
+  for (let layer = 0; layer < 3; layer++) {
+    const speed = 480 + 190 * layer
+    ctx.globalAlpha = blizzard * (.27 + .17 * layer)
+    ctx.lineWidth = 1.8 + layer * 1.2
+    ctx.beginPath()
+    for (let i = layer; i < count; i += 3) {
+      const p = drops[i]
+      const gust = Math.sin(t * 2.1 + 3 * p.y)
+      const x = (p.x * w + t * speed * p.speed + 54 * gust + 70) % (w + 88) - 44
+      const y = (p.y * h + t * 201 * p.speed + 28 * Math.sin(t * 3.3 + p.phase) + 40) % (h + 48) - 24
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + (9 + 4 * layer + 4 * gust) * p.speed, y + 5 + 3 * Math.cos(t * 3.3 + p.phase))
+    }
+    ctx.stroke()
+  }
+}
+
+function hailstones(ctx, { w, h, shore, dock, darkness, hail, windStrength, quiet }, t) {
   const { water: depth, base, width: deck, deckScale: scale, pondScale: pond } = dock
   const ice = mixColor('#a0d9fa', '#70b6ee', darkness)
   const slant = .04 + windStrength * .16
@@ -92,8 +114,8 @@ function hailstones(ctx, { w, h, shore, dock, darkness, hail, windStrength }, t)
     // 每次落点各异，但同一颗的飞行、碰撞和水花共用一个落点。
     let x = ((p.x + turn * .618) % 1) * (w + slant * h) - slant * h
     const z = (p.y + turn * .414) % 1
-    const board = x < deck
-    const water = x > w - 550 * pond ? depth - 160 * pond : depth
+    const board = !quiet && x < deck
+    const water = !quiet && x > w - 550 * pond ? depth - 160 * pond : depth
     const radius = (1.9 + z * 2.8) * p.speed
     let y = board
       ? base + (7 + 56 * z * (1 - x / deck)) * scale - radius
@@ -183,6 +205,7 @@ export function drawWeather(ctx, scene, t) {
   fireflies(ctx, scene, t)
   if (scene.rain > .01) rain(ctx, scene, t)
   if (scene.snow > .01) snow(ctx, scene, t)
+  if (scene.blizzard > .01) blowingSnow(ctx, scene, t)
   if (scene.hail > .01) hailstones(ctx, scene, t)
   ctx.restore()
 }

@@ -7,6 +7,8 @@ const calmWater = s => s.waterId !== 'sea' && s.windStrength < .55 && s.watersid
 
 // 只选一位来客。急流中不歇脚，强降水里不放飞鸟群。
 export const wildlife = [
+  { id: 'ducks', name: '小鸭跟游', weight: 5,
+    when: s => warm(s) && daylight(s) && s.waterTemperature >= 15 && calmWater(s) && s.waterId !== 'river' && (dry(s) || drizzle(s)) },
   { id: 'koi', name: '锦鲤跃水', weight: 3,
     when: s => s.waterTemperature >= 12 && calmWater(s) && (dry(s) || drizzle(s)) },
   { id: 'frog', name: '荷塘青蛙', weight: 3,

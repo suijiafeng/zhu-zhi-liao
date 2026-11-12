@@ -22,8 +22,9 @@ function gauge(S, observe = {}) {
   return message
 }
 
-function spawn(roll, mode = 'classic') {
+function spawn(roll, mode = 'classic', weather = 'clear') {
   const S = createGameState(mode)
+  S.environment.weather = weather
   S.mod = { id: 'plain' }
   S.zone = { lo: .14, hi: .26 }
   S.eventCooldown = 0
@@ -37,6 +38,31 @@ function spawn(roll, mode = 'classic') {
   }
   return { S, helpers }
 }
+
+test('severe weather replaces animal encounters without skipping an event or a nap', () => {
+  for (const weather of ['storm', 'thunderstorm', 'blizzard', 'hail']) {
+    for (const [roll, kind] of [[.05, 'rosin'], [.22, 'nap'], [.4, 'gust'], [.75, 'rosin']]) {
+      const { S } = spawn(roll, 'classic', weather)
+      assert.equal(S.event.type, kind, weather)
+    }
+  }
+})
+
+test('leisure switches from a treetop reply to a distant echo in severe weather', () => {
+  const S = createGameState('leisure')
+  for (const [weather, cue, reply] of [
+    ['rain', '停一停，听树梢', '树梢有回应'],
+    ['thunderstorm', '停一停，听回声', '远处传来回声'],
+  ]) {
+    S.environment.weather = weather
+    S.leisure.armed = true
+    S.leisure.echo = 0
+    assert.equal(gauge(S), cue)
+    S.leisure.armed = false
+    S.leisure.echo = 60
+    assert.equal(gauge(S), reply)
+  }
+})
 
 test('nap meter directs quiet participants and noisy participants, then clears the hint on success or failure', () => {
   for (const success of [true, false]) {

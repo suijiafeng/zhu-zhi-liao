@@ -21,17 +21,44 @@
   pointer-events: none;
 }
 
-.play-exit {
-  position: absolute;
-  right: 0;
-  min-width: max(44px, var(--tool-size));
-  min-height: max(44px, var(--tool-size));
-  font: 500 clamp(15px, 2.4vmin, 20px)/1 var(--font-body);
-  letter-spacing: .08em;
-  text-shadow: 0 1px 4px #0c405699;
+.ui-chrome .menu-toggle {
+  margin-top: var(--safe-top);
+  margin-right: var(--safe-right);
+  color: #fffef5;
   pointer-events: auto;
 }
-.play-exit:active { opacity: .7; }
+.round-menu {
+  --edge: calc(var(--toggle-right) + var(--toggle-size) / 2 - var(--eye));
+  --top: calc(var(--toggle-top) + var(--toggle-size) / 2 + 33px);
+  --menu-width: clamp(146px, 37vw, 159px);
+  --extra-thread: 0px;
+  padding-top: var(--extra-thread);
+}
+.round-menu .menu-tags::before { top: calc(-18px - var(--extra-thread)); }
+.round-menu button:nth-child(-n+2) .bead { background: var(--bluebead); }
+.round-menu .menu-tags button:last-of-type svg { color: var(--accent); }
+.menu-notice {
+  position: fixed;
+  right: calc(var(--safe-right) + var(--edge));
+  bottom: calc(var(--safe-bottom) + 16px);
+  padding: .6em 1em;
+  background: var(--tag);
+  color: var(--ink);
+  border-radius: 20px;
+  font: 500 14px/1.5 var(--round);
+}
+/* 竖屏时延长挂绳，让第一枚签避开练习进度和成排的奖励。 */
+@media (max-width: 600px) {
+  .game-shell--practice .round-menu { --extra-thread: clamp(26px, 5dvh, 56px); }
+}
+@media (max-width: 390px) {
+  .game-shell:has(.hud-rewards span:nth-child(3)) .round-menu { --extra-thread: 42px; }
+}
+@media (max-height: 320px) {
+  .round-menu { --tag-height: 40px; --gap: 6px; }
+  .round-menu .menu-tail svg { display: none; }
+  .menu-notice { right: auto; left: calc(var(--safe-left) + 12px); }
+}
 
 .hud {
   position: relative;

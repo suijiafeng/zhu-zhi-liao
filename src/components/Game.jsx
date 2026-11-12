@@ -23,6 +23,8 @@ import FlyButton from './FlyButton.jsx'
 import OverlayReady from './OverlayReady.jsx'
 import OverlayResult from './OverlayResult.jsx'
 import PauseMenu from './PauseMenu.jsx'
+import RoundMenu from './RoundMenu.jsx'
+import { MenuButton } from './TagMenu.jsx'
 import { Button, Panel } from './Silk.jsx'
 import { useGameCanvas } from './useGameCanvas.js'
 import { useGameInput } from './useGameInput.js'
@@ -35,8 +37,13 @@ function readHud(S) {
   return S.mode === 'classic' ? classicHud(S) : endlessHud(S)
 }
 
-function stopSound(S) {
-  pauseLeisure(S)
+function stopSound(S, { keepProgress = false } = {}) {
+  if (keepProgress) {
+    S.echoStop?.()
+    S.echoStop = null
+  } else {
+    pauseLeisure(S)
+  }
   S.voice?.silence()
   stopEffects()
 }
@@ -56,6 +63,7 @@ function keepDialogFocus(e) {
 }
 
 export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete, touchDevice, motionPermission, onRequestMotion }) {
+  const gameRef = useRef(null)
   const stateRef = useRef(null)
   if (!stateRef.current) stateRef.current = createGameState(mode, lastSceneRef.current)
   const S = stateRef.current
@@ -63,6 +71,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
   const [phase, setPhase] = useState(S.practice || S.leisure ? 'playing' : 'ready')
   const [hud, setHud] = useState(() => readHud(S))
   const [result, setResult] = useState(null)
+  const showField = phase === 'playing' || phase === 'menu'
 
   // Stop pending input and animation callbacks immediately, before React commits.
   const currentPhase = useRef(phase)
@@ -95,10 +104,10 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
   }
 
   function suspend(nextPhase) {
-    if (currentPhase.current !== 'playing') return
+    if (currentPhase.current !== 'playing' && currentPhase.current !== 'menu') return
     changePhase(nextPhase)
     releaseInputs()
-    stopSound(S)
+    stopSound(S, { keepProgress: nextPhase === 'menu' })
     setHud(readHud(S))
   }
 
@@ -113,7 +122,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
 
   function resume() {
     const current = currentPhase.current
-    if ((current !== 'paused' && current !== 'exiting') || document.hidden) return
+    if ((current !== 'menu' && current !== 'paused' && current !== 'exiting') || document.hidden) return
     unlockAudio()
     changePhase('playing')
   }
@@ -152,12 +161,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
   }, [])
 
   useEffect(() => {
-    if (!soundOn) {
-      S.echoStop?.()
-      S.echoStop = null
-      S.voice?.silence()
-      stopEffects()
-    }
+    if (!soundOn) stopSound(S, { keepProgress: true })
   }, [soundOn])
 
   useEffect(() => {
@@ -231,9 +235,9 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
   }, [phase])
 
   return (
-    <div className={`game-shell ${S.environment.night ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}>
+    <div ref={gameRef} className={`game-shell ${S.environment.night ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}>
       <Landscape readyRef={landscapeReady} fieldRef={wrapRef} game={S}
-        quiet={phase === 'playing' && !S.leisure} active={phase === 'playing' || phase === 'ready'} />
+        quiet={showField && !S.leisure} active={phase === 'playing' || phase === 'ready'} />
       <div className="playfield" ref={wrapRef}>
         <canvas
           ref={canvasRef}
@@ -246,7 +250,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
         />
       </div>
       <div className="ui-chrome" ref={chromeRef} onKeyDown={keepDialogFocus}>
-        {phase === 'playing' && (
+        {showField && (
           <>
             <div className="play-bar">
               {S.practice ? <PracticeHud hud={hud} /> : S.leisure ? (
@@ -254,9 +258,8 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
                   <div className="leisure-heading"><strong>闲甩</strong><span>{hud.scene}</span></div>
                 </header>
               ) : <Hud hud={hud} />}
-              <button type="button" className="play-exit" onClick={requestExit}
-                aria-haspopup={S.leisure ? undefined : 'dialog'}>退出</button>
             </div>
+            <MenuButton open={phase === 'menu'} onClick={() => suspend('menu')}/>
             <PinchButton held={pinched} practice={S.practice && hud.step === 3 ? hud : undefined}
               onDown={holdPinch} onUp={releasePinch} />
             {!S.leisure && (!S.practice || (hud.step === 4 && !hud.launched)) && (
@@ -296,6 +299,9 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
           <OverlayResult result={result} onRetry={start} onBack={onBack} />
         )}
       </div>
+      {phase === 'menu' && (
+        <RoundMenu gameRef={gameRef} close={resume} pause={pause} exit={requestExit} confirmExit={!S.leisure}/>
+      )}
     </div>
   )
 }
