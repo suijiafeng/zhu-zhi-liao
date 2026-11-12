@@ -8,7 +8,10 @@
 
 ![横屏首页，竹蝉悬在河面上方，石桥后方挂着一道彩虹](docs/screenshots/home.jpg)
 
-在首页点一下竹蝉就能听到叫声，拖到一旁再松手可以看它回摆。**轻点空白处看四季**，再点一下就能回来。每季约半分钟，春天留意右岸的桃花和水里的小鸭，夏天看荷塘上空的闪电，入秋有雁阵和晚霞，冬夜能看到岸边结冰。
+在首页点一下竹蝉就能听到叫声，拖到一旁再松手可以看它回摆。想安静地看风景，可以先在右上角菜单选择「全屏」。
+
+- **首页快览**　每季约半分钟，两分钟看完四季。留意码头上那只小橘猫，它会遇到同伴，后来两只猫之间多了一只白额头的小猫。
+- **逐日观景**　轻点空白处，题字和按钮收起，从当下的季节开始，一天约 24 秒，365 天约 2 小时 26 分钟。没有日期条和时钟，再点一下回到首页。可以看看[连续四天的同一片河面](docs/screenshots/days.jpg)，或是[不同夜晚的月亮](docs/screenshots/phases.jpg)。
 
 <p align="center">
   <a href="docs/screenshots/spring.jpg"><img src="docs/screenshots/spring.jpg" width="49%" alt="春日桃花落入水中，两只小鸭跟着白鸭游过石桥"></a>
@@ -95,7 +98,7 @@
 经典和无尽模式结束后，结算页会显示称号、得分、最高连击和新印章。展开「本局详情」可以回看彩头、成功应对的事件，以及距离下一称号还差多少分。
 
 <p align="center">
-  <a href="docs/screenshots/menu.jpg"><img src="docs/screenshots/menu.jpg" width="32%" alt="首页右侧的串珠挂签菜单，可切换模式、打开图鉴、查看玩法或开关声音"></a>
+  <a href="docs/screenshots/menu.jpg"><img src="docs/screenshots/menu.jpg" width="32%" alt="首页右侧的串珠挂签菜单，可切换模式、打开图鉴、查看玩法、切换全屏或开关声音"></a>
   <a href="docs/screenshots/result.jpg"><img src="docs/screenshots/result.jpg" width="32%" alt="夜间结算，获得庙会压轴称号、刷新纪录并解锁四枚印章"></a>
   <a href="docs/screenshots/collection.jpg"><img src="docs/screenshots/collection.jpg" width="32%" alt="我的图鉴，已收集八枚印章和十六种彩头，选中初登台可查看获得条件"></a>
 </p>
@@ -134,7 +137,7 @@ npm run dev
 | --- | --- |
 | 输入与计时 | [输入处理](src/components/useGameInput.js) 统一鼠标和触屏操作。[游戏时钟](src/game/clock.js) 按时间戳处理手势，以每秒 60 步推进模拟。 |
 | 竹竿、棉线与竹蝉 | [摆动](src/game/swing.js) 计算重力、惯性和拉力。[棉线](src/game/draw/rope.js) 分为 14 段，[重心](src/game/balance.js) 与挂点分开计算。 |
-| 动态水乡 | [场景绘制](src/game/draw/waterside.js) 让竹叶、柳条和水波共用一阵风。[桃树](src/game/draw/peach.js) 随季节开花、展叶、落叶，[河面](src/game/draw/river.js) 采样当前帧的岸景，随波打散倒影。 |
+| 动态水乡 | [逐日观景](src/game/environment/year.js) 和[四季快览](src/game/environment/home.js) 共用[场景绘制](src/game/draw/waterside.js)。[风](src/game/environment/wind.js)吹动竹叶、柳条和波纹，[河面](src/game/draw/river.js)采样岸景，随波打散倒影。参见[如何新增场景](docs/implementation.md#组合与扩展)。 |
 | 蝉鸣 | [音色参数](src/audio/cicadaTone.js) 由真实转角、转速和绳力决定。[发声器](src/audio/cicadaVoice.js) 实时合成摩擦声与竹筒共鸣。 |
 | 玩法 | [计分](src/game/scoring.js)、[事件](src/game/events.js) 和 [接蝉](src/game/flight.js) 分别处理节拍、随机来客和接蝉时机。 |
 | 菜单与弹窗 | 首页和对局共用[串珠菜单](src/components/TagMenu.jsx)，与[对局弹窗](src/components/Silk.jsx)一起随场景切换日夜配色。[对局布局](src/components/roundPanels.css)在手机横屏时将插画和操作分列显示。 |
