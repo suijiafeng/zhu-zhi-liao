@@ -21,7 +21,7 @@ test('each nature item is reachable and later choices respect earlier conditions
       assert.ok(!['dragonfly', 'turtle', 'butterfly'].includes(s.life))
     }
     if (s.skyEvent === 'meteorShower') {
-      assert.ok(s.night && s.weather === 'clear' && ['new', 'crescent'].includes(s.moonPhase))
+      assert.ok(s.night && s.weather === 'clear' && ['new', 'crescent', 'waningCrescent'].includes(s.moonPhase))
     }
     if (s.waterside === 'shoreIce') {
       assert.ok(s.season === 'winter' && s.temperature < 0)
@@ -52,7 +52,9 @@ test('ducklings only swim in warm, still water during spring or summer daylight'
 test('a crescent faces the setting or rising sun and a new moon casts no reflections', () => {
   const at = (hour, moonPhase) => celestialPosition({ hour, moonPhase, cloudCover: .1, w: 1000, shore: 800 })
   assert.ok(at(19, 'crescent').x > at(19, 'full').x)
-  assert.ok(at(5, 'crescent').x < at(5, 'full').x)
+  const dawn = at(5, 'waningCrescent')
+  assert.ok(dawn.waning && dawn.visibility > 0 && dawn.x < at(5, 'full').x)
+  assert.equal(at(5, 'crescent').visibility, 0)
   assert.equal(at(23, 'new').visibility, 0)
   assert.equal(at(12, 'new').light, 1)
   assert.deepEqual(['new', 'crescent', 'half', 'gibbous', 'full'].map(phase => at(20, phase).light),

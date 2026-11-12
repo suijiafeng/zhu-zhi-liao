@@ -35,12 +35,3 @@ export function localClimate(scene, air) {
     windStrength: clamp(windStrength * air.breeze, 0, 1),
   }
 }
-
-export function moonPhases(scene, mod) {
-  if (mod.moon) return ['full']
-  if (!scene.night || scene.cloudCover >= .94) return [null]
-  // 午夜前后看不到贴近日出的细月牙。
-  return scene.hour >= 22 || scene.hour < 3
-    ? ['new', 'gibbous', 'full']
-    : ['new', 'crescent', 'half', 'gibbous', 'full']
-}

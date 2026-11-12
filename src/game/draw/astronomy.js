@@ -1,16 +1,61 @@
-// 月面受光面积同时控制明暗交界线、月晕和水中反光。
-export const moonLight = { new: 0, crescent: .18, half: .5, gibbous: .76, full: 1 }
+import { visualRand } from '../utils.js'
+import { ease } from '../environment/time.js'
 
-export function moonFace(ctx, scene) {
-  const phase = scene.moonPhase ?? 'full'
-  if (phase === 'full') {
+// 星位和亮度固定，云雾、暮光和月色只改变肉眼能看见其中多少颗。
+const seed = { visualSeed: 5267 }
+const stars = Array.from({ length: 286 }, () => ({
+  x: visualRand(seed, 0, 1), y: visualRand(seed, 0, .83),
+  threshold: visualRand(seed, 0, .94), phase: visualRand(seed, 0, 6.28),
+}))
+
+export function starVisibility({ darkness, cloudCover, fog = 0, sun }, starry) {
+  const clear = (1 - ease((cloudCover - .1) / .67)) * (1 - ease(fog))
+  const moon = sun.night ? sun.light * sun.visibility : 0
+  return ease((darkness - .56) / .44) * clear * (starry ? 1 : .82) * (1 - moon * .68)
+}
+
+export function drawStars(ctx, scene, t, starry, radius) {
+  const visibility = starVisibility(scene, starry)
+  if (visibility <= 0) return
+  const { w, shore, sun, hour, dayOfYear = 0 } = scene
+  const span = Math.min(w, shore) * .35
+  const night = dayOfYear && hour < 12 ? dayOfYear - 1 : dayOfYear
+  const shift = night / 365 + ((hour + 12) % 24) / 48
+  for (const star of stars) {
+    const { threshold, phase } = star
+    if (threshold >= visibility) continue
+    const x = ((star.x + shift) % 1) * w
+    const y = star.y * shore
+    const d2 = (x - sun.x) ** 2 + (y - sun.y) ** 2
+    if (sun.night && sun.visibility && d2 < radius * radius) continue
+    const near = d2 / (span * span)
+    const glow = sun.night ? sun.light * sun.visibility * Math.max(0, 1 - near) : 0
+    const light = ease((visibility * (1 - glow) - threshold) * 7)
+    if (!light) continue
+    const r = .65 + (1 - threshold) ** 5 * 1.75
+    ctx.globalAlpha = light * (.72 + .23 * Math.cos(phase + t * (1 + phase * .18)))
+    ctx.fillStyle = phase > 4 ? '#cbe6ff' : '#fff5d8'
+    ctx.beginPath()
+    ctx.arc(x, y, r * .55, 0, Math.PI * 2)
+    ctx.fill()
+    if (threshold < .055) {
+      ctx.globalAlpha *= .6
+      ctx.fillRect(x - 3.5, y - .5, 7, 1)
+      ctx.fillRect(x - .5, y - 3.5, 1, 7)
+    }
+  }
+  ctx.globalAlpha = 1
+}
+
+export function moonFace(ctx, { light, waning, tilt }) {
+  if (light === 1) {
     ctx.arc(0, 0, 1, 0, Math.PI * 2)
     return
   }
-  const bend = 1 - 2 * moonLight[phase]
+  const bend = 1 - 2 * light
   ctx.save()
-  if (scene.waning ?? scene.hour < 6) ctx.scale(-1, 1)
-  ctx.rotate(.28)
+  if (waning) ctx.scale(-1, 1)
+  ctx.rotate(tilt)
   ctx.arc(0, 0, 1, -Math.PI / 2, Math.PI / 2)
   if (bend) ctx.ellipse(0, 0, Math.abs(bend), 1, 0, Math.PI / 2, -Math.PI / 2, bend > 0)
   ctx.closePath()
@@ -78,6 +123,6 @@ export function drawAstronomy(ctx, scene, t) {
   if (!paint || !scene.sun.night) return
   ctx.save()
   ctx.globalAlpha *= scene.detailAlpha ?? 1
-  paint(ctx, scene, t)
+  paint(ctx, scene, paint === meteors ? scene.skyAge ?? t : t)
   ctx.restore()
 }

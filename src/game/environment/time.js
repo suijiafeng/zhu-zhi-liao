@@ -23,3 +23,6 @@ export function daylight(hour) {
   const darkness = ease((Math.abs(hour - 12) - 4) / 4)
   return { hour, darkness, night: darkness >= .5 }
 }
+
+// 白天活动的动物和依赖阳光的天象在日出后渐显，落日前淡去。
+export const sunlit = ({ solarHour }) => ease(6 - Math.abs(solarHour - 12))

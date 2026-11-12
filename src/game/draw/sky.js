@@ -1,6 +1,7 @@
 import { clamp, visualRand } from '../utils.js'
 import { mixColor, mixPalette } from './color.js'
-import { drawAstronomy, moonFace, moonLight } from './astronomy.js'
+import { drawAstronomy, drawStars, moonFace } from './astronomy.js'
+import { moonHour, moonPhases } from '../environment/astronomy.js'
 import { drawSkyAir, skyColors, stormColors } from './atmosphere.js'
 
 // 前四种颜色由天顶排到河岸，末两种是云团的背光面与受光面。
@@ -24,22 +25,23 @@ function smooth(value) {
 }
 
 // 日月从东岸升起，隔十二小时从对岸落下。河面使用同一组坐标和可见度。
-const phaseOffset = { crescent: 8, half: 6, gibbous: 3, full: 0 }
-export function celestialPosition({ w, shore, hour, cloudCover, moonPhase, titleScreen, waning = hour < 6 }) {
+export function celestialPosition({ w, shore, hour: clock, solarHour: hour = clock, cloudCover, moonPhase, lunarPhase = moonPhase, moonOrbit, titleScreen }) {
   const night = hour < 6 || hour >= 18
   // 薄月靠近日出或日落的一侧。越过地平线后淡出，不折回天顶。
-  const offset = night ? (phaseOffset[moonPhase] ?? 0) * (waning ? -1 : 1) : 0
-  const arc = ((hour + 6) % 12 + offset) * Math.PI / 12
+  const phase = moonOrbit ?? moonPhases[moonPhase] ?? moonPhases.full
+  const arc = (night ? moonHour(hour, phase) : hour - 6) * Math.PI / 12
   const altitude = Math.sin(arc)
   const horizon = night ? Math.min(hour < 6 ? 6 - hour : hour - 18, 1) : 1
+  // 日落后的娥眉月和日出前的残月都朝着地平线一侧。
+  const tilt = .25 + .48 * (1 - phase.light) + .14 * (1 - altitude)
   const spread = titleScreen ? homeSpan : night ? .36 : sunSpan
   // 让中天的日月从题字上方掠过，东西两侧的水面倒影仍与日月对齐。
   const height = titleScreen ? .84 * altitude * (1 + .4 * (1 - altitude ** 2)) : .79 * altitude
   return {
     x: w * (.5 - spread * Math.cos(arc)),
     y: shore * (.94 - height),
-    night, light: night ? moonLight[moonPhase] ?? 1 : 1,
-    visibility: night && moonPhase === 'new' ? 0
+    night, tilt, light: night ? phase.light : 1, waning: night && phase.offset < 0,
+    visibility: night && lunarPhase === 'new' ? 0
       : smooth(horizon) * smooth(altitude / .31) * (1 - smooth((cloudCover - .2) / .74)),
   }
 }
@@ -63,55 +65,33 @@ function glow(ctx, x, y, radius, color, opacity) {
   ctx.globalAlpha = 1
 }
 
-function stars(ctx, { w, shore, darkness, cloudCover }, t, starry) {
-  const brightness = smooth((darkness - .36) / .64) * (1 - cloudCover) ** 2
-  if (brightness <= 0) return
-  ctx.fillStyle = '#fffcd8'
-  for (let i = 1; i <= (starry ? 175 : 95); i++) {
-    ctx.globalAlpha = brightness * (.62 + .3 * Math.cos(i * 3.7 + t * (1 + i % 4 * .3)))
-    const r = i % 3 * .65 + .75
-    const x = w * (i * .618 % 1)
-    const y = shore * (.043 * i % .75)
-    ctx.fillRect(x, y, r, r)
-    if (i % 17 === 0) {
-      ctx.fillRect(x - 3, y + .5, 8, 1)
-      ctx.fillRect(x + .5, y - 3, 1, 8)
-    }
-  }
-  ctx.globalAlpha = 1
-}
-
 function orb(ctx, scene, r, twilight) {
   const { x, y, night, visibility, light } = scene.sun
   if (visibility <= 0) return
-  const edge = night ? '#b2d5f5' : mixColor('#ffdc70', '#ff853a', twilight)
-  glow(ctx, x, y, r * (night ? 4 : 6), night ? '#96caff' : '#ffe680', visibility * light * (night ? .34 : .64))
-  glow(ctx, x, y, r * 1.85, edge, visibility * light * (night ? .42 : .85))
+  const edge = night ? '#e3f3ff' : mixColor('#ffdc70', '#ff853a', twilight)
+  // 光晕随亮面偏移，不在暗面再画一个遮盖天空的实心圆。
+  const offset = night ? .79 * r * (1 - light) : 0
+  const gx = x + (scene.sun.waning ? -1 : 1) * Math.cos(scene.sun.tilt) * offset
+  const gy = y + Math.sin(scene.sun.tilt) * offset
+  glow(ctx, gx, gy, r * (night ? 4 : 6), night ? '#a8d6ff' : '#ffe680', visibility * light * (night ? .27 : .64))
+  glow(ctx, gx, gy, r * (night ? 1.15 + light : 1.85), edge, visibility * Math.sqrt(light) * (night ? .34 : .85))
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(r, r)
-  if (night && light < 1) {
-    // 月亮的背光面遮挡星星，也隔开月牙和周围的辉光。
-    ctx.globalAlpha = visibility
-    ctx.fillStyle = mixColor('#565d85', '#19345a', scene.darkness)
-    ctx.beginPath()
-    ctx.arc(0, 0, 1, 0, Math.PI * 2)
-    ctx.fill()
-  }
   ctx.globalAlpha = visibility
-  const face = night ? ctx.createRadialGradient(.29, -.37, .08, 0, 0, 1.08)
+  const face = night ? ctx.createRadialGradient(scene.sun.waning ? -.45 : .45, .18, .1, 0, 0, 1.25)
     : ctx.createLinearGradient(0, -1, 0, 1)
-  face.addColorStop(0, night ? '#faffff' : '#fffff2')
-  face.addColorStop(.62, night ? '#e1f1ff' : mixColor('#fff9b5', '#ffcb65', twilight))
+  face.addColorStop(0, night ? '#fffde7' : '#fffff2')
+  face.addColorStop(.62, night ? '#f5f9ff' : mixColor('#fff9b5', '#ffcb65', twilight))
   face.addColorStop(1, edge)
   ctx.fillStyle = face
   ctx.beginPath()
-  if (night) moonFace(ctx, scene)
+  if (night) moonFace(ctx, scene.sun)
   else ctx.arc(0, 0, 1, 0, Math.PI * 2)
   ctx.fill()
   if (night) {
     ctx.clip()
-    ctx.fillStyle = '#497caf49'
+    ctx.fillStyle = '#6d8db422'
     for (const [cx, cy, size] of [[-.44, -.3, .23], [-.18, -.48, .15], [-.58, .04, .09],
       [.38, .2, .17], [.21, .36, .1], [.63, -.29, .1], [-.24, .65, .065]]) {
       ctx.beginPath()
@@ -240,9 +220,8 @@ export function createSky(ctx, scene) {
   const leftBank = cloudBank(seed, 0)
   const rightBank = cloudBank(seed, .5)
   const bank = Math.min(w * .71, 795)
-  let drift = 0, last = 0
   return (t, mod) => {
-    const { hour, darkness, cloudCover, windStrength } = scene
+    const { solarHour: hour = scene.hour, darkness, cloudCover, windTravel = 0 } = scene
     const twilight = 1 - smooth(Math.abs(hour - (hour < 12 ? 6 : 18)) / 2.8)
     const palette = skyColors(skyPalette(scene, twilight), scene)
     const sky = ctx.createLinearGradient(0, 0, 0, shore)
@@ -252,25 +231,23 @@ export function createSky(ctx, scene) {
     sky.addColorStop(1, palette[3])
     ctx.fillStyle = sky
     ctx.fillRect(0, 0, w, shore + 1)
-    stars(ctx, scene, t, mod?.stars)
+    const position = scene.sun
+    const radius = Math.min(w, h) * .04
+    const size = position.night ? (mod?.moon ? 1.45 : 1) : 1 + .28 * twilight
+    drawStars(ctx, scene, t, mod?.stars, radius * size)
     drawAstronomy(ctx, scene, t)
     if (twilight > 0) {
       // 太阳还在山后时，霞光已经照到同一侧的云底。
       const horizon = .5 + (hour < 12 ? -1 : 1) * (scene.titleScreen ? homeSpan : sunSpan)
       glow(ctx, w * horizon, shore * .79, h * .72, '#ffda82', twilight * (1 - cloudCover) * .8)
     }
-    const position = scene.sun
-    const radius = Math.min(w, h) * .04
     if (scene.quiet && position.visibility > 0) {
       // 微亮的天空从日月一侧渐变到背光一侧。
       glow(ctx, position.x, position.y, Math.min(w, h) * .64,
         position.night ? '#859bfa' : '#ffefb5', position.visibility * position.light * .21)
     }
-    const size = position.night ? (mod?.moon ? 1.45 : 1) : 1 + .28 * twilight
     orb(ctx, scene, radius * size, twilight)
-    // 对风速积分，阵风开始和结束时云的位置保持连续。
-    drift += (t - last) * (1 + windStrength)
-    last = t
+    const drift = windTravel * 3
     const left = leftBank(t, stormColors(palette, scene))
     const right = rightBank(t, palette)
     const opacity = .89 - darkness * .38 + .1 * cloudCover
@@ -278,7 +255,8 @@ export function createSky(ctx, scene) {
     ctx.save()
     ctx.scale(1, .22)
     for (let i = 0; i < 4; i++) {
-      const x = ((i * .31 + .25) * w + drift * 14) % (w + 420) - 210
+      const u = ((i * .31 + .25) * w + drift * 14) / (w + 420)
+      const x = (u - Math.floor(u)) * (w + 420) - 210
       const y = shore * (.2 + (i * .43) % .51)
       cloud(ctx, i % 2 ? left : right, x, y / .22, 330 + i * 32, 1, opacity * .28)
     }
@@ -304,7 +282,8 @@ export function createSky(ctx, scene) {
       cloud(ctx, layer, 64 * Math.sin(phase * 2), 10 * Math.sin(phase * 4), bank * .81, side, bankAlpha * (scene.quiet ? .12 : .74))
       ctx.restore()
       for (let i = 0; i < 2; i++) {
-        const age = (phase + .5 + i * .5) % 1
+        const u = phase + .5 + i * .5
+        const age = u - Math.floor(u)
         const altitude = (side === 1 ? .53 : .58) - .1 * (age - .5) + i * .052
         const strength = Math.min(1, age * 3.6, (1 - age) * 3.6)
         cloud(ctx, layer, x + w * .13 * side + (age - .5) * bank * .54,
