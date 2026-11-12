@@ -57,6 +57,8 @@ export function roundEnvironment(mod, previous) {
   const waterId = water[Math.floor(visualRand(seed, 0, water.length))]
   return withNature({
     ...baseEnvironment(choice, waterId),
+    // 季内进度只决定草木长势，不推进下一局的随机序列。
+    seasonProgress: visualRand({ visualSeed: seed.visualSeed ^ 0x458dac }, 0, 1),
     birds: Math.floor(visualRand(seed, 2, 6)),
     visualSeed: seed.visualSeed,
   }, mod)
