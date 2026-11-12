@@ -1,0 +1,94 @@
+import { seedFor } from './random.js'
+import { isSevereWeather } from './weather.js'
+
+// 每组只放能前后衔接的片段。夜空与当晚的云量、月相一起选，避免朔夜出现月晕。
+const parts = Object.entries({
+  morning: [
+    ['rain', 'clear', { skyEvent: 'rainbow', waterside: 'eaveDrips', life: 'butterfly' }],
+    ['fog', 'clear', { skyEvent: 'goldenMist', life: 'egret' }],
+    ['rain', 'cloudy', { skyEvent: 'cloudRays', waterside: 'eaveDrips', life: 'swallow' }],
+    ['cloudy', 'clear', { skyEvent: 'sunbeams', life: 'butterfly' }],
+  ],
+  spring: [
+    ['rain', { waterside: 'petalEddy', life: 'swallow' }, { waterside: 'eaveDrips', life: 'koi' }],
+    ['cloudy', { waterside: 'willowFluff', life: 'butterfly' }, { skyEvent: 'fieryClouds' }],
+    ['clear', { waterside: 'willowFluff', life: 'sparrow' }, { life: 'koi' }],
+  ],
+  springNight: [
+    ['cloudy', 'waningGibbous', 'moonHalo'],
+    ['clear', 'half', 'meteor'],
+    ['cloudy', 'full', 'moonHalo'],
+  ],
+  summer: [
+    ['storm', 'thunderstorm', 'rain', 'dragonfly'],
+    ['hail', 'storm', 'rain', 'koi'],
+    ['rain', 'rain', 'cloudy', 'egret'],
+    ['cloudy', 'clear', 'clear', 'dragonfly'],
+  ],
+  summerNight: [
+    ['clear', 'new', 'meteorShower'],
+    ['cloudy', 'full', 'moonHalo'],
+    ['clear', 'gibbous', 'meteor'],
+  ],
+  autumn: ['wind', 'rain', 'cloudy'],
+  autumnNight: ['full', 'gibbous', 'lastQuarter'],
+  winter: [
+    ['snow', 'blizzard', 'snow', 'bambooSnow'],
+    ['snow', 'snow', 'cloudy', 'rime'],
+    ['overcast', 'cloudy', 'clear', 'shoreIce'],
+  ],
+  winterNight: ['crescent', 'full', 'waningGibbous'],
+  water: [['lake', 'river'], ['stream', 'sea']],
+})
+
+// 每一组是一位。步长在每位上各加一，与总数互质，整轮走完才重复。
+export const previewCount = parts.reduce((n, [, options]) => n * options.length, 1)
+const stride = parts.reduceRight((n, [, options]) => n * options.length + 1, 0)
+
+function select(code) {
+  const selected = {}
+  for (const [name, options] of parts) {
+    selected[name] = options[code % options.length]
+    code = Math.floor(code / options.length)
+  }
+  return selected
+}
+
+export function previewFor(seed, round) {
+  // 第一个组合保留最初的彩虹开场。随机进入时从其余三种春晨之一开始。
+  let origin = seed ? seedFor(seed, 0) % previewCount : 0
+  if (seed && origin % parts[0][1].length === 0) origin++
+  const code = (origin + round * stride) % previewCount
+  const { morning, spring, springNight, summer, summerNight, autumn, autumnNight, winter, winterNight, water } = select(code)
+  const previousMoon = !seed && !round ? winterNight : select((code + previewCount - stride) % previewCount).winterNight
+  const fronts = [
+    [0, 'fog'], [1.8, morning[0]], [3.6, morning[1]], [8, spring[0]], [12, 'clear'], [18, springNight[0]], [22, 'clear'],
+    [24, 'clear'], [33, 'cloudy'], [35, summer[0]], [37.5, summer[1]], [40, summer[2]], [43, summerNight[0]],
+    [48, 'fog'], [52, 'clear'], [56, autumn], [61, 'clear'], [69, 'cloudy'],
+    [72, 'clear'], [77, 'cloudy'], [80, winter[0]], [83, winter[1]], [85, winter[2]], [87, 'clear'], [94, 'fog'],
+  ].map(([start, id]) => [start, id, id === 'fog' ? 'lake' : isSevereWeather(id) || id === 'wind' ? water[1] : water[0]])
+  const highlights = [
+    [3.3, 6.2, morning[2]],
+    [6.2, 9.2, { waterside: 'petalEddy', life: 'ducks' }],
+    [9.2, 11.8, spring[1]],
+    [12, 14, spring[2]],
+    [18, 20.5, { skyEvent: springNight[2] }],
+    [26, 28.4, { waterside: 'lotusDrops', life: 'ducks' }],
+    [28.4, 30.8, { waterside: 'lotusDrops', life: summer[3] }],
+    [31, 32.8, { skyEvent: 'heatHaze', life: 'turtle' }],
+    [33, 34.5, { skyEvent: 'distantStorm' }],
+    summer[2] === 'rain' ? [40, 43, { waterside: 'lotusDrops', life: 'frog' }] : [40, 42, { life: 'bat' }],
+    [43, 46, { skyEvent: summerNight[2] }],
+    [48, 51.5, { skyEvent: 'steamFog' }],
+    [52, 55, { waterside: 'reedTufts', life: 'geese' }],
+    [60.3, 63.5, { skyEvent: 'fieryClouds' }],
+    [74, 76.5, { waterside: 'sunlitSnow', life: 'sparrow' }],
+    [77, 79, { waterside: 'icicles' }],
+    [80, 86, { waterside: winter[3] }],
+    [89, 93.5, { waterside: 'shoreIce' }],
+  ]
+  return {
+    fronts, highlights, moons: [previousMoon, springNight[1], summerNight[1], autumnNight, winterNight],
+    plantSeed: code ? seedFor(1734, code) : 1734,
+  }
+}
