@@ -6,6 +6,7 @@ import { readSeenMods } from '../game/seenScenarios.js'
 import { ROUND_TIME } from '../game/constants.js'
 import { Icon, LineIcon } from './Icon.jsx'
 import TagMenu, { Dialog, MenuButton } from './TagMenu.jsx'
+import { useFullscreenMenu } from './useFullscreenMenu.js'
 import { Panel } from './Silk.jsx'
 import Guide from './Guide.jsx'
 import StampWall from './StampWall.jsx'
@@ -26,16 +27,18 @@ function ClassicStart({ play }) {
 
 function HomeMenu({ setPanel, play, soundOn, onToggleSound }) {
   const close = () => setPanel(null)
+  const { item, notice } = useFullscreenMenu(close)
   const items = [
     { icon: 'endless', label: '无尽模式', onClick: () => play('endless') },
     { icon: 'leisure', label: '闲甩模式', onClick: () => play('leisure') },
     { icon: 'practice', label: '练习模式', onClick: () => play('practice') },
     { icon: 'book', label: '我的图鉴', 'aria-haspopup': 'dialog', onClick: () => setPanel('stamps') },
     { icon: 'help', label: '玩法说明', 'aria-haspopup': 'dialog', onClick: () => setPanel('help') },
+    item,
     { icon: <Icon name={soundOn ? 'sound' : 'muted'}/>, label: '声音', 'aria-pressed': soundOn, onClick: onToggleSound },
   ]
   return (
-    <TagMenu className="home-menu" label="游戏菜单" close={close} items={items}>
+    <TagMenu className="home-menu" label="游戏菜单" close={close} items={items} notice={notice}>
       {/* showModal 会让弹窗外的按钮失去交互。 */}
       <ClassicStart play={play}/>
     </TagMenu>

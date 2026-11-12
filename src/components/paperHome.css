@@ -166,6 +166,9 @@
   bottom: calc(var(--safe-bottom) + var(--offset));
   left: calc(var(--safe-left) + 50cqw);
 }
+.home-menu .menu-notice {
+  inset: calc(var(--safe-top) + 8px) auto auto calc(var(--safe-left) + 12px);
+}
 .home:has(.home-menu) .brand { left: 30%; top: 18%; width: min(37cqw, 20cqh); }
 .home:has(.home-menu) .toy-stage { translate: -10% 3%; }
 @container (min-aspect-ratio: 9/10) {
@@ -181,22 +184,34 @@
   .menu-tags button { font-size: 14px; gap: 6px; }
   .home:has(.home-menu) .toy-stage { translate: -13% 5%; }
 }
+@container (max-height: 490px) {
+  .home-menu .home-start {
+    left: calc(var(--safe-left) + min(45cqw, 100cqw - var(--edge) - var(--menu-width) - 66px));
+  }
+}
 @container (max-height: 443px) {
-  .home-menu { --top: 49px; --tag-height: clamp(34px, 11.2cqh, 43px); --gap: clamp(4px, 1.6cqh, 6px); }
+  /* 为关闭按钮和尾珠留空，七枚挂签平分余下的安全区。 */
+  .home-menu {
+    --top: 49px;
+    --gap: clamp(4px, 1.25cqh, 6px);
+    --tag-height: clamp(34px, (100cqh - var(--top) - 20px) / 7 - var(--gap), 43px);
+  }
   .menu-close { top: -46px; }
   .menu-tags button { font-size: 14px; }
   .menu-tags button .bead { width: 8px; top: -4px; right: calc(var(--eye) - 4px); }
   .menu-tail { top: calc(100% + 8px); }
   .menu-tail svg { display: none; }
   .menu-tags::before { bottom: -10px; }
-  .home-menu .home-start {
-    left: calc(var(--safe-left) + min(45cqw, 100cqw - var(--edge) - var(--menu-width) - 66px));
-  }
 }
 @container (max-height: 443px) and (min-width: 346px) {
   .home-menu { --menu-width: 135px; }
 }
-@container (max-height: 325px) {
+@container (max-height: 340px) {
+  .home-menu { --gap: 4px; --tag-height: clamp(32px, (100cqh - 80px) / 7, 36px); }
+  .home-menu .menu-tail { display: none; }
+  .home-menu .menu-tags::before { bottom: 0; }
+}
+@container (max-height: 304px) {
   .home-menu {
     --top: 0px;
     overflow-y: auto;

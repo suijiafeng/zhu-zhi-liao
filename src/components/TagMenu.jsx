@@ -30,7 +30,7 @@ export function MenuButton({ buttonRef, open, onClick }) {
   )
 }
 
-export default function TagMenu({ className, label, close, items, children }) {
+export default function TagMenu({ className, label, close, items, notice, children }) {
   return (
     <Dialog className={`tag-menu ${className}`} label={label} close={close}>
       <button type="button" className="menu-close" aria-label="关闭菜单" onClick={close}><Icon name="close"/></button>
@@ -50,6 +50,7 @@ export default function TagMenu({ className, label, close, items, children }) {
           </svg>
         </div>
       </div>
+      {notice && <p className="menu-notice" role="status">{notice}</p>}
       {children}
     </Dialog>
   )

@@ -35,6 +35,17 @@
   color: var(--ink);
 }
 .tag-menu::backdrop { background: transparent; }
+.menu-notice {
+  position: fixed;
+  right: calc(var(--safe-right) + var(--edge));
+  bottom: calc(var(--safe-bottom) + 16px);
+  padding: .6em 1em;
+  background: var(--tag);
+  color: var(--ink);
+  border-radius: 20px;
+  font: 500 14px/1.5 var(--round);
+  pointer-events: none;
+}
 .menu-close {
   position: absolute;
   right: calc(var(--eye) - 22px);

@@ -37,16 +37,6 @@
 .round-menu .menu-tags::before { top: calc(-18px - var(--extra-thread)); }
 .round-menu button:nth-child(-n+2) .bead { background: var(--bluebead); }
 .round-menu .menu-tags button:last-of-type svg { color: var(--accent); }
-.menu-notice {
-  position: fixed;
-  right: calc(var(--safe-right) + var(--edge));
-  bottom: calc(var(--safe-bottom) + 16px);
-  padding: .6em 1em;
-  background: var(--tag);
-  color: var(--ink);
-  border-radius: 20px;
-  font: 500 14px/1.5 var(--round);
-}
 /* 竖屏时延长挂绳，让第一枚签避开练习进度和成排的奖励。 */
 @media (max-width: 600px) {
   .game-shell--practice .round-menu { --extra-thread: clamp(26px, 5dvh, 56px); }
@@ -57,7 +47,7 @@
 @media (max-height: 320px) {
   .round-menu { --tag-height: 40px; --gap: 6px; }
   .round-menu .menu-tail svg { display: none; }
-  .menu-notice { right: auto; left: calc(var(--safe-left) + 12px); }
+  .round-menu .menu-notice { right: auto; left: calc(var(--safe-left) + 12px); }
 }
 
 .hud {
