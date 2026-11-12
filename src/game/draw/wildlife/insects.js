@@ -1,26 +1,35 @@
 import { ease } from '../../environment/time.js'
-import { oval, fill, stroke, line, lerp, eye, splash } from './ink.js'
+import { airFade, depthScale, waterDepth } from '../perspective.js'
+import { oval, fill, stroke, line, lerp, eye, splash } from '../ink.js'
 
 // 先计算停落位置，码头上的猫可以追踪蝴蝶，最后才在它前面画翅膀。
 export function traceInsect(s, t, state) {
-  const { dock, motion, w, h } = s
+  const { dock, motion, w, shore } = s
   const butterfly = s.life === 'butterfly'
   const u = (t + 2.8) % 13
-  let x, y
+  let x, y, depth, scale
   if (butterfly) {
     const { x: catX, y: catY, size } = dock.cat
     const visit = ease((u - 1.2) / 4.6) * (1 - ease((u - 6.3) / 4))
-    x = lerp(w * .19, catX + 74 * size, visit) + (1 - visit) * 76 * Math.cos(3.1 * t)
-    y = lerp(h * .165, catY - 74 * size, visit) + (1 - visit) * 35 * Math.sin(t * 3.7) + 6 * Math.cos(t * 7.6)
+    // 从柳梢绕到栈桥，越靠近猫，翼展和每一拍的位移越大。
+    depth = lerp(.29 + .1 * Math.cos(t * 1.6), 1, visit)
+    scale = .43 * depthScale(s, depth)
+    const drift = (1 - visit) * scale
+    x = lerp(w * .21, catX + 74 * size, visit) + drift * 115 * Math.cos(2.45 * t)
+    y = lerp(shore - 144, catY - 74 * size, visit) + drift * 83 * Math.sin(t * 3.7) + scale * 10 * Math.cos(t * 7.6)
   } else {
     const phase = (t + 1.6) % 6
     const down = ease((phase - 1) / 1.8) * (1 - ease((phase - 2.8) / .6))
-    x = w * .82 + 62 * Math.sin(.79 * t)
-    y = s.shore + dock.water * .18 - 26 - (1 - down) * (126 + 40 * Math.sin(t * 2.5))
+    const waterline = shore + dock.water * (.31 + .07 * Math.sin(.83 * t))
+    depth = waterDepth(s, waterline)
+    scale = .38 * depthScale(s, depth)
+    x = w * .82 + 60 * Math.sin(.79 * t)
+    y = waterline - 26 * scale - (1 - down) * (91 + 29 * Math.sin(t * 2.5)) * depth
     const previousDip = state.dip
     state.dip = phase - 2.8
     if (previousDip < 0 && state.dip >= 0) {
-      state.ringX = state.approach < .02 && state.alarm > 1.8 ? x + 8 : null
+      state.ring = state.approach < .02 && state.alarm > 1.8
+        ? { x: x + 8 * scale, y: waterline, scale } : null
     }
   }
 
@@ -31,10 +40,15 @@ export function traceInsect(s, t, state) {
   state.rest = lerp(state.rest ?? 0, resting, 1 - Math.exp(-state.dt * 6))
   if (motion.tipX != null) {
     const orbit = 1 - state.rest
-    x = lerp(x, motion.tipX - (butterfly ? 4 : 8) + orbit * (74 + 38 * Math.cos(t * 2.3)), state.approach)
-    y = lerp(y, motion.tipY - (butterfly ? 13 : 26) - orbit * (42 + 29 * Math.sin(t * 2.3)), state.approach)
+    const close = .57 * depthScale(s, 1)
+    scale = lerp(scale, close, state.approach)
+    depth = lerp(depth, 1, state.approach)
+    x = lerp(x, motion.tipX - close * (butterfly ? 4 : 8) + orbit * (74 + 38 * Math.cos(t * 2.3)), state.approach)
+    y = lerp(y, motion.tipY - close * (butterfly ? 13 : 26) - orbit * (42 + 29 * Math.sin(t * 2.3)), state.approach)
   }
-  const burst = 130 * Math.min(state.alarm * 6, 1) * (1 - ease(state.alarm / 1.8))
+  state.scale = scale
+  state.alpha = airFade(s, depth)
+  const burst = 110 * depth * Math.min(state.alarm * 6, 1) * (1 - ease(state.alarm / 1.8))
   state.x = x + (butterfly ? -1 : 1) * .35 * burst
   state.y = Math.max(28, y - burst)
   if (butterfly) s.prey = { x: state.x, y: state.y }
@@ -42,25 +56,27 @@ export function traceInsect(s, t, state) {
 
 export function butterfly(c, s, t, state) {
   c.translate(state.x, state.y)
+  c.scale(state.scale, state.scale)
+  c.globalAlpha *= state.alpha
   c.rotate(-.32 + .42 * Math.sin(t * 1.7) * (1 - state.rest))
   const wave = .5 + .5 * Math.sin(t * 26)
   const k = lerp(.28 + .72 * wave, .78 + .14 * Math.cos(t * 4), state.rest)
   for (const side of [-1, 1]) {
     c.save()
     c.scale(side * k, 1)
-    oval(c, 10, 5, 10, 8, '#244871', .64, '#fffbd4')
+    oval(c, 10, 5, 10, 8, '#244871', .64, '#fff6ca93')
     oval(c, 10, 5, 7, 6, '#61c8e9')
     oval(c, 15, 9, 2, 2, '#ffe378')
     c.beginPath()
     c.moveTo(1, 0)
     c.quadraticCurveTo(9, -23, 26, -19)
     c.bezierCurveTo(27, -3, 19, 5, 1, 0)
-    fill(c, '#17304c', '#fff8e2')
+    fill(c, '#17304c', '#fff5ce94')
     c.beginPath()
     c.moveTo(3, -1)
     c.quadraticCurveTo(8, -15, 19, -15)
     c.quadraticCurveTo(19, -2, 3, -1)
-    fill(c, '#63ddff')
+    fill(c, '#7ad3e7')
     line(c, '#134668', 1.1, 4, -2, 18, -11)
     for (let j = 0; j < 3; j++) oval(c, 23 - j * 2, -15 + 5 * j, 1.4, 1.4, '#dcfffa')
     c.restore()
@@ -70,10 +86,10 @@ export function butterfly(c, s, t, state) {
 }
 
 export function dragonfly(c, s, t, state) {
-  if (state.ringX != null) {
-    splash(c, state.ringX, s.shore + s.dock.water * .18, state.dip, .46)
-  }
+  if (state.ring) splash(c, state.ring.x, state.ring.y, state.dip, .74 * state.ring.scale)
   c.translate(state.x, state.y)
+  c.scale(state.scale, state.scale)
+  c.globalAlpha *= state.alpha
   const hovering = 1 - state.rest
   c.rotate(-.34 + hovering * .16 * Math.sin(t * 3.8))
   for (const side of [-1, 1]) {

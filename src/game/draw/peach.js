@@ -2,8 +2,7 @@ import { branchPainter } from './foliage.js'
 
 // 只在生成河岸缓存时画一次。各季沿用同一套骨架和枝梢位置。
 export function drawPeachTree(c, { x, y, size }, style, random) {
-  const { season, night, blossom, foliage, snow } = style
-  const spring = season === 'spring'
+  const { stage, night, blossom, foliage, snow } = style
   const colors = blossom || foliage
   const bark = night ? '#251e31' : '#542f27'
   const rim = night ? '#795968' : '#b57249'
@@ -15,7 +14,7 @@ export function drawPeachTree(c, { x, y, size }, style, random) {
   const bough = branchPainter(c, bark, rim)
   // 花簇背光面偏深，受光一侧点入浅瓣，枝梢留些缝隙。
   function cluster(x, y, r) {
-    if (snow) return
+    if (snow || stage === 'bare' || stage === 'buds' || stage === 'sparse') return
     for (let i = 0; i < 12; i++) {
       const angle = i * 2.4
       const dx = x + Math.cos(angle) * r * (.3 + .66 * random())
@@ -34,7 +33,7 @@ export function drawPeachTree(c, { x, y, size }, style, random) {
         const tone = (py < dy - radius * .45 ? 2 : 1) + (j % 4 === 0 ? 2 : j % 2)
         c.fillStyle = colors[tone]
         c.beginPath()
-        c.ellipse(px, py, k, k * (spring ? .86 : .5), a, 0, Math.PI * 2)
+        c.ellipse(px, py, k, k * (blossom ? .86 : .5), a, 0, Math.PI * 2)
         c.fill()
       }
     }
@@ -59,7 +58,22 @@ export function drawPeachTree(c, { x, y, size }, style, random) {
       const length = 22 + 11 * Math.sin(i * 4 + j * 8)
       const dx = tx + length * Math.sin(angle), dy = ty - length * Math.cos(angle)
       bough(tx, ty, tx + tilt * 7, ty - length * .38, dx, dy, 2.6)
-      if (snow && j === 0) {
+      // 早春的花苞、深秋仅剩的几片叶子，都长在同一批枝梢上。
+      if (stage === 'buds') {
+        c.fillStyle = foliage[3]
+        c.beginPath()
+        c.ellipse(dx + 3, dy, 6, 2.4, angle - .62, 0, Math.PI * 2)
+        c.fill()
+        c.fillStyle = night ? '#da8197' : '#f58b98'
+        c.beginPath()
+        c.ellipse(dx, dy - 3, 3.8, 5.3, angle, 0, Math.PI * 2)
+        c.fill()
+      } else if (stage === 'sparse' && (i + j) % 3 !== 0) {
+        c.fillStyle = foliage[2 + j]
+        c.beginPath()
+        c.ellipse(dx, dy + 3, 4.3, 10, angle, 0, Math.PI * 2)
+        c.fill()
+      } else if (snow && j === 0) {
         c.beginPath()
         c.moveTo(tx - 1, ty - 1)
         c.quadraticCurveTo(tx + tilt * 7, ty - length * .38 - 2, dx, dy)

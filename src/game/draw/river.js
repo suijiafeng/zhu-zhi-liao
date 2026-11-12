@@ -81,7 +81,8 @@ function wavelets(ctx, w, depth, t, chop, darkness, drift) {
     const z = v ** 1.6
     const a = phase - t * (1 + size * .7)
     // 近处流过得快，离开视野后再从上游出现。
-    const center = drift ? (w * u + 60 + drift * (.4 + z)) % (w + 120) - 60 : w * u
+    const progress = (w * u + 60 + drift * (.4 + z)) / (w + 120)
+    const center = (progress - Math.floor(progress)) * (w + 120) - 60
     const x = center + (5 + 8 * z) * Math.cos(a)
     const y = depth * z + (1 + 3 * z) * Math.sin(a)
     const lift = Math.sin(x * .05 + y * .36 - t * 2) * .5 + .5
@@ -91,19 +92,24 @@ function wavelets(ctx, w, depth, t, chop, darkness, drift) {
   }
 }
 
-// 满月倒影随同一片水面起伏。波峰接住月光，波谷让出一小段暗水。
+// 每道波只映出月面这一行受光的部分。水中上下颠倒，左右仍与天上的盈亏一致。
 function moonReflection(ctx, { w, h, sun }, depth, t, chop) {
   const radius = Math.min(w, h) * .037
-  const step = radius / 11
+  const step = radius / 13
+  const side = sun.waning ? -1 : 1
+  const sin = Math.sin(sun.tilt), cos = Math.cos(sun.tilt)
   ctx.fillStyle = '#d9efff'
-  for (let i = -10; i <= 10; i++) {
+  // 先按月面倾角把亮部投到水里，再让水波打散每一行。
+  for (let i = -12; i <= 12; i++) {
     const wave = i * 1.7 - t * 2.4
     const lift = Math.sin(wave) + .45 * Math.cos(i * 3.8 + t * 3.2)
-    const x = sun.x + lift * chop * radius * .19
-    const y = depth * .54 + step * (i * 1.13 + .37 * lift)
-    const half = Math.sqrt(1 - (i / 11) ** 2) * radius
-    ctx.globalAlpha = sun.visibility * (.48 + .25 * lift)
-    stroke(ctx, x, y, half * (1 + .08 * chop * lift), step * 1.2)
+    const half = Math.sqrt(1 - (i / 13) ** 2) * radius
+    const lit = half * sun.light
+    const shift = (half - lit) * (1 - sun.light)
+    const x = sun.x + side * (half - lit + step * i * sin * (1 - sun.light)) * cos + lift * chop * radius * .15
+    const y = depth * .54 + step * (i * (1.1 - .5 * (1 - cos)) + .37 * lift) - shift * sin
+    ctx.globalAlpha = sun.visibility * (.5 + .22 * lift)
+    stroke(ctx, x, y, lit * (1 + .08 * chop * lift), step * 1.1)
   }
 }
 
@@ -146,13 +152,39 @@ function rings(ctx, w, depth, t, rain, intensity) {
   }
 }
 
-export function drawRiver(ctx, scene, t, wind) {
+// 观景时按相邻两帧的平均流速推进波峰和横向漂移。时钟由视图保存，缩放时不重置。
+function advanceWaves(clock, t, { speed, drift }) {
+  if (clock.time == null || t < clock.time) {
+    // 从首页快览接续，快览的波速为 1，没有额外的水流漂移。
+    clock.waveTime = t
+    clock.travel = 0
+  } else {
+    const dt = t - clock.time
+    clock.waveTime += dt * (clock.speed + speed) / 2
+    clock.travel += dt * (clock.drift + drift) / 2
+  }
+  clock.time = t
+  clock.speed = speed
+  clock.drift = drift
+}
+
+export function drawRiver(ctx, scene, t, wind, clock) {
   const { w, h, shore, hour, darkness, sun, cloudCover, rain: rainfall, waterId,
     season, nextSeason, seasonMix } = scene
   const depth = h - shore
-  const { drift = 0, speed = 1, roughness = 1 } = currents[waterId] ?? {}
-  const waveTime = t * speed
-  const chop = (.86 + .52 * Math.abs(wind(w * .6)) + .2 * rainfall) * roughness
+  const { drift = 0, speed = 1, roughness = 1 } = scene.current ?? currents[waterId] ?? {}
+  let waveTime, travel
+  if (scene.current) {
+    clock ??= scene.waveClock ??= {}
+    advanceWaves(clock, t, scene.current)
+    waveTime = clock.waveTime
+    travel = clock.travel
+  } else {
+    if (clock) clock.time = null
+    waveTime = t * speed
+    travel = t * drift
+  }
+  const chop = (.68 + .8 * Math.abs(wind(w * .6)) + .2 * rainfall) * roughness
   ctx.save()
   ctx.translate(0, shore)
   ctx.beginPath()
@@ -161,7 +193,7 @@ export function drawRiver(ctx, scene, t, wind) {
   const twilight = 4 * darkness * (1 - darkness)
   const day = mixPalette(daytime[season], daytime[nextSeason], seasonMix)
   const clear = mixPalette(day, midnight, darkness)
-  const warmth = scene.skyEvent === 'fieryClouds' ? scene.detailAlpha ?? 1 : 0
+  const warmth = scene.skyEvent === 'fieryClouds' ? scene.skyAlpha ?? scene.detailAlpha ?? 1 : 0
   const sky = mixPalette(clear, hour < 12 ? sunrise : sunset, Math.max(twilight, warmth))
   const colors = mixPalette(sky, mixPalette(overcastDay, overcastNight, darkness), cloudCover)
   const water = ctx.createLinearGradient(0, 0, 0, depth)
@@ -179,7 +211,7 @@ export function drawRiver(ctx, scene, t, wind) {
   sheen.addColorStop(1, '#022c3b55')
   ctx.fillStyle = sheen
   ctx.fillRect(0, 0, w, depth)
-  wavelets(ctx, w, depth, waveTime, chop, darkness, t * drift)
+  wavelets(ctx, w, depth, waveTime, chop, darkness, travel + 23 * (scene.windTravel ?? 0))
   if (sun?.visibility > 0) {
     const color = sun.night ? '#b3e6ff' : mixColor('#ffffda', '#ffc051', twilight)
     const span = Math.min(w * .22, depth * 1.8)
@@ -190,7 +222,7 @@ export function drawRiver(ctx, scene, t, wind) {
     ctx.globalAlpha = sun.visibility * sun.light * (sun.night ? .46 : .85)
     ctx.fillStyle = glow
     ctx.fillRect(sun.x - span, 0, span * 2, depth)
-    if (sun.night && scene.fullMoon) moonReflection(ctx, scene, depth, waveTime, chop)
+    if (sun.night) moonReflection(ctx, scene, depth, waveTime, chop)
     glimmer(ctx, sun.x, depth, span * (sun.night ? .53 : .86), waveTime,
       color, sun.visibility * sun.light * (sun.night ? .67 : 1))
   }

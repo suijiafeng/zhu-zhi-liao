@@ -1,7 +1,8 @@
 import { clamp } from '../../utils.js'
 import { ease } from '../../environment/time.js'
 import { mixColor } from '../color.js'
-import { tau, fill, eye, oval, lerp, line, splash } from './ink.js'
+import { tau, fill, eye, oval, lerp, line, splash } from '../ink.js'
+import { airFade, depthScale, pondScale, waterDepth } from '../perspective.js'
 
 function duck(c, chick, beat, alert) {
   const feathers = chick ? '#ffe573' : '#fffbed'
@@ -34,19 +35,20 @@ function duck(c, chick, beat, alert) {
 
 export function ducks(c, s, t, state) {
   const { w, shore, dock } = s
-  const size = Math.min(1.28, dock.water / 210, w / 930)
   const speed = Math.min(w / 15, 96)
-  const lead = (w * .51 + 80 + t * speed) % (w + 370) - 80
+  let x = (w * .51 + 80 + t * speed) % (w + 370) - 80
   // 小鸭沿着领头鸭刚游过的水路跟进，整队离开画面后才循环。
   for (let i = 0; i < 3; i++) {
     const beat = t * (i ? 5.6 : 3.8) - i * 1.7
-    const gap = i ? (20 + i * 49 + 3 * Math.sin(beat * .5)) * size : 0
-    const x = lead - gap
     // 游过木桩和荷丛时沿远侧水道绕行，进入开阔水面再靠近。
     const channel = ease((x - dock.width) / (w * .12)) * ease((w - 320 * dock.pondScale - x) / (w * .12))
-    const y = shore + dock.water * (.17 + channel * (.10 + .055 * Math.sin(2 * tau * x / w)) + .025 * i)
+    const lane = .17 + channel * (.10 + .055 * Math.sin(2 * tau * x / w)) + .025 * i
+    const y = shore + dock.water * (s.titleScreen && s.quiet && s.h > w ? .7 : 1) * lane
+    const depth = waterDepth(s, y)
+    const size = 1.16 * depthScale(s, depth)
     const alert = 1 - ease(state.alarm / 1.2)
     c.save()
+    c.globalAlpha *= airFade(s, depth)
     c.translate(x, y)
     const scale = size * (i ? .55 : 1)
     c.scale(scale, scale)
@@ -58,6 +60,7 @@ export function ducks(c, s, t, state) {
     }
     duck(c, i > 0, beat, alert)
     c.restore()
+    x -= ((i ? 49 : 69) + 3 * Math.sin(beat * .5)) * size
   }
 }
 
@@ -92,34 +95,40 @@ function fish(c, t, leap) {
 
 export function koi(c, s, t, state) {
   const { width, water, pondScale } = s.dock
-  const scale = Math.max(.92, pondScale)
   // 在木桩和最外圈荷叶之间为鱼尾留空。竖屏时收窄游线，起跳和落水都在水道内。
-  const left = width + 52 * scale
-  const right = Math.min(width * 2.04, s.w - 535 * pondScale - 52 * scale)
+  const margin = 52 * Math.max(.92, pondScale)
+  const left = width + margin
+  const right = Math.min(width * 2.04, s.w - 535 * pondScale - margin)
   const radius = (right - left) / 2
+  const home = s.titleScreen && s.quiet
+  const lane = home ? (s.h > s.w ? .19 : .29) : .41
+  const span = home ? lane * .32 : .18
   // 抛物线的起点和终点取自同一条椭圆游线，波纹留在各自的落点。
   const cycle = 12
   const age = (t + 5.3) % cycle - 6
   const duration = .86
   const at = u => {
     const angle = (u - duration / 2) * tau / cycle
+    const y = s.shore + water * (lane + span * Math.cos(angle))
+    const depth = waterDepth(s, y)
     return {
-      x: left + radius * (1 + Math.sin(angle)),
-      y: s.shore + water * (.56 + .16 * Math.cos(angle)),
+      x: left + radius * (1 + Math.sin(angle)), y, angle, depth,
+      scale: .74 * Math.min(pondScale, depthScale(s, depth)),
     }
   }
   const p = clamp(age / duration, 0, 1)
   const leap = 4 * p * (1 - p)
+  // 腾空时按鱼身正下方的水面算远近，猫的视线仍跟着实际高度走。
+  const { x, y, angle, depth, scale } = at(age)
   const lift = 84 * scale
-  const { x, y } = at(age)
-  const angle = (age - duration / 2) * tau / cycle
   const dx = radius * Math.cos(angle) * tau / cycle
-  const dy = -water * .16 * Math.sin(angle) * tau / cycle
+  const dy = -water * span * Math.sin(angle) * tau / cycle
   const pitch = leap ? 4 * lift * (2 * p - 1) * Math.min(1, 6 * leap) / duration : 0
   const bank = Math.atan2(dy + pitch, Math.abs(dx))
   s.prey = { x, y: y - lift * leap }
-  oval(c, x + 3, y + 5, 27 * scale, 5 * scale, '#09394445', bank * .14)
   c.save()
+  c.globalAlpha *= airFade(s, depth)
+  oval(c, x + 3 * scale, y + 5 * scale, 27 * scale, 5 * scale, '#09394445', bank * .14)
   c.translate(x, y - lift * leap)
   c.globalAlpha *= (.74 + .26 * leap) * (1 - .38 * s.darkness)
   c.scale((dx < 0 ? -1 : 1) * scale, scale)
@@ -127,13 +136,17 @@ export function koi(c, s, t, state) {
   c.scale(1, .76 + .24 * leap)
   fish(c, t, leap)
   c.restore()
-  const start = at(0), end = at(duration)
-  splash(c, start.x, start.y, age, scale * .56)
-  splash(c, end.x, end.y, age - duration, scale)
-  if (state.alarm < 1.6) {
-    const alarmAt = at(age - state.alarm)
-    splash(c, alarmAt.x, alarmAt.y, state.alarm, .4)
+  function splashAt(elapsed, size) {
+    if (elapsed < 0 || elapsed > 1.6) return
+    const hit = at(age - elapsed)
+    c.save()
+    c.globalAlpha *= airFade(s, hit.depth)
+    splash(c, hit.x, hit.y, elapsed, hit.scale * size)
+    c.restore()
   }
+  splashAt(age, .56)
+  splashAt(age - duration, 1)
+  splashAt(state.alarm, .4)
 }
 
 function frogBody(c, s, t, crouch, peek) {
@@ -163,7 +176,8 @@ function frogBody(c, s, t, crouch, peek) {
 }
 
 export function frog(c, s, t, state) {
-  const k = Math.max(.81, s.dock.pondScale)
+  // 蛙栖的叶片与右岸荷塘使用同一缩放，首页收拢时一起让出按钮的位置。
+  const k = pondScale(s)
   const x = s.w - 188 * k, y = s.h - 69 * k
   // 平稳甩动时留在水下，停转后探头，再跳回荷叶上。
   const { stop, steady } = s.motion
@@ -183,19 +197,28 @@ export function frog(c, s, t, state) {
     line(c, '#bdde626e', 1.4, 1, bob, 42 * Math.sin(i), bob + 12 * Math.cos(i))
   }
   const visible = !peek || age >= emerge
+  const reach = Math.min(124, (y - s.dock.base) / k + 16)
+  const depth = waterDepth(s, y - reach * k * u)
+  const size = .8 * depthScale(s, depth) / depthScale(s, waterDepth(s, y))
+  c.globalAlpha *= airFade(s, depth)
   if (visible) {
     c.save()
-    c.translate(-143 * u, lerp(bob, -57, u) - 258 * u * (1 - u) - stop * 6)
+    c.translate(-143 * u, lerp(bob, -reach, u) - 258 * u * (1 - u) - stop * 6)
+    c.scale(size, size)
     frogBody(c, s, t, u, peek)
     c.restore()
   }
-  splash(c, -143, -57, age - .46, .83)
-  if (peek && visible) oval(c, -143, -53, 22, 2.7, '#e1fdcbad')
+  splash(c, -143, -reach, age - .46, .83 * size)
+  if (peek && visible) oval(c, -143, -reach + 4 * size, 22 * size, 2.7 * size, '#e1fdcbad')
 }
 
 export function turtle(c, s, t, state) {
-  const k = Math.max(.87, s.dock.pondScale)
-  c.translate(s.dock.width + 96 * k, s.h - .22 * s.dock.water)
+  const lane = s.titleScreen && s.quiet ? (s.h > s.w ? .22 : .34) : .65
+  const y = s.shore + lane * s.dock.water
+  const depth = waterDepth(s, y)
+  const k = .82 * Math.min(s.dock.pondScale, depthScale(s, depth))
+  c.globalAlpha *= airFade(s, depth)
+  c.translate(s.dock.width + 96 * k, y)
   c.scale(k, k)
   oval(c, 1, 5, 62, 9, '#063d4366')
   c.beginPath()

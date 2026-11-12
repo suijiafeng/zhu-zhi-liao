@@ -13,7 +13,7 @@ export function snowLoad(t, index, { side, shedding, sunlit }) {
 }
 
 // 雪团在枝梢脱落后自由下坠，小片粉雪飘得较慢，把横向动量逐渐交给风。
-export function snowFall(c, reach, rise, bend, load, { snow, shedding, sunlit, side }) {
+export function snowFall(c, reach, rise, bend, load, { snow, shedding, sunlit }, breeze) {
   if (load.elapsed > 1.85) return
   c.save()
   c.fillStyle = snow
@@ -25,7 +25,7 @@ export function snowFall(c, reach, rise, bend, load, { snow, shedding, sunlit, s
     const p = i * 5.2
     const clump = !sunlit && i % 5 === 0
     const u = .61 + .39 * (i * .618 % 1)
-    const x = reach * u + age * (Math.sin(p * 3) * 66 + side * 35)
+    const x = reach * u + age * (Math.sin(p * 3) * 66 + breeze * (clump ? 22 : 94))
     const y = u * start + 2 * u * (1 - u) * bend
       + (clump ? 488 : 195 + 68 * Math.cos(p)) * age * age + Math.sin(p) * 42 * age
     const size = (clump ? 8 : 2.8) + 1.4 * Math.cos(p)

@@ -1,0 +1,215 @@
+import { padGrowth, pondGrowth, reedGrowth, wetPadIndex } from '../environment/pond.js'
+import { pondScale } from './perspective.js'
+import { mixColor, mixPalette } from './color.js'
+import { drawSeasonLayers, winterCover } from './foliage.js'
+import { fill, oval, stroke, tau, wash } from './ink.js'
+import { driftTufts } from './vegetation.js'
+import { wetPad } from './waterDrops.js'
+
+function pad(c, x, y, r, tilt, colors, curl = 0) {
+  c.save()
+  c.translate(x, y)
+  c.rotate(tilt)
+  c.scale(r * (1 - .35 * curl), r * (.28 + .08 * curl))
+  c.beginPath()
+  c.moveTo(.08, .05)
+  c.arc(0, 0, 1, .78 + .26 * curl, tau + .47)
+  c.closePath()
+  fill(c, wash(c, 0, -1, .3, 1, ...mixPalette(colors.pad, colors.dryPad, curl)))
+  stroke(c, colors.rim, .05)
+  c.beginPath()
+  for (let i = 1; i <= 8; i++) {
+    c.moveTo(.07, .04)
+    c.lineTo(Math.cos(i * .75 + .2) * .88, Math.sin(i * .75 + .2) * .88)
+  }
+  stroke(c, '#f5ffbc66', .021)
+  if (curl > 0) {
+    // 叶缘先失水，翻起一片颜色较浅的背面。
+    c.globalAlpha *= curl
+    c.beginPath()
+    c.moveTo(-1, 0)
+    c.quadraticCurveTo(-.5, -.12 - curl, .41, .9)
+    c.quadraticCurveTo(-.66, 1.38, -1, 0)
+    fill(c, wash(c, 0, -.5, 0, 1, ...colors.dryPad))
+    stroke(c, colors.rim, .045)
+  } else oval(c, -.28, .31, .073, .13, '#ffffffc0')
+  c.restore()
+}
+
+function seedHead(c, wilt) {
+  c.rotate(-.24 - .95 * wilt)
+  c.beginPath()
+  c.moveTo(-5, 1)
+  c.lineTo(-25, -23)
+  c.lineTo(25, -23)
+  c.lineTo(5, 1)
+  fill(c, wash(c, -23, 0, 23, 0, '#69402c', '#d09a49', '#854625'))
+  oval(c, 0, -23, 25, 10, '#ffdf86')
+  oval(c, 0, -23, 23, 8, '#bc873a')
+  for (let i = 0; i < 6; i++) {
+    oval(c, Math.cos(i * tau / 6) * 16, -23 + Math.sin(i * tau / 6) * 4, 3.2, 2, '#543326')
+  }
+}
+
+function lotus(c, x, y, size, t, breeze, colors, { growth, bloom, fruit, wilt, drop, remains }) {
+  if (growth * remains < .02) return
+  c.save()
+  c.translate(x, y)
+  c.scale(size, size)
+  const bend = (breeze * 17 + 2 * Math.sin(t + x) - 29 * wilt) * growth * remains
+  const rise = 82 * growth * remains * (1 - .48 * wilt)
+  oval(c, 0, 1, 12 * growth * remains, 2, '#07374177')
+  c.beginPath()
+  c.moveTo(0, 0)
+  c.quadraticCurveTo(9 * growth * remains, -.62 * rise, bend, -rise)
+  stroke(c, colors.stem, 5)
+  stroke(c, '#e0d37173', 1.6)
+  c.translate(bend, -rise)
+  c.rotate(bend * .011)
+  if (fruit > 0 && drop < 1) {
+    c.save()
+    c.globalAlpha *= fruit * (1 - drop)
+    c.translate(-10 * drop, 32 * drop)
+    seedHead(c, wilt)
+    c.restore()
+  }
+  if (fruit === 1) {
+    c.restore()
+    return
+  }
+  // 从花苞逐渐舒展，入夜时外层花瓣稍稍收拢。
+  c.globalAlpha *= 1 - fruit
+  c.scale(growth, growth)
+  const rose = wash(c, 0, -53, 0, 0, mixColor('#ee4673', '#fd8297', colors.darkness), '#fff0dc', '#ee757e')
+  for (const i of [0, -1, 1, -2, 2, -3, 3]) {
+    c.save()
+    if (Math.abs(i) > 1) c.globalAlpha *= bloom
+    if (i === -2) oval(c, 0, -20, 13, 7, '#ffb716')
+    c.rotate(i * (.16 + bloom * (.3 - colors.darkness * .09) + fruit * .18))
+    c.beginPath()
+    c.moveTo(0, 0)
+    c.bezierCurveTo(-19, -9, -16, -33, 0, -52)
+    c.bezierCurveTo(13, -34, 24, -12, 0, 0)
+    fill(c, rose)
+    stroke(c, '#ffb4ad', 1.4)
+    c.beginPath()
+    c.moveTo(0, -3)
+    c.quadraticCurveTo(-6, -23, 0, -49)
+    stroke(c, '#f06c9269', 1.6)
+    c.restore()
+  }
+  c.restore()
+}
+
+function reeds(c, x, y, t, breeze, { cover, grass, tuft, fluff }, { age, blossom, ears }, vigor) {
+  c.save()
+  c.translate(x, y + 21 * cover)
+  for (let i = 0; i < 22; i++) {
+    const { size, wilt } = reedGrowth(age, vigor, i)
+    if (size < .04) continue
+    const base = Math.sin(i * 31) * 86
+    const tip = base + size * (base * (.45 + .36 * wilt) + breeze * 24 + Math.sin(t * 2 + i) * 3)
+    const height = (43 + (i * 29) % 75) * size
+    const rise = height * (1 - .57 * wilt)
+    const width = 8 * size * (1 - .48 * wilt)
+    c.beginPath()
+    c.moveTo(base - width, 0)
+    c.quadraticCurveTo(base, -height, tip, -rise)
+    c.quadraticCurveTo(base + width * .6, -height * .75, base + width, 0)
+    fill(c, grass[i % 3])
+    stroke(c, '#fff39052', 1.1)
+    if (ears && i % 3 === 0) {
+      const tilt = (tip - base) * .009 + breeze * .22 + Math.sign(base) * wilt * .66
+      const head = ears * size * (1 - .49 * wilt)
+      c.save()
+      c.translate(tip, -rise)
+      c.rotate(tilt)
+      c.scale(head, head)
+      oval(c, 0, -19, 5, 23, tuft)
+      for (let j = 0; j < 5; j++) {
+        const side = j % 2 ? -1 : 1
+        oval(c, side * 4, -8 - j * 6, 2.5, 10, tuft, side * .53)
+      }
+      c.restore()
+      if (fluff) {
+        c.save()
+        c.translate(tip + 35 * head * Math.sin(tilt), -rise - 35 * head * Math.cos(tilt))
+        driftTufts(c, t, breeze, i * .371 + (x < -100 ? .51 : 0), true, fluff)
+        c.restore()
+      }
+    } else if (blossom && i % 5 === 0) {
+      c.save()
+      c.translate(tip, -rise)
+      c.scale(blossom, blossom)
+      for (let j = 0; j < 5; j++) {
+        const a = tau * j / 5
+        oval(c, Math.cos(a) * 6, Math.sin(a) * 6, 5, 3, '#ffe36a', a)
+      }
+      oval(c, 0, 0, 3.5, 3, '#da810e')
+      c.restore()
+    }
+  }
+  c.restore()
+}
+
+function floatingPad(ctx, x, y, radius, tilt, colors, { delay, emerge, curl, sink }, near) {
+  const r = radius * emerge * (1 - .65 * sink)
+  if (r < 1 || sink === 1) return
+  const alpha = ctx.globalAlpha
+  ctx.globalAlpha *= 1 - sink
+  if (!near) oval(ctx, x, y + 4, r, r * .27, '#07374177')
+  pad(ctx, x, y + 7 * sink, r, tilt + (delay - .5) * curl, colors, curl)
+  ctx.globalAlpha = alpha
+}
+
+function pond(ctx, scene, t, wind, scale, plants) {
+  const { w, darkness, waterside, detailAlpha = 1 } = scene
+  const { dry } = plants
+  const cover = scene.snowCover ?? winterCover(scene)
+  const snow = mixColor('#fcffff', '#c1d8ee', darkness)
+  const beads = waterside === 'lotusDrops' ? detailAlpha : 0
+  const colors = {
+    darkness, cover, fluff: waterside === 'reedTufts' ? detailAlpha : 0,
+    pad: mixPalette(['#dbee72', '#76a328', '#21744a'], ['#669585', '#14534d', '#0c343f'], darkness),
+    dryPad: mixPalette(['#f4d679', '#c4832a', '#89512b'], ['#b9844a', '#754222', '#3a3046'], darkness),
+    grass: mixPalette(
+      mixPalette(['#13523c', '#2c782f', '#83a62e'], ['#0c3441', '#135252', '#48704f'], darkness),
+      mixPalette(['#794826', '#ac722b', '#d6a455'], ['#432e36', '#815439', '#ae824c'], darkness), dry),
+    rim: mixColor('#ffffa8', '#a5d097', darkness) + 'ad',
+    stem: mixColor(mixColor('#39682e', '#184a44', darkness), mixColor('#815220', '#563a2d', darkness), dry),
+    tuft: mixColor(mixColor('#ffedb4', '#edc787', darkness), snow, cover),
+  }
+  const air = wind(w)
+  for (let i = 0; i < 13; i++) {
+    if (i === wetPadIndex && beads) continue
+    const x = -36 - (i * 127 % 473) + 3 * Math.sin(t + i)
+    const y = -24 - (i * 53 % 82) + 2 * Math.sin(2 * t + i)
+    const r = 20 + (i * 43 % 25)
+    floatingPad(ctx, x, y, r, Math.sin(t + i) * .06, colors, padGrowth(plants, i), false)
+  }
+  if (beads) {
+    wetPad(ctx, pad, -417 + 3 * Math.sin(t + 3), -101 - 18 * beads,
+      24 + 39 * beads, Math.sin(t + 3) * .06, colors, t, beads)
+  }
+  lotus(ctx, -289, -52, .68, t, wind(w - 289 * scale), colors, plants.farLotus)
+  lotus(ctx, -106, -60, 1.15, t, air, colors, plants.nearLotus)
+  for (let i = 0; i < 8; i++) {
+    const x = -i * 44 + air * 6
+    const y = -15 - (i * 61 % 42) + Math.sin(t * 1.8 + i) * 3
+    floatingPad(ctx, x, y, 66 + i % 3 * 9, Math.sin(i) * .33 + .08 * air, colors, padGrowth(plants, i + 13), true)
+  }
+  reeds(ctx, -44, 17, t, air, colors, plants, plants.rightReeds)
+  reeds(ctx, -w / scale + 81, 13, t, wind(0), colors, plants, plants.leftReeds)
+}
+
+export function drawPond(ctx, scene, t, wind) {
+  const scale = pondScale(scene)
+  ctx.save()
+  ctx.lineJoin = ctx.lineCap = 'round'
+  ctx.translate(scene.w, scene.h)
+  ctx.scale(scale, scale)
+  drawSeasonLayers(ctx, scene, (season, progress) => {
+    pond(ctx, scene, t, wind, scale, pondGrowth(scene, season, progress))
+  })
+  ctx.restore()
+}

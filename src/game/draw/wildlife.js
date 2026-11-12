@@ -1,3 +1,4 @@
+import { drawFlock } from './wildlife/flock.js'
 import { ducks, koi, frog, turtle } from './wildlife/water.js'
 import { butterfly, dragonfly, traceInsect } from './wildlife/insects.js'
 import { egret, geese, bat, sparrow, swallow } from './wildlife/birds.js'
@@ -16,7 +17,6 @@ const visitors = {
   sparrow: { near: sparrow, sky: true },
   swallow: { near: swallow, sky: true },
 }
-export const hasSkyBirds = id => !!visitors[id]?.sky
 
 // 只跟踪当前来客。状态随画布创建，与物理模拟、音频和事件抽取隔离。
 export function createWildlife(scene) {
@@ -31,6 +31,10 @@ export function createWildlife(scene) {
   }
 
   return {
+    sky(ctx, t) {
+      const flock = visitors[scene.life]?.sky ? 1 - (scene.lifeAlpha ?? 1) : 1
+      drawFlock(ctx, scene, t, flock)
+    },
     water(ctx, t) {
       scene.prey = null
       const { life, motion } = scene

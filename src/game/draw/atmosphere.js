@@ -7,7 +7,7 @@ const thunderClouds = ['#1f2744', '#3d496a', '#8697aa', '#a8bac6', '#242943', '#
 
 export function skyColors(palette, scene) {
   if (scene.thunderstorm) return mixPalette(palette, thunderClouds, scene.thunderstorm * (1 - .55 * scene.darkness))
-  return scene.skyEvent === 'fieryClouds' ? mixPalette(palette, embers, scene.detailAlpha ?? 1) : palette
+  return scene.skyEvent === 'fieryClouds' ? mixPalette(palette, embers, scene.skyAlpha ?? scene.detailAlpha ?? 1) : palette
 }
 
 export function stormColors(palette, scene) {
@@ -58,7 +58,7 @@ function rainbow(ctx, { w, shore, sun, skyEvent }, t) {
   }
 }
 
-function distantStorm(ctx, { w, shore }, t) {
+function distantStorm(ctx, { w, shore, skyProgress }, t) {
   const x = w * .18 + 21 * Math.sin(t * .17)
   const y = shore * .57
   const width = Math.min(w * .23, 314)
@@ -74,8 +74,8 @@ function distantStorm(ctx, { w, shore }, t) {
     ctx.restore()
   }
   // 云内的放电只在局部泛光，每次放电的支路固定，避免连续闪屏。
-  const phase = (t + 6.8) % 8.5
-  if (phase > 1.35) return
+  const phase = skyProgress == null ? (t + 6.8) % 8.5 : (skyProgress - .25) * 2.7
+  if (phase < 0 || phase > 1.35) return
   const pulse = Math.sin(Math.PI * phase / 1.35) ** 3
   const cycle = Math.floor((t + 6.8) / 8.5)
   discharge(ctx, x + width * .28 * Math.cos(cycle * 8), y, width, shore, pulse, cycle)
@@ -217,7 +217,7 @@ function airLayer(painters) {
     const paint = painters[scene.skyEvent]
     if (!paint) return
     ctx.save()
-    ctx.globalAlpha *= scene.detailAlpha ?? 1
+    ctx.globalAlpha *= scene.skyAlpha ?? scene.detailAlpha ?? 1
     paint(ctx, scene, t)
     ctx.restore()
   }

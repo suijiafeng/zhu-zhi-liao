@@ -1,6 +1,12 @@
 export const tau = Math.PI * 2
 export const lerp = (a, b, p) => a + (b - a) * p
 
+export function wash(c, x, y, u, v, ...colors) {
+  const g = c.createLinearGradient(x, y, u, v)
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color))
+  return g
+}
+
 export function fill(c, color, outline, width = 1.3) {
   c.fillStyle = color
   c.fill()

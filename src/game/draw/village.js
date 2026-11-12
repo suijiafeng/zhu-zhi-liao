@@ -1,17 +1,16 @@
-import { mixColor, mixPalette } from './color.js'
-import { drawEaves } from './waterDrops.js'
-import { driftTufts } from './vegetation.js'
+import { mixPalette } from './color.js'
+import { oval, stroke, wash } from './ink.js'
 import { drawPeachTree } from './peach.js'
 
 // 河岸以水线为原点。窄屏减少两岸的房屋数，保留桥、塔和近处的柳树。
-function scaleFor({ w, h }) {
+export function villageScale({ w, h }) {
   return Math.min(h / 1000, .58 + w / 4000)
 }
 
 // 岸景与飘落的花瓣共用树冠位置，树根落在石岸上沿。
 export function peachPosition({ w, h, shore }) {
   const size = Math.min(.98, w / 1510, h / 1000)
-  return { x: w * .9, y: shore - 15 * scaleFor({ w, h }), size }
+  return { x: w * .9, y: shore - 15 * villageScale({ w, h }), size }
 }
 
 function randomStream() {
@@ -20,26 +19,6 @@ function randomStream() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-}
-
-function wash(ctx, top, bottom, light, shade) {
-  const g = ctx.createLinearGradient(0, top, 0, bottom)
-  g.addColorStop(0, light)
-  g.addColorStop(1, shade)
-  return g
-}
-
-function oval(ctx, x, y, rx, ry, color) {
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
-  ctx.fill()
-}
-
-function stroke(ctx, color, width) {
-  ctx.strokeStyle = color
-  ctx.lineWidth = width
-  ctx.stroke()
 }
 
 const hillsBySeason = {
@@ -55,7 +34,7 @@ function hills(ctx, width, { night, season }, random) {
     : hillsBySeason[season] ?? hillsBySeason.summer
   colors.forEach(([crest, mist], i) => {
     const y = -152 + i * 46
-    ctx.fillStyle = wash(ctx, y - 8, y + 83, crest, mist)
+    ctx.fillStyle = wash(ctx, 0, y - 8, 0, y + 83, crest, mist)
     ctx.beginPath()
     ctx.moveTo(0, 0)
     for (let x = 0; x <= width + 3; x += 3) {
@@ -102,7 +81,7 @@ function pagoda(ctx, x, { night, snow }) {
   ctx.restore()
 }
 
-const foliageBySeason = {
+export const foliageBySeason = {
   spring: {
     day: ['#306848', '#5f943e', '#87b642', '#c3df5c', '#fff69e'],
     night: ['#0a2931', '#16473e', '#2a6144', '#608843', '#d6c65d'],
@@ -171,7 +150,7 @@ function house(ctx, x, y, size, { night, snow }, random) {
   const shade = night ? '#21324b' : '#adad9e'
   const timber = night ? '#321d22' : '#6d402b'
 
-  ctx.fillStyle = wash(ctx, -47, 30, plaster, shade)
+  ctx.fillStyle = wash(ctx, 0, -47, 0, 30, plaster, shade)
   ctx.fillRect(-52, -38, 42, 104)
   ctx.beginPath()
   ctx.moveTo(-55, -44)
@@ -183,9 +162,9 @@ function house(ctx, x, y, size, { night, snow }, random) {
   ctx.fillStyle = ink
   ctx.fill()
   stroke(ctx, rim, 1.3)
-  ctx.fillStyle = wash(ctx, 0, 48, shade, plaster)
+  ctx.fillStyle = wash(ctx, 0, 0, 0, 48, shade, plaster)
   ctx.fillRect(-48, -2, 96, 68)
-  ctx.fillStyle = wash(ctx, 3, 21, '#13212fb3', '#13212f00')
+  ctx.fillStyle = wash(ctx, 0, 3, 0, 21, '#13212fb3', '#13212f00')
   ctx.fillRect(-48, 1, 96, 20)
 
   ctx.beginPath()
@@ -195,7 +174,7 @@ function house(ctx, x, y, size, { night, snow }, random) {
   ctx.quadraticCurveTo(47, -8, 59, -12)
   ctx.quadraticCurveTo(54, 6, 0, 6)
   ctx.quadraticCurveTo(-54, 6, -59, -12)
-  ctx.fillStyle = wash(ctx, -39, 7, night ? '#19344e' : '#537585', ink)
+  ctx.fillStyle = wash(ctx, 0, -39, 0, 7, night ? '#19344e' : '#537585', ink)
   ctx.fill()
   stroke(ctx, rim, 1.7)
   for (let i = -10; i <= 10; i++) {
@@ -217,7 +196,7 @@ function house(ctx, x, y, size, { night, snow }, random) {
     ctx.quadraticCurveTo(47, -4, 20, -6)
     ctx.bezierCurveTo(4, -6, 0, -1, -20, -6)
     ctx.quadraticCurveTo(-50, -6, -58, -13)
-    ctx.fillStyle = wash(ctx, -40, -4, snow, night ? '#6189b8' : '#c0d6e9')
+    ctx.fillStyle = wash(ctx, 0, -40, 0, -4, snow, night ? '#6189b8' : '#c0d6e9')
     ctx.fill()
     ctx.beginPath()
     ctx.moveTo(-21, -39)
@@ -229,7 +208,7 @@ function house(ctx, x, y, size, { night, snow }, random) {
   for (let j = 0; j < 4; j++) {
     const sx = -33 + 17 * j
     const lit = random() < .82 && night
-    ctx.fillStyle = lit ? wash(ctx, 12, 42, '#ef8531', '#ffef8b') : night ? '#192434' : '#3d4b50'
+    ctx.fillStyle = lit ? wash(ctx, 0, 12, 0, 42, '#ef8531', '#ffef8b') : night ? '#192434' : '#3d4b50'
     ctx.fillRect(sx, 12, 14, 29)
     ctx.fillStyle = timber
     ctx.fillRect(sx, 19, 14, 1.8)
@@ -297,7 +276,7 @@ function bridge(ctx, { night, snow }) {
   ctx.lineTo(137, 0)
   ctx.ellipse(0, 0, 39, 31, 0, 0, Math.PI, true)
   ctx.closePath()
-  ctx.fillStyle = wash(ctx, -33, 0, stone, edge)
+  ctx.fillStyle = wash(ctx, 0, -33, 0, 0, stone, edge)
   ctx.fill()
   stroke(ctx, edge, 2)
   for (let i = 0; i <= 16; i++) {
@@ -332,14 +311,22 @@ function bridge(ctx, { night, snow }) {
 }
 
 export function drawVillage(ctx, scene) {
-  const { w, shore, night, season = 'summer' } = scene
-  const scale = scaleFor(scene)
+  const { w, shore, night, season = 'summer', stage } = scene
+  const scale = villageScale(scene)
+  const light = night ? 'night' : 'day'
+  let foliage = foliageBySeason[season][light]
+  if (season === 'autumn' && (stage === 'green' || stage === 'turning')) {
+    foliage = mixPalette(foliageBySeason.summer[light], foliage, stage === 'green' ? 0 : .52)
+  }
+  if (stage === 'bare') {
+    foliage = night ? ['#151e2c', '#292534', '#3a3942', '#625456', '#936f5f']
+      : ['#50463b', '#766246', '#917b57', '#b09467', '#d7ba84']
+  }
   // 屋顶位置只取决于画布尺寸。昼夜与季节缓存复用相同的檐口。
   const style = {
-    night, season, scale, shore, eaves: scene.eaves?.length ? null : scene.eaves,
-    snow: season === 'winter' && (night ? '#cfe6ff' : '#fffefa'),
-    foliage: foliageBySeason[season][night ? 'night' : 'day'],
-    blossom: season === 'spring' && (night
+    night, season, scale, shore, stage, foliage, eaves: scene.eaves?.length ? null : scene.eaves,
+    snow: stage === 'snow' && (night ? '#cfe6ff' : '#fffefa'),
+    blossom: stage === 'bloom' && (night
       ? ['#34233e', '#65334e', '#a35077', '#ec91a8', '#ffdace']
       : ['#934356', '#cb6477', '#f899a9', '#ffc8c8', '#ffefe3']),
   }
@@ -362,103 +349,4 @@ export function drawVillage(ctx, scene) {
   bridge(ctx, style)
   ctx.restore()
   drawPeachTree(ctx, peachPosition(scene), style, random)
-}
-
-// 枝条的根部扎在主枝上，越往末端越容易受风，细叶更晚转向。
-function willow(ctx, { bark, foliage, winter, snow, fluff, rime }, t, breeze) {
-  ctx.beginPath()
-  ctx.moveTo(-13, -14)
-  ctx.bezierCurveTo(-25, -96, 27, -95, -6, -223)
-  ctx.bezierCurveTo(41, -99, -1, -96, 8, -14)
-  ctx.fillStyle = bark
-  ctx.fill()
-  const leafSize = 1 - winter
-  for (const root of [-52, 45, 0]) {
-    const top = -241 + Math.abs(root) * .72
-    ctx.beginPath()
-    ctx.moveTo(8, -113)
-    ctx.quadraticCurveTo(2, -146, root, top)
-    stroke(ctx, bark, 6)
-    if (leafSize > 0) oval(ctx, root, top + 31, 37 * leafSize, 48 * leafSize, foliage[0])
-    for (let i = 0; i < 18; i++) {
-      const phase = i * 5.13 + root
-      const span = Math.sin(phase) * (39 + 11 * Math.cos(phase * 3.2))
-      const length = 85 + 65 * Math.sin(phase * 8.2) ** 2
-      const sway = breeze * 17 + 4 * Math.sin(t * 2.3 + phase)
-      const shade = i % 4
-      ctx.beginPath()
-      ctx.moveTo(root, top + 24)
-      ctx.quadraticCurveTo(root + span * .7, top - 59, root + span, top + 28)
-      ctx.quadraticCurveTo(root + span, top + length / 2, root + span + sway, top + length)
-      stroke(ctx, foliage[shade + 1], 1.6 - .55 * winter)
-      if (rime && i % 2 === 0) {
-        ctx.save()
-        ctx.globalAlpha *= rime
-        stroke(ctx, snow, 2.9)
-        ctx.restore()
-      }
-      if (winter && i % 3 === 0) {
-        ctx.beginPath()
-        ctx.moveTo(root + span * .325, top - 7)
-        ctx.quadraticCurveTo(root + span * .625, top - 27, root + span * .825, top - 5)
-        stroke(ctx, snow, 3.8 * winter)
-      }
-      if (leafSize < .02) continue
-      ctx.beginPath()
-      for (let j = 0; j < 13; j++) {
-        const u = j / 13
-        const x = root + span + sway * u * u
-        const y = top + 22 + u * (length - 23)
-        const tip = ((j % 2 ? -6 : 6) + sway * u * .23 + 2 * Math.sin(t * 3.4 + phase + u)) * leafSize
-        ctx.moveTo(x, y)
-        ctx.quadraticCurveTo(x + tip - 5 * leafSize, y + 7 * leafSize, x + tip, y + 19 * leafSize)
-        ctx.quadraticCurveTo(x + tip + 5 * leafSize, y + 7 * leafSize, x, y)
-      }
-      ctx.fillStyle = foliage[shade]
-      ctx.fill()
-      if (fluff && i % 4 === 0) {
-        ctx.save()
-        ctx.translate(root + span + sway, top + length)
-        driftTufts(ctx, t, breeze, phase * .243 + 20, false, fluff)
-        ctx.restore()
-      }
-    }
-  }
-}
-
-const willowColors = {
-  ...foliageBySeason,
-  autumn: {
-    day: ['#785521', '#aa7029', '#c58e24', '#eba628', '#ffdb5e'],
-    night: ['#322332', '#62332f', '#88512a', '#ba7828', '#ecb155'],
-  },
-  winter: {
-    day: ['#3a4350', '#514849', '#696167', '#79695f', '#a79991'],
-    night: ['#0d1828', '#142036', '#25384d', '#36485f', '#5d6980'],
-  },
-}
-
-export function drawWillows(ctx, scene, t, wind) {
-  drawEaves(ctx, scene, t)
-  const { w, shore, darkness = scene.night ? 1 : 0, season = 'summer', nextSeason = season, seasonMix = 0 } = scene
-  const current = willowColors[season]
-  const next = willowColors[nextSeason]
-  const day = mixPalette(current.day, next.day, seasonMix)
-  const night = mixPalette(current.night, next.night, seasonMix)
-  const style = {
-    fluff: scene.waterside === 'willowFluff' ? scene.detailAlpha ?? 1 : 0,
-    rime: scene.waterside === 'rime' ? scene.detailAlpha ?? 1 : 0,
-    bark: mixColor('#584628', '#121d27', darkness),
-    snow: mixColor('#f5fcff', '#b6ccea', darkness),
-    winter: (season === 'winter' ? 1 - seasonMix : 0) + (nextSeason === 'winter' ? seasonMix : 0),
-    foliage: mixPalette(day, night, darkness),
-  }
-  const unit = scaleFor(scene)
-  for (const [x, size] of [[w * .12, 1], [w * .38, .42]]) {
-    ctx.save()
-    ctx.translate(x, shore)
-    ctx.scale(unit * size, unit * size)
-    willow(ctx, style, t, wind(x))
-    ctx.restore()
-  }
 }

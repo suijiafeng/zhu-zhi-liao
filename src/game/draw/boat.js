@@ -1,0 +1,165 @@
+import { mixColor } from './color.js'
+import { airFade, depthScale, waterDepth } from './perspective.js'
+import { fill, line, oval, stroke, tau } from './ink.js'
+
+// 乌篷的竹肋顺着弧顶向外弯，船头一侧露出半圆的舱口。
+function cabin(c, ink, rim, dark) {
+  const roof = c.createLinearGradient(0, -58, 0, -12)
+  roof.addColorStop(0, mixColor('#526f7b', '#36516c', dark))
+  roof.addColorStop(.36, ink)
+  roof.addColorStop(1, '#11182b')
+  c.beginPath()
+  c.moveTo(-45, -14)
+  c.quadraticCurveTo(-45, -57, -27, -57)
+  c.lineTo(54, -57)
+  c.lineTo(54, -13)
+  c.closePath()
+  fill(c, roof, ink, 2)
+  for (let i = 0; i <= 5; i++) {
+    const x = -27 + i * 16
+    c.beginPath()
+    c.moveTo(x, -57)
+    c.quadraticCurveTo(x - 18, -56, x - 18, -14)
+    stroke(c, i % 5 ? '#9db9bd96' : rim, i % 5 ? 1.6 : 2.4)
+  }
+  line(c, rim, 1.6, -27, -57, 54, -57)
+  c.beginPath()
+  c.ellipse(54, -14, 19, 43, 0, Math.PI, tau)
+  fill(c, '#15192a', rim, 2.4)
+  c.beginPath()
+  c.ellipse(55, -14, 14, 37, 0, Math.PI, tau)
+  fill(c, mixColor('#593826', '#722c1d', dark))
+  line(c, ink, 3, 51, -50, 51, -13)
+  line(c, ink, 3, 42, -32, 67, -32)
+}
+
+function boatman(c, pull, lift, ink, rim, dark) {
+  // 桨架在船尾。桨叶向后划水，回桨时抬出水面，手柄绕同一支点反向运动。
+  const dx = -34 + pull * 16, dy = 32 - lift * 18
+  const gripX = -94 - .63 * dx, gripY = -24 - .63 * dy
+  const shoulder = -67 - pull * 5
+  const coat = mixColor('#276384', '#243450', dark)
+  const skin = mixColor('#ffbe7e', '#da9560', dark)
+  line(c, ink, 7, -78, -18, -70, -37, -60, -17)
+  c.beginPath()
+  c.moveTo(-81, -30)
+  c.quadraticCurveTo(shoulder - 10, -56, shoulder, -56)
+  c.quadraticCurveTo(shoulder + 9, -56, -56, -31)
+  c.closePath()
+  fill(c, coat, ink, 2)
+  line(c, rim, 2, -77, -35, -61, -36)
+  c.save()
+  c.translate(shoulder - 3, -61 + 2 * lift)
+  c.rotate(-.14 - .08 * pull)
+  oval(c, 0, 0, 7, 8, skin, 0, ink)
+  oval(c, 4, -1, 4, 7, ink)
+  c.beginPath()
+  c.moveTo(-16, -2)
+  c.lineTo(0, -13)
+  c.lineTo(16, -2)
+  c.quadraticCurveTo(0, 2, -16, -2)
+  fill(c, mixColor('#e1a141', '#af7538', dark), ink, 1.6)
+  line(c, rim, 1.7, -15, -3, 0, -13, 15, -3)
+  c.restore()
+  const x = -94 + dx, y = -24 + dy
+  line(c, ink, 4.5, gripX + 2, gripY - 2, x, y)
+  line(c, rim, 1.7, gripX + 2, gripY - 3, x, y - 1)
+  line(c, '#754533', 6, x - dx * .26, y - dy * .26, x, y)
+  line(c, ink, 8, shoulder, -50, shoulder + 4, -40, gripX, gripY)
+  line(c, coat, 5, shoulder, -50, shoulder + 4, -40, gripX, gripY)
+  oval(c, gripX, gripY, 3, 3, skin)
+  if (lift < .2) oval(c, x, y + 1, 12 * (1 - 5 * lift), 1.5, '#e6ffffcc')
+}
+
+function lantern(c, t, wind, dark, ink) {
+  line(c, ink, 2.6, 78, -19, 78, -49, 92, -52)
+  c.translate(90, -52)
+  c.rotate(-wind * .34 + .08 * Math.sin(t * 2))
+  if (dark > 0) {
+    c.save()
+    c.globalAlpha *= dark
+    const glow = c.createRadialGradient(0, 15, 2, 0, 15, 38)
+    glow.addColorStop(0, '#ffce5ded')
+    glow.addColorStop(1, '#ff740000')
+    c.fillStyle = glow
+    c.fillRect(-38, -23, 76, 76)
+    c.restore()
+  }
+  line(c, ink, 2, 0, 0, 0, 11)
+  line(c, '#ffaf39', 2.6, 0, 19, 0, 28)
+  oval(c, 0, 15, 7.5, 9.5, mixColor('#cc3320', '#ff7320', dark))
+  oval(c, 0, 15, 4.6, 8, mixColor('#ff7f31', '#fff2a8', dark))
+}
+
+function wake(c, t, dark, pull) {
+  oval(c, 0, 3, 91, 7, '#081a2b88')
+  // 暗篷和灯火在水中被同一列波纹打碎。
+  const alpha = c.globalAlpha
+  for (let i = 0; i < 15; i++) {
+    const wave = Math.sin(i * 1.78 - t * 3.1)
+    const y = 5 + i * 2.9
+    const x = (4 + i * .45) * wave
+    if (i < 11) oval(c, x + 14, y, (i < 3 ? 79 : 53) + 6 * wave, 2, '#0a203746')
+    if (dark > 0) {
+      c.globalAlpha = alpha * dark * (.8 - i * .042)
+      oval(c, 90 + x, y, 9 + 5 * wave, 1.6, i % 3 ? '#ffb648' : '#ffed9a')
+      c.globalAlpha = alpha
+    }
+  }
+  for (const side of [-1, 1]) {
+    const crest = side * (19 + 2 * pull)
+    c.beginPath()
+    c.moveTo(89, -1)
+    c.quadraticCurveTo(43, 4 + crest * .45, -107, crest * .58)
+    c.quadraticCurveTo(-155, crest * .69, -204, crest)
+    stroke(c, '#d9ffff8c', 1.6)
+    line(c, '#ffffec88', 1.3, -93, 2, -137, crest * .4, -175, crest * .61)
+  }
+}
+
+export function drawBoat(c, scene, t) {
+  if (!scene.boat || scene.boatAlpha === 0) return
+  const { w, h, shore, darkness: dark, boatAge: age = t, windSpeed = 0 } = scene
+  const maxScale = Math.min(1.08, w / 990, (h - shore) / 218)
+  const beat = age * tau / 2.6
+  const pull = Math.cos(beat)
+  const lift = Math.max(0, -Math.sin(beat))
+  // 首页从木桩旁起步。对局中连尾波一起驶出画面，才从上游再出现。
+  const margin = 215 * maxScale
+  const distance = Math.min(w * .036, 59) * (age - .09 * Math.sin(beat))
+  const x = (w * .32 + margin + distance) % (w + 2 * margin) - margin
+  if (x < -135 * maxScale) return
+  const y = shore + (h - shore) * (.054 + .038 * Math.sin(Math.PI * x / w))
+  const depth = waterDepth(scene, y)
+  const scale = Math.min(maxScale, 2.7 * depthScale(scene, depth))
+  const ink = mixColor('#24323b', '#090f21', dark)
+  const rim = mixColor('#ffdf9e', '#c5925b', dark)
+  c.save()
+  c.globalAlpha *= (scene.boatAlpha ?? 1) * airFade(scene, depth)
+  c.lineCap = c.lineJoin = 'round'
+  c.translate(x, y)
+  c.scale(scale, scale)
+  wake(c, t, dark, pull)
+  c.translate(0, 1.3 * Math.sin(beat + .5))
+  c.rotate(.012 * pull + .008 * Math.sin(t * 3.1))
+  oval(c, 0, -18, 102, 6, '#975a35', 0, ink)
+  cabin(c, ink, rim, dark)
+  c.beginPath()
+  c.moveTo(-105, -26)
+  c.quadraticCurveTo(-12, -1, 109, -29)
+  c.quadraticCurveTo(96, -6, 74, 0)
+  c.quadraticCurveTo(0, 5, -80, -1)
+  c.closePath()
+  fill(c, mixColor('#6f3929', '#271926', dark), ink, 2.6)
+  c.beginPath()
+  c.moveTo(-104, -25)
+  c.quadraticCurveTo(-12, 0, 108, -28)
+  stroke(c, rim, 2.6)
+  c.beginPath()
+  c.moveTo(-96, -15)
+  c.quadraticCurveTo(-2, 4, 99, -18)
+  stroke(c, '#df9465', 1.4)
+  boatman(c, pull, lift, ink, rim, dark)
+  lantern(c, t, windSpeed, dark, ink)
+  c.restore()
+}

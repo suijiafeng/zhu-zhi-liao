@@ -1,4 +1,6 @@
 import { mixColor, mixPalette } from './color.js'
+import { mapleGrowth, peachInBloom } from '../environment/vegetation.js'
+import { windAt, windDirection } from '../environment/wind.js'
 import { branchPainter, drawSeasonLayers } from './foliage.js'
 import { peachPosition } from './village.js'
 import { bead, glint } from './waterDrops.js'
@@ -155,6 +157,7 @@ function mapleCrown(ctx, span, t, breeze, colors) {
     dy += sway + 5 * Math.sin(t * 1.9 + i)
     limb(x, y, (x + dx) / 2 + bow, (y + dy) / 2 - 16, dx, dy, 5)
     for (let j = 1; j <= 4; j++) {
+      if ((i * .618 + j * .27) % 1 < colors.maple.shed) continue
       const p = (j + (j === 4 ? 0 : .31 * Math.cos(i * 6.7 + j * 3))) / 4
       const bend = 2 * p * (1 - p)
       const angle = (i + 2) * j * 1.7 + .13 * Math.sin(t * 3 + j) + breeze * .17
@@ -194,6 +197,7 @@ function bambooBranch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
   ctx.stroke()
   if (snowDepth && index !== 3) snowCaps(ctx, reach, rise, bend, index, colors, load, t)
   const clusters = Math.max(3, Math.round(Math.hypot(dx, dy) / 88))
+  const flutterScale = .42 + .95 * Math.abs(breeze)
   for (let i = clusters; i > 0; i--) {
     const u = i / clusters
     const phase = i * 8.1 + index * 5.2
@@ -203,7 +207,7 @@ function bambooBranch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
     const spread = winter ? 1 : 2
     for (let j = -spread; j <= spread; j++) {
       const p = phase + j * 2.7
-      const flutter = Math.sin(t * 3.4 + p) * .11 + .08 * Math.cos(t * 4.7 + p) + shake * .2
+      const flutter = flutterScale * (.11 * Math.sin(t * 3.4 + p) + .08 * Math.cos(t * 4.7 + p)) + shake * .2
       const size = (82 + 24 * Math.cos(p * 5) + 9 * Math.sin(phase)) * (winter ? .68 : 1)
       const shade = Math.max(0, Math.round(1.36 + .97 * Math.sin(p) + .86 * (u - .5) - index * .09))
       ctx.save()
@@ -228,7 +232,7 @@ function bambooBranch(ctx, x, y, dx, dy, bow, t, breeze, index, colors) {
     }
     ctx.restore()
   }
-  if (load) snowFall(ctx, reach, rise, bend, load, colors)
+  if (load) snowFall(ctx, reach, rise, bend, load, colors, breeze)
   ctx.restore()
 }
 
@@ -266,7 +270,7 @@ export function drawCanopy(ctx, scene, t, wind) {
     ctx.save()
     ctx.translate(x, 0)
     ctx.scale(side * scale, scale)
-    drawSeasonLayers(ctx, scene, season => {
+    drawSeasonLayers(ctx, scene, (season, progress) => {
       const tree = !left && season === 'autumn'
       const colors = {
         season, darkness, palette: leafPalette(tree || season === 'winter' ? season : 'summer', darkness),
@@ -276,9 +280,14 @@ export function drawCanopy(ctx, scene, t, wind) {
         sunlit: waterside === 'sunlitSnow',
         shedding: waterside === 'bambooSnow' || waterside === 'sunlitSnow' ? detailAlpha : 0,
         snow: mixColor('#fcffff', '#b0d4ef', darkness),
-        snowDepth: (season === 'winter' ? 9 : 0) + (scene.snow || 0) * 5,
+        snowDepth: (season === 'winter' ? 9 * (scene.snowCover ?? 1) : 0) + (scene.snow || 0) * 5,
       }
       if (tree) {
+        colors.maple = mapleGrowth(progress)
+        if (colors.maple.red < 1) {
+          const green = leafPalette('summer', darkness)
+          colors.palette = colors.palette.map((shades, i) => mixPalette(green[i], shades, colors.maple.red))
+        }
         mapleCrown(ctx, span, t, breeze, colors)
         return
       }
@@ -295,19 +304,22 @@ export function drawCanopy(ctx, scene, t, wind) {
 }
 
 export function drawFallingLeaves(ctx, scene, t, wind) {
-  drawSeasonLayers(ctx, scene, season => fallingLeaves(ctx, scene, season, t, wind))
+  drawSeasonLayers(ctx, scene, (season, progress) => fallingLeaves(ctx, scene, season, progress, t, wind))
 }
 
 const landing = [.39, .79, .32, .68, .18, .85, .34, .62, .28, .92, .16, .81]
 
-function fallingLeaves(ctx, scene, season, t, wind) {
+function fallingLeaves(ctx, scene, season, progress, t, wind) {
   const { w, h, shore, darkness = scene.night ? 1 : 0 } = scene
   if (season === 'winter') return
   const spring = season === 'spring'
+  if (spring && !peachInBloom(scene)) return
   const peach = spring && peachPosition(scene)
   const autumn = season === 'autumn'
+  const falling = autumn ? mapleGrowth(progress).falling : 1
+  if (!falling) return
   const palette = leafPalette(season, darkness)
-  const opacity = ctx.globalAlpha
+  const opacity = ctx.globalAlpha * falling
   const count = spring ? 12 : autumn ? 8 : 4
   for (let i = 0; i < count; i++) {
     const elapsed = (t + i * 4.8) % (15 + i % 4 * 1.6)
@@ -315,10 +327,17 @@ function fallingLeaves(ctx, scene, season, t, wind) {
     if (afloat > 4) continue
     const p = Math.min(1, elapsed / 7.5)
     const phase = elapsed * 2.17 + i * 17
-    const x = spring ? peach.x - w * (.21 * landing[i] - .045) : w * landing[i]
+    // 年景每秒过一小时，按离枝时的风向固定落点，换向不会挪走入水的涟漪。
+    const direction = scene.dayOfYear ? windAt(scene.dayIndex, scene.hour - elapsed, scene.windSeed) : windDirection(scene, season)
+    const source = spring ? peach.x + Math.sin(i * 4) * 98 * peach.size
+      : autumn ? w * (.65 + .33 * ((i * .618) % 1)) : w * (landing[i] - direction * .13)
+    const room = direction < 0 ? source : w - source
+    const travel = spring || autumn ? Math.min(room, w * (spring ? .2 : .72)) * landing[i] : w * .13
+    const x = source + direction * travel
     const y = shore + (h - shore) * (spring ? .12 + i % 4 * .06 : .24 + i % 4 * .12)
     const air = wind(x)
     ctx.save()
+    ctx.globalAlpha = opacity
     const k = spring ? peach.size * .56 : 1
     if (afloat >= 0) {
       // 水圈留在落点，叶子继续漂流。
@@ -333,8 +352,6 @@ function fallingLeaves(ctx, scene, season, t, wind) {
       ctx.globalAlpha = opacity * Math.min(1, 4 - afloat)
       ctx.scale(.25 * k, .12 * k)
     } else {
-      const source = spring ? peach.x + Math.sin(i * 4) * 98 * peach.size
-        : autumn ? w * (.65 + .33 * ((i * .618) % 1)) : x - .13 * w
       const top = spring ? peach.y - (158 + Math.cos(i * 5) * 31) * peach.size : 0
       const sway = k * (46 * Math.sin(phase) + 32 * air) + source - x
       ctx.translate(x + sway * (1 - p), y * p + (top + 9 * Math.sin(phase * 2)) * (1 - p))

@@ -4,18 +4,18 @@ export function winterCover({ season, nextSeason, seasonMix = 0 }) {
 }
 
 // 换季时分层叠画枝叶和荷塘，栈桥和猫各画一次。
-export function drawSeasonLayers(ctx, { season, nextSeason, seasonMix = 0 }, draw) {
+export function drawSeasonLayers(ctx, { season, nextSeason, seasonMix = 0, seasonProgress = .5 }, draw) {
   if (!nextSeason || !seasonMix || season === nextSeason) {
-    draw(season)
+    draw(season, seasonProgress)
     return
   }
   const alpha = ctx.globalAlpha
   if (seasonMix < 1) {
     ctx.globalAlpha = alpha * (1 - seasonMix)
-    draw(season)
+    draw(season, seasonProgress)
   }
   ctx.globalAlpha = alpha * seasonMix
-  draw(nextSeason)
+  draw(nextSeason, 0)
   ctx.globalAlpha = alpha
 }
 

@@ -1,21 +1,10 @@
 import { clamp } from '../utils.js'
 import { ease } from '../environment/time.js'
 import { mixColor } from './color.js'
+import { dockCats } from '../environment/cats.js'
+import { oval, stroke } from './ink.js'
 
-function oval(c, x, y, rx, ry, color, tilt = 0) {
-  c.fillStyle = color
-  c.beginPath()
-  c.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2)
-  c.fill()
-}
-
-function stroke(c, color, width) {
-  c.strokeStyle = color
-  c.lineWidth = width
-  c.stroke()
-}
-
-function pose(scene, t, alert, x, y, size) {
+function pose(scene, t, alert, x, y, size, offset, together) {
   const { idle = t, start = 0, scare = 0, flying, targetX, targetY } = scene.motion ?? {}
   const wake = Math.max(start, scare, alert)
   const listen = Math.max(start, alert)
@@ -30,25 +19,25 @@ function pose(scene, t, alert, x, y, size) {
   const gaze = fish ? Math.atan2(prey.y - y + size * 25, Math.max(size * 24, prey.x - x)) : 0
 
   // 放飞和惊吓会打断休息。身体先缩后弹，前爪比头部晚半拍跟上。
-  const phase = idle % 39
+  const phase = (idle + offset) % 39
   const quiet = (1 - wake) * (1 - hunt) * (1 - fish)
   const sleep = ease((phase - 20) / 2) * ease((39 - phase) / 2) * (1 - wake) * (1 - hunt)
   const bask = scene.weather === 'clear' && !scene.night
     ? quiet * ease(phase / 2) * ease((6 - phase) / 1.4) * (1 - sleep) : 0
   const lick = quiet * ease(phase - 6) * ease(11 - phase) * (1 - sleep)
-  const stretch = quiet * ease((phase - 13) / 1.4) * ease((18 - phase) / 1.5) * (1 - sleep)
+  const stretch = together ? 0 : quiet * ease((phase - 13) / 1.4) * ease((18 - phase) / 1.5) * (1 - sleep)
   const spring = Math.sin(Math.PI * clamp((1 - scare) * 3.7, 0, 1))
   const pounce = hunt * (.63 + .37 * Math.sin(8 * t))
   const chin = flying ? Math.atan2(targetY - y, Math.max(40, targetX - x)) * .57
     : -.13 - listen * .36 + Math.sin(t * 1.25) * .085
   const tilt = chin + (.13 + .62 * gaze) * fish * (1 - sleep) + (.57 + .12 * Math.sin(8 * t)) * lick
     + .22 * stretch + .31 * sleep - .17 * bask - .12 * hunt
-  const dx = 2 + 7 * fish + 21 * pounce + 45 * stretch + 25 * sleep - 8 * spring
+  const dx = 2 + 7 * fish + 21 * pounce + 45 * stretch + (together ? 4 : 25) * sleep - 8 * spring
   const dy = -78 - listen * 5 + Math.sin(t * 2.5) + fish * 14 * (1 - sleep) + lick * 16 + stretch * 46 + sleep * 55
   return { dx, dy, tilt, wake, sleep, bask, lick, stretch, pounce, spring, start }
 }
 
-function face(c, t, breeze, { dark, white, coat }, pose) {
+function face(c, t, breeze, { dark, white, coat, fur, blaze }, pose) {
   const { tilt, wake, start, spring, lick, sleep, bask } = pose
   c.translate(pose.dx, pose.dy)
   c.rotate(tilt)
@@ -61,7 +50,7 @@ function face(c, t, breeze, { dark, white, coat }, pose) {
     c.moveTo(-11, 7)
     c.quadraticCurveTo(-5, -14, 2, -20)
     c.quadraticCurveTo(9, -11, 10, 7)
-    c.fillStyle = '#ff9f31'
+    c.fillStyle = fur
     c.fill()
     stroke(c, white, 2)
     oval(c, 1, -4, 4.6, 10, '#cc5b37')
@@ -71,6 +60,16 @@ function face(c, t, breeze, { dark, white, coat }, pose) {
   oval(c, -18, -1, 7, 2.4, dark, .24)
   oval(c, -18, 6, 6, 1.9, dark, -.18)
   for (const i of [-1, 0, 1]) oval(c, 3 + i * 7, -16, 2.1, 6 - Math.abs(i), dark, -.2)
+  if (blaze) {
+    c.fillStyle = white
+    c.beginPath()
+    c.moveTo(1, -20)
+    c.quadraticCurveTo(10, -25, 17, -16)
+    c.lineTo(12, -6)
+    c.lineTo(9, -12)
+    c.lineTo(5, -8)
+    c.fill()
+  }
   oval(c, 14, 11, 14, 9, white, -.4)
   oval(c, 27, 5, 3, 2, '#873923')
   const blink = Math.max(0, Math.cos(t * 1.43 - 2)) ** 110
@@ -96,21 +95,21 @@ function paw(c, x, y, u, v, { dark, white, coat }) {
 }
 
 function body(c, t, colors, pose) {
-  const { dark, white, coat } = colors
+  const { dark, white, coat, round, together } = colors
   const { dx, dy, wake, sleep, stretch, pounce, lick } = pose
   const haunch = -23 - 19 * stretch + 7 * sleep - 4 * pounce
   paw(c, dx, dy + 25, 11 + 55 * stretch, -5, colors)
   c.beginPath()
   c.moveTo(-27, -8)
-  c.bezierCurveTo(-48 - sleep * 16, haunch - 28, dx - 13, dy + 32, dx - 16, dy + 2)
+  c.bezierCurveTo(-48 - sleep * 16 - round * 23, haunch - 28, dx - 13 - round * 22, dy + 32, dx - 16, dy + 2)
   c.lineTo(dx + 13, dy)
-  c.bezierCurveTo(dx + 29, dy + 44, dx + 4, -25, dx + 19, -7)
+  c.bezierCurveTo(dx + 29 + round * 9, dy + 44, dx + 4 + round * 24, -25, dx + 19, -7)
   c.quadraticCurveTo(0, 4, -27, -8)
   c.fillStyle = coat
   c.fill()
   stroke(c, dark, 1.4)
-  oval(c, dx + 13, dy * .5, 8, -dy * .33, white, .06)
-  oval(c, -13 - sleep * 6, haunch, 19, 17, coat)
+  oval(c, dx + 13, dy * .5, 8 + 9 * round, -dy * .33, white, .06)
+  oval(c, -13 - sleep * 6, haunch, 19 + round * 10, 17 + round * 6, coat)
   for (let i = 0; i < 3; i++) {
     const u = i * .22
     oval(c, -18 + u * (dx + 4), haunch - 4 + u * (dy - haunch), 10 - i, 2.8, dark, -.31 - .8 * stretch)
@@ -118,12 +117,12 @@ function body(c, t, colors, pose) {
   oval(c, -8, -5, 10, 5, white)
   const flick = Math.max(0, Math.sin(t * 1.65 - .7)) ** 4
   const lift = -6 - (21 * flick + 13 * wake) * (1 - sleep) - 32 * stretch
-  const tip = 40 + Math.sin(2.3 * t) * 6 - 102 * stretch
+  const tip = (together ? -60 : 40 - 102 * stretch) + Math.sin(2.3 * t) * 6
   c.beginPath()
   c.moveTo(-22, haunch * .36)
   c.bezierCurveTo(-11 - 30 * stretch, 4, tip + 7, 6, tip, lift)
   stroke(c, dark, 15)
-  stroke(c, '#f7a337', 12)
+  stroke(c, colors.fur, 12)
   c.setLineDash([4, 10])
   stroke(c, dark, 11)
   c.setLineDash([])
@@ -145,7 +144,7 @@ function trot(c, colors, distance, returning, state) {
   c.moveTo(-28, back)
   c.bezierCurveTo(-55, back + 6, -60, tail, -85, tail - 9 + 6 * Math.cos(phase))
   stroke(c, dark, 14)
-  stroke(c, '#f7a337', 11)
+  stroke(c, colors.fur, 11)
   c.setLineDash([4, 9])
   stroke(c, dark, 11)
   c.setLineDash([])
@@ -168,27 +167,40 @@ function trot(c, colors, distance, returning, state) {
   state.tilt = .07 + .08 * Math.sin(2 * phase)
 }
 
-export function drawTabby(c, scene, t, breeze, alert) {
-  const { darkness, dock, shelter, returning } = scene
-  const { x, y, size } = dock.cat
-  const state = pose(scene, t, Math.max(alert, ease(shelter / .11)), x, y, size)
-  const travel = Math.max(0, (shelter - .12) / .88) * (x + size * 100)
+function drawCat(c, scene, t, breeze, alert, cat, together) {
+  const { darkness, dock, shelter } = scene
+  const { offset = 0, round = 0, arrival = 0, departure = 0, delay = 0 } = cat
+  const x = dock.cat.x + (cat.x ?? 0) * dock.cat.size
+  const y = dock.cat.y + (cat.y ?? 0) * dock.cat.size
+  const size = dock.cat.size * cat.size
+  const away = Math.max(clamp((shelter - .08 - delay) / .68, 0, 1), arrival, departure)
+  const returning = arrival > 0 || (!departure && scene.returning)
+  const travel = away * (x + size * 100)
+  t += offset
+  const state = pose(scene, t, Math.max(alert, ease(shelter / .11)), x, y, size, offset, together)
   c.save()
   c.translate(x - travel, y + Math.min(x, travel) / dock.width * 44 * dock.deckScale)
   c.scale(size, size)
-  if (travel && !returning) c.scale(-1, 1)
-  const dark = mixColor('#a64215', '#652e29', darkness)
+  if (travel ? !returning : cat.faceLeft) c.scale(-1, 1)
+  const silver = cat.id === 'silver'
+  const dark = silver ? mixColor('#435265', '#212742', darkness) : mixColor('#a64215', '#652e29', darkness)
   const white = mixColor('#fff7dc', '#ffdb9d', darkness)
+  const fur = silver ? '#c1d1da' : '#ffb841'
   const coat = c.createLinearGradient(-31, -11, 21, -28)
   coat.addColorStop(0, dark)
-  coat.addColorStop(.34, '#ed822a')
-  coat.addColorStop(.67, '#ffb841')
+  coat.addColorStop(.34, silver ? '#8192a1' : '#ed822a')
+  coat.addColorStop(.67, fur)
   coat.addColorStop(1, white)
-  const colors = { dark, white, coat }
+  const colors = { dark, white, coat, fur, round, together, blaze: cat.id === 'blaze' }
   oval(c, -8, 0, 53 + state.stretch * 23, 8, '#38192657')
   c.translate(0, -9 * state.spring)
   if (travel) trot(c, colors, (returning ? -travel : travel) / size, returning, state)
   else body(c, t, colors, state)
   face(c, t, breeze, colors, state)
   c.restore()
+}
+
+export function drawTabby(c, scene, t, breeze, alert) {
+  const cats = dockCats(scene)
+  for (const cat of cats) drawCat(c, scene, t, breeze, alert, cat, cats.length > 1)
 }

@@ -1,4 +1,5 @@
 import { ease } from '../environment/time.js'
+import { currents } from '../environment/water.js'
 import { mixColor } from './color.js'
 import { glint } from './waterDrops.js'
 
@@ -7,7 +8,7 @@ const tau = Math.PI * 2
 // 絮团从枝头散开，芦花随上升气流抬高，柳絮绕过河湾逐渐沉降。
 export function driftTufts(c, t, breeze, phase, reed, alpha) {
   const progress = (t / (reed ? 6 : 9) + phase) % 1
-  const drift = progress * (reed ? 287 : 403)
+  const drift = Math.tanh(breeze * 9) * progress * (reed ? 287 : 403)
   const sway = Math.sin(t * 1.8 + phase * 24) * 16 + 42 * breeze
   const dx = drift + sway * progress
   const dy = reed ? -progress * 212 : -Math.sin(Math.PI * progress) * 82 + 84 * progress
@@ -30,22 +31,25 @@ export function driftTufts(c, t, breeze, phase, reed, alpha) {
   c.restore()
 }
 
-function petalEddy(c, { w, h, shore, darkness }, t) {
-  const size = Math.min(w * .11, 175)
-  c.translate(w * .72, shore + (h - shore) * .32)
+function petalEddy(c, { w, h, shore, darkness, waterId, windTravel = 0 }, t) {
+  const current = currents[waterId] ?? currents.lake
+  const depth = h - shore
   const pink = mixColor('#ffabac', '#ee94ab', darkness)
   const ivory = mixColor('#fff8e9', '#f4d7ef', darkness)
-  for (let i = 0; i < 41; i++) {
-    const u = (i * .618 + t * .045) % 1
-    const phase = 3.9 * Math.PI * u + .23 * Math.cos(i * 83) + t * .22
-    const radius = size * (.19 + u * .85 + .21 * Math.sin(i * 26))
-    const x = Math.cos(phase) * radius + 2 * Math.sin(t * 1.8 + i)
-    const y = Math.sin(phase) * radius * .25 + 3 * Math.cos(1.6 * t + i)
+  // 花瓣先散落在桃树下的回水湾，离岸越远，越容易被主流带走。
+  for (let i = 0; i < 27; i++) {
+    const group = i % 4
+    const lane = .11 + group * .079 + Math.sin(i * 8) * .048
+    const age = (t * (.072 + .003 * current.drift) + group * .38 + i * .014) % 1
+    const turn = age * 4.2 + group * 1.7
+    const drift = age * (.044 + lane * .44) + .016 * Math.sin(turn)
+    const x = w * (.83 + .053 * Math.cos(i * 6.8) - drift) + 5 * Math.sin(windTravel + i)
+    const y = shore + depth * (lane + .05 * Math.sin(turn + i * .24)) + 2 * Math.cos(t * 1.37 + i)
     c.save()
     c.translate(x, y)
-    c.globalAlpha *= ease(8 * u) * ease((1 - u) * 7)
+    c.globalAlpha *= ease(8 * age) * ease((1 - age) * 7)
     c.scale(.85 + i % 4 * .125, .44)
-    c.rotate(t + i)
+    c.rotate(i * 2.4 + .62 * Math.sin(turn + i) + .12 * Math.sin(t * 2 + i))
     c.fillStyle = i % 3 ? pink : ivory
     c.strokeStyle = '#bd456988'
     c.lineWidth = 1.25

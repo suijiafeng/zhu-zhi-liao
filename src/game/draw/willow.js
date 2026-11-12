@@ -1,0 +1,119 @@
+import { ease } from '../environment/time.js'
+import { mixColor, mixPalette } from './color.js'
+import { winterCover } from './foliage.js'
+import { oval, stroke } from './ink.js'
+import { driftTufts } from './vegetation.js'
+import { foliageBySeason, villageScale } from './village.js'
+import { drawEaves } from './waterDrops.js'
+
+// 枝条的根部扎在主枝上，越往末端越容易受风，细叶更晚转向。
+function willow(ctx, { bark, foliage, leaves, cover, snow, fluff, rime, growth, shed }, t, breeze) {
+  ctx.beginPath()
+  ctx.moveTo(-13, -14)
+  ctx.bezierCurveTo(-25, -96, 27, -95, -6, -223)
+  ctx.bezierCurveTo(41, -99, -1, -96, 8, -14)
+  ctx.fillStyle = bark
+  ctx.fill()
+  const crown = growth * (1 - shed)
+  for (const root of [-52, 45, 0]) {
+    const top = -241 + Math.abs(root) * .72
+    ctx.beginPath()
+    ctx.moveTo(8, -113)
+    ctx.quadraticCurveTo(2, -146, root, top)
+    stroke(ctx, bark, 6)
+    if (crown > .02) oval(ctx, root, top + 31, 37 * crown, 48 * crown, foliage[0])
+    for (let i = 0; i < 18; i++) {
+      const phase = i * 5.13 + root
+      const span = Math.sin(phase) * (39 + 11 * Math.cos(phase * 3.2))
+      const length = 85 + 65 * Math.sin(phase * 8.2) ** 2
+      const sway = breeze * 28 + 4 * Math.sin(t * 2.3 + phase)
+      const shade = i % 4
+      ctx.beginPath()
+      ctx.moveTo(root, top + 24)
+      ctx.quadraticCurveTo(root + span * .7, top - 59, root + span, top + 28)
+      ctx.quadraticCurveTo(root + span, top + length / 2, root + span + sway, top + length)
+      stroke(ctx, foliage[shade + 1], 1.05 + .55 * crown)
+      if (rime && i % 2 === 0) {
+        ctx.save()
+        ctx.globalAlpha *= rime
+        stroke(ctx, snow, 2.9)
+        ctx.restore()
+      }
+      if (cover && i % 3 === 0) {
+        ctx.beginPath()
+        ctx.moveTo(root + span * .325, top - 7)
+        ctx.quadraticCurveTo(root + span * .625, top - 27, root + span * .825, top - 5)
+        stroke(ctx, snow, 3.8 * cover)
+      }
+      if (crown < .01) continue
+      ctx.beginPath()
+      for (let j = 0; j < 13; j++) {
+        const u = j / 13
+        // 枝梢的芽最后舒展，入秋按固定的叶位先后脱落，风吹时叶柄仍贴住柳条。
+        const order = (i * .31 + j * .618) % 1
+        const bud = growth < 1 ? growth * (1 - (1 - growth) * u * .68) : 1
+        const leafSize = shed ? bud * ease((order * .78 + .22 - shed) / .22) : bud
+        if (leafSize < .03) continue
+        const x = root + span + sway * u * u
+        const y = top + 28 * (1 - u) ** 2 + u * length
+        const tip = ((j % 2 ? -6 : 6) + sway * u * .23 + 2 * Math.sin(t * 3.4 + phase + u)) * leafSize
+        ctx.moveTo(x, y)
+        ctx.quadraticCurveTo(x + tip - 5 * leafSize, y + 7 * leafSize, x + tip, y + 19 * leafSize)
+        ctx.quadraticCurveTo(x + tip + 5 * leafSize, y + 7 * leafSize, x, y)
+      }
+      ctx.fillStyle = leaves[shade]
+      ctx.fill()
+      if (fluff && i % 4 === 0) {
+        ctx.save()
+        ctx.translate(root + span + sway, top + length)
+        driftTufts(ctx, t, breeze, phase * .243 + 20, false, fluff)
+        ctx.restore()
+      }
+    }
+  }
+}
+
+const willowColors = {
+  ...foliageBySeason,
+  autumn: {
+    day: ['#785521', '#aa7029', '#c58e24', '#eba628', '#ffdb5e'],
+    night: ['#322332', '#62332f', '#88512a', '#ba7828', '#ecb155'],
+  },
+  winter: {
+    day: ['#3a4350', '#514849', '#696167', '#79695f', '#a79991'],
+    night: ['#0d1828', '#142036', '#25384d', '#36485f', '#5d6980'],
+  },
+}
+
+export function drawWillows(ctx, scene, t, wind) {
+  drawEaves(ctx, scene, t)
+  const { w, shore, darkness = scene.night ? 1 : 0, season = 'summer', seasonProgress = .5, seasonMix = 0 } = scene
+  const winter = winterCover(scene)
+  const autumn = season === 'autumn'
+  const growth = season === 'spring' ? .2 + .8 * ease(seasonProgress / .47) : season === 'winter' ? .2 : 1
+  const palette = name => mixPalette(willowColors[name].day, willowColors[name].night, darkness)
+  let foliage = palette(season)
+  if (autumn) {
+    foliage = mixPalette(palette('summer'), foliage, ease(seasonProgress / .46))
+    foliage = mixPalette(foliage, palette('winter'), ease((seasonProgress - .6) / .4))
+  } else if (seasonMix && scene.nextSeason && scene.nextSeason !== 'autumn') {
+    foliage = mixPalette(foliage, palette(scene.nextSeason), seasonMix)
+  }
+  const style = {
+    fluff: scene.waterside === 'willowFluff' ? scene.detailAlpha ?? 1 : 0,
+    rime: scene.waterside === 'rime' ? scene.detailAlpha ?? 1 : 0,
+    bark: mixColor('#584628', '#121d27', darkness),
+    snow: mixColor('#f5fcff', '#b6ccea', darkness),
+    cover: scene.snowCover ?? winter, growth: growth * (1 - winter),
+    shed: autumn ? ease((seasonProgress - .27) / .66) : 0,
+    foliage, leaves: growth < 1 ? mixPalette(foliage.slice(1), foliage, growth) : foliage,
+  }
+  const unit = villageScale(scene)
+  for (const [x, size] of [[w * .12, 1], [w * .38, .42]]) {
+    ctx.save()
+    ctx.translate(x, shore)
+    ctx.scale(unit * size, unit * size)
+    willow(ctx, style, t, wind(x))
+    ctx.restore()
+  }
+}
