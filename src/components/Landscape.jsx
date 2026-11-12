@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createWaterside } from '../game/draw/waterside.js'
+import { createYear } from '../game/environment/year.js'
 
 const FRAME_MS = 1000 / 24
 
@@ -7,13 +8,16 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
   const layer = useRef(null)
   const paint = useRef(null)
   const time = useRef(0)
+  const seed = useRef(Date.now() >>> 0)
+  const air = useRef({ time: 0, travel: 0 })
 
   useLayoutEffect(() => {
     const canvas = layer.current
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
-    const view = { top: 0, height: 1, quiet }
+    const view = { top: 0, height: 1, quiet, air: air.current, seed: seed.current }
     if (!game) {
+      if (!quiet) view.year = createYear(time.current, seed.current)
       let last, night
       view.light = darkness => {
         const shade = Math.round(darkness * 40) / 40
