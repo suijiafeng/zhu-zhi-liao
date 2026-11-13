@@ -49,14 +49,16 @@ export function dockCats(scene) {
   const blaze = visit('blaze', birth, birth, lastVisit, year >= 5 && year <= 7 ? dates(8, 23) : 0)
   const close = ease((day - meet) / 95)
   const family = ease((day - birth) / 115)
+  const inherit = ease((day - gingerLeaves) / 20)
   const cats = []
   if (silver) cats.push({ ...silver, size: .87, x: 58 - 24 * close + 16 * family,
+    curl: blaze ? (1 - ease(blaze.age / .8)) * ease((scene.rain ?? 0) * 3) : 0,
     faceLeft: true, delay: .24, offset: 11 })
   if (ginger) cats.push({ ...ginger, size: .96 - .32 * ginger.young, blaze: stripe,
     x: -43 * ease((day - meet) / 10) + 17 * close - 57 * family })
   if (blaze) cats.push({ ...blaze, parents: ['ginger-' + generation, 'silver-' + generation],
     size: .44 + .61 * ease(blaze.age / .88), round: ease((blaze.age - 5) / 3),
-    x: -15 * (1 - ease((day - gingerLeaves) / 20)), y: 14 * Number(!!ginger), delay: .12, offset: 23 })
+    x: -15 * family * (1 - inherit), y: 14 * (1 - inherit), delay: .12, offset: 23 })
   return cats
 }
 

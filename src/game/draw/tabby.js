@@ -2,7 +2,8 @@ import { clamp } from '../utils.js'
 import { ease } from '../environment/time.js'
 import { mixColor } from './color.js'
 import { dockCats } from '../environment/cats.js'
-import { oval, stroke } from './ink.js'
+import { daysPerYear, seasons } from '../environment/seasons.js'
+import { lerp, oval, stroke } from './ink.js'
 
 function pose(scene, t, alert, x, y, size, cat, together) {
   const { young = 0, old = 0, offset = 0 } = cat
@@ -98,7 +99,7 @@ function paw(c, x, y, u, v, { dark, white, coat }) {
 }
 
 function body(c, t, colors, pose) {
-  const { dark, white, coat, round, together } = colors
+  const { dark, white, coat, round, together, curl } = colors
   const { dx, dy, wake, sleep, stretch, pounce, lick } = pose
   const haunch = -23 - 19 * stretch + 7 * sleep - 4 * pounce
   paw(c, dx, dy + 25, 11 + 55 * stretch, -5, colors)
@@ -119,11 +120,12 @@ function body(c, t, colors, pose) {
   }
   oval(c, -8, -5, 10, 5, white)
   const flick = Math.max(0, Math.sin(t * 1.65 - .7)) ** 4
-  const lift = -6 - (21 * flick + 13 * wake) * (1 - sleep) - 32 * stretch
-  const tip = (together ? -60 : 40 - 102 * stretch) + Math.sin(2.3 * t) * 6
+  // 下小雨时灰猫把尾巴从身后绕到前爪旁，围住还没长大的白额。
+  const lift = lerp(-6 - (21 * flick + 13 * wake) * (1 - sleep) - 32 * stretch, 11, curl)
+  const tip = lerp(together ? -60 : 40 - 102 * stretch, 76, curl) + Math.sin(2.3 * t) * 6
   c.beginPath()
   c.moveTo(-22, haunch * .36)
-  c.bezierCurveTo(-11 - 30 * stretch, 4, tip + 7, 6, tip, lift)
+  c.bezierCurveTo(-11 - 30 * stretch, 4 + 14 * curl, tip + 7, 6 + 16 * curl, tip, lift)
   stroke(c, dark, 15)
   stroke(c, colors.fur, 12)
   c.setLineDash([4, 10])
@@ -181,10 +183,13 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   const rest = .5 * (ease(step / .4) + ease((step - .6) / .4))
   const away = Math.max(clamp((shelter - .08 - delay) / .68, 0, 1), step + old * (rest - step))
   const returning = arrival > 0 || (!departure && scene.returning)
-  const travel = away * (x + size * 100)
+  // 初见白额时，它从橘猫前爪后探出头。长大后才和大猫一样沿栈桥来去。
+  const emerging = cat.id === 'blaze' && cat.age < .1 && arrival > 0 && !shelter
+  const travel = away * (emerging ? 38 * dock.cat.size : x + size * 100)
   t += offset
   const state = pose(scene, t, Math.max(alert, ease(shelter / .11)), x, y, size, cat, together)
   c.save()
+  if (emerging) c.globalAlpha *= ease((1 - arrival) / .65)
   c.translate(x - travel, y + Math.min(x, travel) / dock.width * 44 * dock.deckScale)
   c.scale(size, size)
   if (travel ? !returning : cat.faceLeft) c.scale(-1, 1)
@@ -197,7 +202,7 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   coat.addColorStop(.34, silver ? '#8192a1' : '#ed822a')
   coat.addColorStop(.67, fur)
   coat.addColorStop(1, white)
-  const colors = { dark, white, coat, fur, round, together, old, blaze: cat.id === 'blaze' || cat.blaze }
+  const colors = { dark, white, coat, fur, round, together, old, curl: cat.curl ?? 0, blaze: cat.id === 'blaze' || cat.blaze }
   oval(c, -8, 0, 53 + state.stretch * 23, 8, '#38192657')
   c.translate(0, -9 * state.spring)
   if (travel) trot(c, colors, (returning ? -travel : travel) / size, returning, state)
@@ -208,5 +213,18 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
 
 export function drawTabby(c, scene, t, breeze, alert) {
   const cats = dockCats(scene)
+  // 码头空下来时，板面上还留着当初小橘猫磨出的爪痕。
+  if (scene.titleScreen && scene.worldDay != null) {
+    const { x, y, size } = scene.dock.cat
+    c.save()
+    c.globalAlpha *= ease((scene.worldDay - seasons.spring.start + 1) / daysPerYear)
+    c.translate(x + 34 * size, y + 6 * size)
+    c.scale(size, size * .6)
+    for (let i = -1; i <= 1; i++) {
+      oval(c, i * 3, i * 5 + 1.5, 12 - Math.abs(i) * 3, 1.35, '#ffe5ac77', -.25)
+      oval(c, i * 3, i * 5, 12 - Math.abs(i) * 3, 1.2, '#462319b3', -.25)
+    }
+    c.restore()
+  }
   for (const cat of cats) drawCat(c, scene, t, breeze, alert, cat, cats.length > 1)
 }
