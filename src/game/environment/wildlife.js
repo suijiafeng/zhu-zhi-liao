@@ -1,6 +1,8 @@
 import { sunlit } from './time.js'
 
 const warm = s => s.season === 'spring' || s.season === 'summer'
+// 年历里的鸭群长大后，还会在水温适宜的初秋领游。对局沿用春夏的小鸭。
+const duckSeason = s => warm(s) || (s.plantSeed != null && s.season === 'autumn' && s.seasonProgress < .35)
 const drizzle = s => s.rain > 0 && s.rain < .6
 const fair = s => (s.weather === 'clear' || s.weather === 'cloudy') && !drizzle(s)
 const dry = s => fair(s) || s.weather === 'overcast'
@@ -10,7 +12,7 @@ const calmWater = s => s.waterId !== 'sea' && s.windStrength < .55 && s.watersid
 // 只选一位来客。急流中不歇脚，强降水里不放飞鸟群。
 export const wildlife = [
   { id: 'ducks', visibility: sunlit, name: '小鸭跟游', weight: 5,
-    when: s => warm(s) && daylight(s) && s.waterTemperature >= 15 && calmWater(s) && s.waterId !== 'river' && (dry(s) || drizzle(s)) },
+    when: s => duckSeason(s) && daylight(s) && s.waterTemperature >= 15 && calmWater(s) && s.waterId !== 'river' && (dry(s) || drizzle(s)) },
   { id: 'koi', name: '锦鲤跃水', weight: 3,
     when: s => s.waterTemperature >= 12 && calmWater(s) && (dry(s) || drizzle(s)) },
   { id: 'frog', name: '荷塘青蛙', weight: 3,

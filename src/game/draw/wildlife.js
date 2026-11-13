@@ -1,5 +1,6 @@
 import { drawFlock } from './wildlife/flock.js'
-import { ducks, koi, frog, turtle } from './wildlife/water.js'
+import { ducks } from './wildlife/ducks.js'
+import { koi, frog, turtle } from './wildlife/water.js'
 import { butterfly, dragonfly, traceInsect } from './wildlife/insects.js'
 import { egret, geese, bat, sparrow, swallow } from './wildlife/birds.js'
 

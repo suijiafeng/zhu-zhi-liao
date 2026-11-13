@@ -4,66 +4,6 @@ import { mixColor } from '../color.js'
 import { tau, fill, eye, oval, lerp, line, splash } from '../ink.js'
 import { airFade, depthScale, pondScale, waterDepth } from '../perspective.js'
 
-function duck(c, chick, beat, alert) {
-  const feathers = chick ? '#ffe573' : '#fffbed'
-  const outline = chick ? '#995322' : '#547483'
-  const head = chick ? 15 : 12
-  const lift = (chick ? 23 : 31) + 2 * Math.sin(beat) + 5 * alert
-  const reach = 16 + Math.cos(beat) * 2
-  // 水线不动，脖子和翅膀随划水轻轻起伏。
-  c.beginPath()
-  c.moveTo(-33, -17)
-  c.bezierCurveTo(-18, -12, -9, -24, 1, -19)
-  c.quadraticCurveTo(10, -17, reach - 8, -lift)
-  c.lineTo(reach + 8, -lift)
-  c.bezierCurveTo(22, -19, 33, -8, 15, 0)
-  c.quadraticCurveTo(-21, 6, -33, -17)
-  fill(c, feathers, outline, 1.6)
-  oval(c, -6, -9 + Math.sin(beat), 16, 7, chick ? '#ffbe36' : '#c1dfe0', .14)
-  line(c, '#fffbe0', 2, -19, -13, -10, -10, -4, -10)
-  c.translate(reach, -lift)
-  c.rotate(.1 * Math.sin(beat) - .15 * alert)
-  oval(c, 0, 0, head, head * .96, feathers, 0, outline)
-  c.beginPath()
-  c.moveTo(head - 3, 1)
-  c.quadraticCurveTo(head + 3, 4, head + 11, 3)
-  c.quadraticCurveTo(head + 8, 10, head - 4, 7)
-  fill(c, '#ff9028', '#a44921')
-  oval(c, 0, 5, 3.8, 1.9, '#ffa373')
-  eye(c, 4, -2, chick ? 3.4 : 2.65)
-}
-
-export function ducks(c, s, t, state) {
-  const { w, shore, dock } = s
-  const speed = Math.min(w / 15, 96)
-  let x = (w * .51 + 80 + t * speed) % (w + 370) - 80
-  // 小鸭沿着领头鸭刚游过的水路跟进，整队离开画面后才循环。
-  for (let i = 0; i < 3; i++) {
-    const beat = t * (i ? 5.6 : 3.8) - i * 1.7
-    // 游过木桩和荷丛时沿远侧水道绕行，进入开阔水面再靠近。
-    const channel = ease((x - dock.width) / (w * .12)) * ease((w - 320 * dock.pondScale - x) / (w * .12))
-    const lane = .17 + channel * (.10 + .055 * Math.sin(2 * tau * x / w)) + .025 * i
-    const y = shore + dock.water * (s.titleScreen && s.quiet && s.h > w ? .7 : 1) * lane
-    const depth = waterDepth(s, y)
-    const size = 1.16 * depthScale(s, depth)
-    const alert = 1 - ease(state.alarm / 1.2)
-    c.save()
-    c.globalAlpha *= airFade(s, depth)
-    c.translate(x, y)
-    const scale = size * (i ? .55 : 1)
-    c.scale(scale, scale)
-    oval(c, 1, 4, 32, 5, '#094d5780')
-    oval(c, 17, 11 + Math.sin(beat), 11, 2.6, i ? '#ffd76591' : '#ffffe991')
-    for (const side of [-1, 1]) {
-      const width = 9 + 2 * Math.cos(beat) + 6 * alert
-      line(c, '#edfff9af', 1.7, 26, 1, -5, 1 + side * 4, -46, side * width, -68, side * (width + 1))
-    }
-    duck(c, i > 0, beat, alert)
-    c.restore()
-    x -= ((i ? 49 : 69) + 3 * Math.sin(beat * .5)) * size
-  }
-}
-
 function fish(c, t, leap) {
   const wave = Math.sin(t * 7.6)
   const sway = 6 * wave
