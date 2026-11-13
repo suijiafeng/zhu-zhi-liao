@@ -6,7 +6,7 @@ import { previewFor } from './preview.js'
 
 const hoursPerYear = seasonOrder.length * 24
 const hoursPerSecond = 24 / previewSeconds
-// 春天雨停时出船，秋天风歇后赶一趟晚渡。船行时间独立于天象和来客。
+// 春天下午出船，秋天风歇后赶一趟晚渡。船行时间独立于天象和来客。
 const crossings = [[12, 17], [60.8, 65]]
 let preview
 
@@ -21,7 +21,7 @@ export function homeEnvironment(seconds, seed = 0) {
   const next = fronts.findIndex(([start]) => start > clock)
   const current = next < 0 ? fronts.length - 1 : next - 1
   const [since, from, water] = fronts[current]
-  const [until, to, nextWater] = next < 0 ? [hoursPerYear, 'fog', 'lake'] : fronts[next]
+  const [until, to, nextWater] = next < 0 ? [hoursPerYear, fronts[0][1], fronts[0][2]] : fronts[next]
   const mix = ease(1 - (until - clock) / 1.8)
   const weather = weatherAt(from, to, mix)
   // 风暴抵达前离岸，连续风暴之间不折返。雨势减弱后再等片刻，沿原路回码头。
@@ -50,5 +50,6 @@ export function homeEnvironment(seconds, seed = 0) {
     detailAlpha: alpha, lifeAlpha: alpha,
     lifeAge: detail?.life ? (clock - start) / hoursPerSecond : 0,
     skyAge: detail?.skyEvent ? (clock - start) / hoursPerSecond : 0,
+    skyProgress: detail?.skyEvent ? (clock - start) / (end - start) : undefined,
   }
 }

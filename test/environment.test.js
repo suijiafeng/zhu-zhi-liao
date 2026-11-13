@@ -13,9 +13,11 @@ import { stepScoring } from '../src/game/scoring.js'
 import { MODS } from '../src/game/scenarios.js'
 
 test('home keeps a continuous two-minute cycle across all four seasons', () => {
-  const phases = [0, 30, 60, 90, 120].map(homeEnvironment)
+  const phases = [0, 30, 60, 90, 120].map(t => homeEnvironment(t))
   assert.deepEqual(phases.map(p => p.season), ['spring', 'summer', 'autumn', 'winter', 'spring'])
-  assert.deepEqual(phases[4], phases[0])
+  assert.equal(phases[4].hour, phases[0].hour)
+  assert.notEqual(phases[4].skyEvent, phases[0].skyEvent)
+  assert.notEqual(phases[4].plantSeed, phases[0].plantSeed)
   let last = phases[0]
   for (let tick = 1; tick <= 3600; tick++) {
     const scene = homeEnvironment(tick / 30)

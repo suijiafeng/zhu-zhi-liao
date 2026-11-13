@@ -58,9 +58,8 @@ function select(code) {
 }
 
 export function previewFor(seed, round) {
-  // 第一个组合保留最初的彩虹开场。随机进入时从其余三种春晨之一开始。
-  let origin = seed ? seedFor(seed, 0) % previewCount : 0
-  if (seed && origin % variants.morning.length === 0) origin++
+  // 默认从雨后彩虹开始，随机开场时所有组合都可作为起点。
+  const origin = seed ? seedFor(seed, 0) % previewCount : 0
   const code = (origin + round * stride) % previewCount
   const {
     morning, spring, springNight, summer, summerNight, autumn, autumnNight, winter, winterNight,
