@@ -20,7 +20,7 @@ function optionalLayer(key, items, quietWeight) {
   }
 }
 
-const detailLayers = [
+export const detailLayers = [
   optionalLayer('skyEvent', skyEvents, 1.6),
   optionalLayer('waterside', vegetation, 2),
   optionalLayer('life', wildlife, 1.5),
