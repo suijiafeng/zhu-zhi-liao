@@ -24,6 +24,7 @@ export const STORAGE = {
   legacy: 'zzl_best',
   seenMods: 'zzl_seen_mods',
   stamps: 'zzl_stamps',
+  world: 'zzl_world',
 }
 
 export const BREAK_SPEED = 0.42

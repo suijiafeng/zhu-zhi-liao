@@ -1,23 +1,25 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createWaterside } from '../game/draw/waterside.js'
-import { createYear } from '../game/environment/year.js'
+import { createWorldClock } from '../game/environment/worldClock.js'
 
 const FRAME_MS = 1000 / 24
 
 export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && game.mode !== 'leisure', active = true }) {
   const layer = useRef(null)
   const paint = useRef(null)
+  const world = useRef(null)
   const time = useRef(0)
-  const seed = useRef(Date.now() >>> 0)
   const air = useRef({ time: 0, travel: 0 })
 
   useLayoutEffect(() => {
     const canvas = layer.current
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
-    const view = { top: 0, height: 1, quiet, air: air.current, seed: seed.current }
+    const view = { top: 0, height: 1, quiet, air: air.current }
     if (!game) {
-      if (!quiet) view.year = createYear(time.current, seed.current)
+      world.current = createWorldClock(quiet, time.current)
+      view.year = world.current.at
+      if (document.hidden) world.current.stop(time.current)
       let last, night
       view.light = darkness => {
         const shade = Math.round(darkness * 40) / 40
@@ -55,6 +57,8 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
     if (fieldRef?.current) observer?.observe(fieldRef.current)
     window.addEventListener('resize', resize)
     return () => {
+      world.current?.stop(time.current)
+      world.current = null
       observer?.disconnect()
       window.removeEventListener('resize', resize)
       paint.current = null
@@ -75,19 +79,29 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
       }
       frame = requestAnimationFrame(animate)
     }
-    function sync() {
+    function stop() {
       cancelAnimationFrame(frame)
-      if (motion.matches || document.hidden) return
+      world.current?.stop(time.current)
+    }
+    function sync() {
+      if (document.hidden) return stop()
+      cancelAnimationFrame(frame)
+      if (world.current?.resume(time.current)) paint.current?.(time.current)
+      if (motion.matches) return
       last = next = performance.now()
       frame = requestAnimationFrame(animate)
     }
     sync()
     motion.addEventListener?.('change', sync)
     document.addEventListener('visibilitychange', sync)
+    window.addEventListener('pagehide', stop)
+    window.addEventListener('pageshow', sync)
     return () => {
       cancelAnimationFrame(frame)
       motion.removeEventListener?.('change', sync)
       document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('pagehide', stop)
+      window.removeEventListener('pageshow', sync)
     }
   }, [active, game])
 
