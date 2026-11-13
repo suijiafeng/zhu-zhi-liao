@@ -4,7 +4,8 @@ import { mixColor } from './color.js'
 import { dockCats } from '../environment/cats.js'
 import { oval, stroke } from './ink.js'
 
-function pose(scene, t, alert, x, y, size, offset, together) {
+function pose(scene, t, alert, x, y, size, cat, together) {
+  const { young = 0, old = 0, offset = 0 } = cat
   const { idle = t, start = 0, scare = 0, flying, targetX, targetY } = scene.motion ?? {}
   const wake = Math.max(start, scare, alert)
   const listen = Math.max(start, alert)
@@ -13,7 +14,7 @@ function pose(scene, t, alert, x, y, size, offset, together) {
     ? ease(1 - Math.hypot((prey.x - x) / size - 74, (prey.y - y) / size + 74) / 66)
     : 0
   const attention = (1 - wake) * (scene.lifeAlpha ?? 1)
-  const hunt = near * attention
+  const hunt = near * attention * (1 - .65 * old)
   const fish = prey && scene.life === 'koi'
     ? attention * ease((prey.x - x + size * 75) / (size * 180)) : 0
   const gaze = fish ? Math.atan2(prey.y - y + size * 25, Math.max(size * 24, prey.x - x)) : 0
@@ -21,20 +22,22 @@ function pose(scene, t, alert, x, y, size, offset, together) {
   // 放飞和惊吓会打断休息。身体先缩后弹，前爪比头部晚半拍跟上。
   const phase = (idle + offset) % 39
   const quiet = (1 - wake) * (1 - hunt) * (1 - fish)
-  const sleep = ease((phase - 20) / 2) * ease((39 - phase) / 2) * (1 - wake) * (1 - hunt)
+  const sleep = ease((phase - 20 + 7 * old) / 2) * ease((39 - phase) / 2) * (1 - wake) * (1 - hunt)
   const bask = scene.weather === 'clear' && !scene.night
     ? quiet * ease(phase / 2) * ease((6 - phase) / 1.4) * (1 - sleep) : 0
   const lick = quiet * ease(phase - 6) * ease(11 - phase) * (1 - sleep)
-  const stretch = together ? 0 : quiet * ease((phase - 13) / 1.4) * ease((18 - phase) / 1.5) * (1 - sleep)
-  const spring = Math.sin(Math.PI * clamp((1 - scare) * 3.7, 0, 1))
+  const stretch = together ? 0 : quiet * ease((phase - 13) / 1.4) * ease((18 - phase) / 1.5) * (1 - sleep) * (1 - old)
+  // 刚来码头时被鱼跃吓得缩回前爪，熟悉水声以后只用目光追鱼。
+  const flinch = fish && young ? fish * young * (1 - sleep) * ease((scene.shore + scene.dock.water * .25 - prey.y) / 45) : 0
+  const spring = Math.max(flinch, Math.sin(Math.PI * clamp((1 - scare) * 3.7, 0, 1)))
   const pounce = hunt * (.63 + .37 * Math.sin(8 * t))
   const chin = flying ? Math.atan2(targetY - y, Math.max(40, targetX - x)) * .57
     : -.13 - listen * .36 + Math.sin(t * 1.25) * .085
   const tilt = chin + (.13 + .62 * gaze) * fish * (1 - sleep) + (.57 + .12 * Math.sin(8 * t)) * lick
     + .22 * stretch + .31 * sleep - .17 * bask - .12 * hunt
   const dx = 2 + 7 * fish + 21 * pounce + 45 * stretch + (together ? 4 : 25) * sleep - 8 * spring
-  const dy = -78 - listen * 5 + Math.sin(t * 2.5) + fish * 14 * (1 - sleep) + lick * 16 + stretch * 46 + sleep * 55
-  return { dx, dy, tilt, wake, sleep, bask, lick, stretch, pounce, spring, start }
+  const dy = -78 - listen * 5 + Math.sin(t * 2.5) + fish * 14 * (1 - sleep) + lick * 16 + stretch * 46 + sleep * 55 + old * 7 * (1 - sleep)
+  return { dx, dy, tilt, wake, sleep, bask, lick, stretch, pounce, spring, start, flinch }
 }
 
 function face(c, t, breeze, { dark, white, coat, fur, blaze }, pose) {
@@ -128,15 +131,15 @@ function body(c, t, colors, pose) {
   c.setLineDash([])
   oval(c, tip, lift, 6.4, 7.3, white)
 
-  const pawX = dx + 17 + 27 * pounce + 9 * stretch - 6 * lick
-  const pawY = -5 - 66 * pounce - 31 * lick
+  const pawX = dx + 17 + 27 * pounce + 9 * stretch - 6 * lick - pose.flinch * 13
+  const pawY = -5 - 66 * pounce - 31 * lick - pose.flinch * 25
   paw(c, dx + 4, dy * .53, pawX, pawY, colors)
 }
 
 // 四爪交替落在木板上。步相按走过的距离计算，慢慢走回来时步幅也会缩短。
 function trot(c, colors, distance, returning, state) {
   const { coat, dark, white } = colors
-  const stride = returning ? 74 : 104
+  const stride = (returning ? 74 : 104) - 24 * colors.old
   const phase = distance * Math.PI * 2 / stride
   const back = -38 + 3 * Math.sin(2 * phase)
   const tail = returning ? -49 : -15
@@ -169,15 +172,18 @@ function trot(c, colors, distance, returning, state) {
 
 function drawCat(c, scene, t, breeze, alert, cat, together) {
   const { darkness, dock, shelter } = scene
-  const { offset = 0, round = 0, arrival = 0, departure = 0, delay = 0 } = cat
+  const { offset = 0, round = 0, arrival = 0, departure = 0, delay = 0, old = 0 } = cat
   const x = dock.cat.x + (cat.x ?? 0) * dock.cat.size
   const y = dock.cat.y + (cat.y ?? 0) * dock.cat.size
   const size = dock.cat.size * cat.size
-  const away = Math.max(clamp((shelter - .08 - delay) / .68, 0, 1), arrival, departure)
+  // 上了年纪的猫走到半途歇脚。风暴来时仍要赶在雨前离岸。
+  const step = Math.max(arrival, departure)
+  const rest = .5 * (ease(step / .4) + ease((step - .6) / .4))
+  const away = Math.max(clamp((shelter - .08 - delay) / .68, 0, 1), step + old * (rest - step))
   const returning = arrival > 0 || (!departure && scene.returning)
   const travel = away * (x + size * 100)
   t += offset
-  const state = pose(scene, t, Math.max(alert, ease(shelter / .11)), x, y, size, offset, together)
+  const state = pose(scene, t, Math.max(alert, ease(shelter / .11)), x, y, size, cat, together)
   c.save()
   c.translate(x - travel, y + Math.min(x, travel) / dock.width * 44 * dock.deckScale)
   c.scale(size, size)
@@ -191,7 +197,7 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   coat.addColorStop(.34, silver ? '#8192a1' : '#ed822a')
   coat.addColorStop(.67, fur)
   coat.addColorStop(1, white)
-  const colors = { dark, white, coat, fur, round, together, blaze: cat.id === 'blaze' }
+  const colors = { dark, white, coat, fur, round, together, old, blaze: cat.id === 'blaze' || cat.blaze }
   oval(c, -8, 0, 53 + state.stretch * 23, 8, '#38192657')
   c.translate(0, -9 * state.spring)
   if (travel) trot(c, colors, (returning ? -travel : travel) / size, returning, state)
