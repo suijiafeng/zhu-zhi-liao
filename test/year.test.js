@@ -129,3 +129,13 @@ test('each growing year has its own forecast, ten solar periods and all four cur
   }
   assert.equal(seasons.size, 3)
 })
+
+test('entering the landscape carries the current family and plant seed into that year', () => {
+  for (const time of [2, 48, 77, 101, 124, 368]) {
+    const preview = homeEnvironment(time, 175)
+    const scene = createYear(time, 175)(time)
+    assert.equal(scene.plantSeed, preview.plantSeed)
+    assert.equal(scene.season, preview.season)
+    assert.ok(Math.abs(scene.seasonProgress - preview.seasonProgress) < .012)
+  }
+})

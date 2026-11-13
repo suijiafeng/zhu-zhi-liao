@@ -26,12 +26,10 @@ export function peachInBloom({ season, seasonProgress = .5, plantSeed }) {
 }
 
 // 日期、积雪厚度都只在物候改变时更新岸景。跨季叠画的下一张取新季之初。
-export function bankStage(scene, season, night) {
+export function bankStage(scene, season) {
   const p = season === scene.season ? scene.seasonProgress ?? .5 : 0
   if (season === 'winter') return (scene.snowCover ?? 1) >= .15 ? 'snow' : 'bare'
   if (season === 'spring') {
-    // 两分钟快览借晨昏的叠画开花、展叶，早八点开场时正好盛放。
-    if (scene.titleScreen && !scene.dayOfYear && scene.plantSeed == null) return !night ? 'bloom' : p < .5 ? 'buds' : 'green'
     return peachStage(p, scene.plantSeed)
   }
   if (season === 'autumn') {

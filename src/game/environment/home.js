@@ -1,4 +1,4 @@
-import { seasonOrder, previewSeconds, nextSeason } from './seasons.js'
+import { seasonOrder, previewSeconds, previewClock, nextSeason } from './seasons.js'
 import { daylight, ease } from './time.js'
 import { isSevereWeather, weatherAt } from './weather.js'
 import { currentBetween } from './water.js'
@@ -11,12 +11,9 @@ const crossings = [[12, 17], [60.8, 65]]
 let preview
 
 export function homeEnvironment(seconds, seed = 0) {
-  // 春天八点开场。每轮在凌晨四点的河雾中交接，早八点时的特写保持连续。
-  const elapsed = 4 + seconds * hoursPerSecond
-  const round = Math.floor(elapsed / hoursPerYear)
-  const clock = elapsed % hoursPerYear
+  const { round, clock } = previewClock(seconds)
   if (preview?.round !== round || preview.seed !== seed) preview = { seed, round, ...previewFor(seed, round) }
-  const { fronts, highlights, moons, plantSeed } = preview
+  const { fronts, highlights, moons, plantSeed, snowy } = preview
   const index = Math.floor(clock / 24)
   const next = fronts.findIndex(([start]) => start > clock)
   const current = next < 0 ? fronts.length - 1 : next - 1
@@ -40,7 +37,7 @@ export function homeEnvironment(seconds, seed = 0) {
     season: seasonOrder[index], nextSeason: nextSeason(seasonOrder[index]),
     seasonProgress: clock % 24 / 24,
     seasonMix: ease((clock % 24 - 22) / 2),
-    ...weather, returning, plantSeed,
+    ...weather, weatherTick: seconds * 60, returning, plantSeed, snowCover: snowy ? undefined : 0,
     waterId: mix < .5 ? water : nextWater, current: currentBetween(water, nextWater, mix),
     moonPhase, fullMoon: moonPhase === 'full',
     boat: crossing ? 'sampan' : null,

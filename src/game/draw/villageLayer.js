@@ -20,7 +20,7 @@ function villageLayer(ctx, scene) {
 export function villagePainter(ctx, scene) {
   const cache = new Map()
   function paint(season, night) {
-    const stage = bankStage(scene, season, night)
+    const stage = bankStage(scene, season)
     const key = season + '-' + stage + (night ? '-night' : '-day')
     let layer = cache.get(key)
     if (layer) {

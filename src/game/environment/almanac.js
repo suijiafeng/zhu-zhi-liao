@@ -1,6 +1,7 @@
 import { sceneOptions } from '../environment.js'
 import { MODS } from '../scenarios.js'
-import { seasons, daysPerYear, seasonForDay } from './seasons.js'
+import { daysPerYear, growingYear, seasonForDay } from './seasons.js'
+import { plantSeedFor } from './preview.js'
 import { waterOptions } from './water.js'
 import { daylight, periods } from './time.js'
 import { seedFor } from './random.js'
@@ -49,9 +50,9 @@ export function dateAt(seed, slot) {
   const dayIndex = Math.floor(slot / slotsPerDay)
   const day = 1 + ((dayIndex % daysPerYear) + daysPerYear) % daysPerYear
   const period = names[slot - dayIndex * slotsPerDay]
-  const growingYear = Math.floor((dayIndex + 1 - seasons.spring.start) / daysPerYear)
   return {
     dayIndex, day, season: seasonForDay(day), period, hour: periods[period].hour,
-    plantSeed: seedFor(seed, growingYear), visualSeed: seedFor(seed ^ 0x334ef3, slot),
+    plantSeed: plantSeedFor(seed, growingYear(dayIndex)),
+    visualSeed: seedFor(seed ^ 0x334ef3, slot),
   }
 }

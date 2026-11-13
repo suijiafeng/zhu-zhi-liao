@@ -32,11 +32,11 @@ export function createWaterside(ctx, view) {
   const wildlife = createWildlife(scene)
   return (t, game) => {
     const mod = game?.mod
-    Object.assign(scene, game?.environment ?? view?.year?.(t) ?? homeEnvironment(t, view?.seed))
+    const environment = game?.environment ?? view?.year?.(t) ?? homeEnvironment(t, view?.seed)
+    Object.assign(scene, environment)
     scene.quiet = view?.quiet ?? (!!game && game.mode !== 'leisure')
     scene.titleScreen = !game
-    scene.weatherTick = game?.tick ?? (scene.skyProgress == null ? t * 60
-      : Math.floor(t / 8) * 480 + 120 + (scene.skyProgress - .5) * 152)
+    scene.weatherTick = game?.tick ?? environment.weatherTick ?? t * 60
     if (!game) view?.light?.(scene.darkness)
     if (!game && scene.quiet && scene.skyEvent === 'rainbow') scene.detailAlpha *= .25
     scene.sun = celestialPosition(scene)

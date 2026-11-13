@@ -13,6 +13,9 @@ export const seasonOrder = Object.keys(seasons)
 // 平年的第几天，从 1 开始。十二月和一月使用同一段冬季进度。
 export const daysPerYear = 365
 export const previewSeconds = 30
+export const previewYear = previewSeconds * seasonOrder.length
+// 快览零点是春日早八点，距春初凌晨四点已过四小时。
+const previewOffset = 4 * previewSeconds / 24
 export const nextSeason = season => seasonOrder[(seasonOrder.indexOf(season) + 1) % seasonOrder.length]
 
 export function seasonLength(season) {
@@ -22,6 +25,28 @@ export function seasonLength(season) {
 
 export function seasonForDay(day) {
   return seasonOrder.findLast(key => day >= seasons[key].start) ?? seasonOrder.at(-1)
+}
+
+export const growingYear = dayIndex => Math.floor((dayIndex + 1 - seasons.spring.start) / daysPerYear)
+
+export function previewClock(seconds) {
+  const elapsed = seconds + previewOffset
+  return { round: Math.floor(elapsed / previewYear), clock: elapsed % previewYear * 24 / previewSeconds }
+}
+
+// 快览的四季等长，年历里的四季天数不同。用连续日数保存进度，冬季跨过元旦。
+export function dayAtPreview(seconds) {
+  const { round, clock } = previewClock(seconds)
+  const season = seasonOrder[Math.floor(clock / 24)]
+  return round * daysPerYear + seasons[season].start - 1 + clock % 24 / 24 * seasonLength(season)
+}
+
+export function previewAtDay(dayIndex) {
+  const round = growingYear(dayIndex)
+  const day = dayIndex - round * daysPerYear + 1
+  const season = seasonForDay(day)
+  const progress = (day - seasons[season].start) / seasonLength(season)
+  return round * previewYear + (seasonOrder.indexOf(season) + progress) * previewSeconds - previewOffset
 }
 
 export function seasonAt(day, hour) {

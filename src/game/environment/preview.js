@@ -1,5 +1,11 @@
 import { seedFor } from './random.js'
+import { previewYear } from './seasons.js'
 import { isSevereWeather } from './weather.js'
+
+// 编排和开场时刻分别抽取，整段快览里的每一刻都有同样的机会。
+export function previewStartSeconds(seed) {
+  return seedFor(seed, 1) / 2 ** 32 * previewYear
+}
 
 const distantStorm = [33, 34.5, { skyEvent: 'distantStorm' }]
 
@@ -57,10 +63,20 @@ function select(code) {
   return selected
 }
 
-export function previewFor(seed, round) {
+function previewCode(seed, round) {
   // 默认从雨后彩虹开始，随机开场时所有组合都可作为起点。
   const origin = seed ? seedFor(seed, 0) % previewCount : 0
-  const code = (origin + round * stride) % previewCount
+  // 春初的积雪会回看上一年的天气。
+  return ((origin + round * stride) % previewCount + previewCount) % previewCount
+}
+
+export function plantSeedFor(seed, round) {
+  const code = previewCode(seed, round)
+  return code ? seedFor(1734, code) : 1734
+}
+
+export function previewFor(seed, round) {
+  const code = previewCode(seed, round)
   const {
     morning, spring, springNight, summer, summerNight, autumn, autumnNight, winter, winterNight,
     water: [calm, rough],
@@ -75,6 +91,7 @@ export function previewFor(seed, round) {
     const water = isSevereWeather(id) || id === 'wind' ? rough : calm
     return [start, id, id === 'fog' ? 'lake' : water]
   })
+  const snowy = winter[0] === 'snow'
   const highlights = [
     [3.3, 6.2, morning[2]],
     [6.2, 9.2, { waterside: 'petalEddy', life: 'ducks' }],
@@ -87,16 +104,17 @@ export function previewFor(seed, round) {
     summer[4],
     summer[2] === 'rain' ? [40, 43, { waterside: 'lotusDrops', life: 'frog' }] : [40, 42, { life: 'bat' }],
     [43, 46, { skyEvent: summerNight[2] }],
-    [48, 51.5, { skyEvent: 'steamFog' }],
-    [52, 55, { waterside: 'reedTufts', life: 'geese' }],
+    [48, 50.2, { skyEvent: 'steamFog' }],
+    [50.2, 53.55, { life: 'ducks' }],
+    [53.55, 56, { waterside: 'reedTufts', life: 'geese' }],
     [60.3, 63.5, { skyEvent: 'fieryClouds' }],
-    [74, 76.5, { waterside: 'sunlitSnow', life: 'sparrow' }],
-    [77, 79, { waterside: 'icicles' }],
+    [74, 76.5, { waterside: snowy ? 'sunlitSnow' : null, life: 'sparrow' }],
+    [77, 79, { waterside: snowy ? 'icicles' : 'shoreIce' }],
     [80, 86, { waterside: winter[3] }],
     [89, 93.5, { waterside: 'shoreIce' }],
   ]
   return {
-    fronts, highlights, moons: [previousMoon, springNight[1], summerNight[1], autumnNight, winterNight],
-    plantSeed: code ? seedFor(1734, code) : 1734,
+    fronts, highlights, snowy, moons: [previousMoon, springNight[1], summerNight[1], autumnNight, winterNight],
+    plantSeed: plantSeedFor(seed, round),
   }
 }

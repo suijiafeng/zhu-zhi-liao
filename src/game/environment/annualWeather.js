@@ -12,7 +12,7 @@ import { isSevereWeather, weatherAt, weatherTypes } from './weather.js'
 // 各种合法天气均有机会，抽取只用观景自己的种子。
 function forecast(date) {
   const { season, day, dayIndex, plantSeed } = date
-  const annual = seedFor(plantSeed, seasonOrder.indexOf(season)) / 2 ** 32
+  const annual = seedFor(plantSeed ^ 0x7213, seasonOrder.indexOf(season)) / 2 ** 32
   const front = seedFor(plantSeed, Math.floor(dayIndex / 3)) / 2 ** 32
   const wet = (annual - .5) * 1.65 + (front - .5) * 2.4 + (day >= 162 && day < 190 ? .7 : 0)
   const choices = []
@@ -26,7 +26,7 @@ function forecast(date) {
   // 大多数时候沿着同一条水道，偶尔受天气影响改变流速。
   const waterSeed = seedFor(plantSeed ^ 0x430b, dayIndex)
   const waterId = waters[waterSeed % waters.length]
-  return { ...date, weather, waterId }
+  return { ...date, weather, waterId, visualSeed: seedFor(date.visualSeed, 1) }
 }
 
 // 只留当前窗口附近的预报。积雪按过去两天的降雪和融雪推算，任意时刻进入都能接上。
