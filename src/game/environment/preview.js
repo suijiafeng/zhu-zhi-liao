@@ -1,8 +1,10 @@
 import { seedFor } from './random.js'
 import { isSevereWeather } from './weather.js'
 
+const distantStorm = [33, 34.5, { skyEvent: 'distantStorm' }]
+
 // 每组只放能前后衔接的片段。夜空与当晚的云量、月相一起选，避免朔夜出现月晕。
-const parts = Object.entries({
+const variants = {
   morning: [
     ['rain', 'clear', { skyEvent: 'rainbow', waterside: 'eaveDrips', life: 'butterfly' }],
     ['fog', 'clear', { skyEvent: 'goldenMist', life: 'egret' }],
@@ -20,10 +22,10 @@ const parts = Object.entries({
     ['cloudy', 'full', 'moonHalo'],
   ],
   summer: [
-    ['storm', 'thunderstorm', 'rain', 'dragonfly'],
-    ['hail', 'storm', 'rain', 'koi'],
-    ['rain', 'rain', 'cloudy', 'egret'],
-    ['cloudy', 'clear', 'clear', 'dragonfly'],
+    ['storm', 'thunderstorm', 'rain', 'dragonfly', distantStorm],
+    ['hail', 'storm', 'rain', 'koi', distantStorm],
+    ['rain', 'rain', 'cloudy', 'egret', [34, 37.5, { waterside: 'lotusDrops', life: 'frog' }]],
+    ['cloudy', 'clear', 'clear', 'dragonfly', [36.5, 39.5, { skyEvent: 'fieryClouds' }]],
   ],
   summerNight: [
     ['clear', 'new', 'meteorShower'],
@@ -39,9 +41,10 @@ const parts = Object.entries({
   ],
   winterNight: ['crescent', 'full', 'waningGibbous'],
   water: [['lake', 'river'], ['stream', 'sea']],
-})
+}
 
 // 每一组是一位。步长在每位上各加一，与总数互质，整轮走完才重复。
+const parts = Object.entries(variants)
 export const previewCount = parts.reduce((n, [, options]) => n * options.length, 1)
 const stride = parts.reduceRight((n, [, options]) => n * options.length + 1, 0)
 
@@ -57,16 +60,22 @@ function select(code) {
 export function previewFor(seed, round) {
   // 第一个组合保留最初的彩虹开场。随机进入时从其余三种春晨之一开始。
   let origin = seed ? seedFor(seed, 0) % previewCount : 0
-  if (seed && origin % parts[0][1].length === 0) origin++
+  if (seed && origin % variants.morning.length === 0) origin++
   const code = (origin + round * stride) % previewCount
-  const { morning, spring, springNight, summer, summerNight, autumn, autumnNight, winter, winterNight, water } = select(code)
+  const {
+    morning, spring, springNight, summer, summerNight, autumn, autumnNight, winter, winterNight,
+    water: [calm, rough],
+  } = select(code)
   const previousMoon = !seed && !round ? winterNight : select((code + previewCount - stride) % previewCount).winterNight
   const fronts = [
     [0, 'fog'], [1.8, morning[0]], [3.6, morning[1]], [8, spring[0]], [12, 'clear'], [18, springNight[0]], [22, 'clear'],
     [24, 'clear'], [33, 'cloudy'], [35, summer[0]], [37.5, summer[1]], [40, summer[2]], [43, summerNight[0]],
     [48, 'fog'], [52, 'clear'], [56, autumn], [61, 'clear'], [69, 'cloudy'],
     [72, 'clear'], [77, 'cloudy'], [80, winter[0]], [83, winter[1]], [85, winter[2]], [87, 'clear'], [94, 'fog'],
-  ].map(([start, id]) => [start, id, id === 'fog' ? 'lake' : isSevereWeather(id) || id === 'wind' ? water[1] : water[0]])
+  ].map(([start, id]) => {
+    const water = isSevereWeather(id) || id === 'wind' ? rough : calm
+    return [start, id, id === 'fog' ? 'lake' : water]
+  })
   const highlights = [
     [3.3, 6.2, morning[2]],
     [6.2, 9.2, { waterside: 'petalEddy', life: 'ducks' }],
@@ -76,7 +85,7 @@ export function previewFor(seed, round) {
     [26, 28.4, { waterside: 'lotusDrops', life: 'ducks' }],
     [28.4, 30.8, { waterside: 'lotusDrops', life: summer[3] }],
     [31, 32.8, { skyEvent: 'heatHaze', life: 'turtle' }],
-    [33, 34.5, { skyEvent: 'distantStorm' }],
+    summer[4],
     summer[2] === 'rain' ? [40, 43, { waterside: 'lotusDrops', life: 'frog' }] : [40, 42, { life: 'bat' }],
     [43, 46, { skyEvent: summerNight[2] }],
     [48, 51.5, { skyEvent: 'steamFog' }],
