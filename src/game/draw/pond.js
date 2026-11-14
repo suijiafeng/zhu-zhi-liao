@@ -51,13 +51,20 @@ function seedHead(c, wilt) {
   }
 }
 
-function lotus(c, x, y, size, t, breeze, colors, { growth, bloom, fruit, wilt, drop, remains }) {
+function lotus(c, x, y, size, t, breeze, colors, { growth, bloom, fruit, wilt, drop, remains }, perch) {
   if (growth * remains < .02) return
   c.save()
   c.translate(x, y)
   c.scale(size, size)
   const bend = (breeze * 17 + 2 * Math.sin(t + x) - 29 * wilt) * growth * remains
   const rise = 82 * growth * remains * (1 - .48 * wilt)
+  if (perch && drop < .1) {
+    // 蜻蜓和莲蓬共用这根随风弯曲的花梗。花瓣未落时停得稍高。
+    const height = 52 * growth * (1 - fruit) + 31 * fruit
+    const tilt = bend * .011 - (.24 + .95 * wilt) * fruit
+    perch.x = x + size * (bend + height * Math.sin(tilt))
+    perch.y = y - size * (rise + height * Math.cos(tilt))
+  }
   oval(c, 0, 1, 12 * growth * remains, 2, '#07374177')
   c.beginPath()
   c.moveTo(0, 0)
@@ -191,7 +198,7 @@ function pond(ctx, scene, t, wind, scale, plants) {
     wetPad(ctx, pad, -417 + 3 * Math.sin(t + 3), -101 - 18 * beads,
       24 + 39 * beads, Math.sin(t + 3) * .06, colors, t, beads)
   }
-  lotus(ctx, -289, -52, .68, t, wind(w - 289 * scale), colors, plants.farLotus)
+  lotus(ctx, -289, -52, .68, t, wind(w - 289 * scale), colors, plants.farLotus, scene.perch)
   lotus(ctx, -106, -60, 1.15, t, air, colors, plants.nearLotus)
   for (let i = 0; i < 8; i++) {
     const x = -i * 44 + air * 6
@@ -204,6 +211,7 @@ function pond(ctx, scene, t, wind, scale, plants) {
 
 export function drawPond(ctx, scene, t, wind) {
   const scale = pondScale(scene)
+  scene.perch = scene.titleScreen && scene.life === 'dragonfly' ? { scale } : null
   ctx.save()
   ctx.lineJoin = ctx.lineCap = 'round'
   ctx.translate(scene.w, scene.h)

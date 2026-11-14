@@ -1,12 +1,14 @@
 import { ease } from '../../environment/time.js'
 import { airFade, depthScale, waterDepth } from '../perspective.js'
+import { peachPosition } from '../village.js'
 import { oval, fill, stroke, line, lerp, eye, splash } from '../ink.js'
 
 // 先计算停落位置，码头上的猫可以追踪蝴蝶，最后才在它前面画翅膀。
 export function traceInsect(s, t, state) {
   const { dock, motion, w, shore } = s
   const butterfly = s.life === 'butterfly'
-  const u = (t + 2.8) % 13
+  const progress = s.titleScreen ? s.lifeProgress : null
+  const u = progress == null ? (t + 2.8) % 13 : 1.2 + progress * 9.1
   let x, y, depth, scale
   if (butterfly) {
     const { x: catX, y: catY, size } = dock.cat
@@ -17,8 +19,16 @@ export function traceInsect(s, t, state) {
     const drift = (1 - visit) * scale
     x = lerp(w * .21, catX + 74 * size, visit) + drift * 115 * Math.cos(2.45 * t)
     y = lerp(shore - 144, catY - 74 * size, visit) + drift * 83 * Math.sin(t * 3.7) + scale * 10 * Math.cos(t * 7.6)
+    if (progress != null) {
+      const tree = peachPosition(s)
+      const out = ease(progress / .43)
+      x = lerp(tree.x - 65 * tree.size, x, out)
+      y = lerp(tree.y - 146 * tree.size, y, out) - 42 * Math.sin(out * Math.PI)
+      depth *= .15 + .85 * out
+      scale = .43 * depthScale(s, depth)
+    }
   } else {
-    const phase = (t + 1.6) % 6
+    const phase = progress == null ? (t + 1.6) % 6 : .4 + progress * 5.5
     const down = ease((phase - 1) / 1.8) * (1 - ease((phase - 2.8) / .6))
     const waterline = shore + dock.water * (.31 + .07 * Math.sin(.83 * t))
     depth = waterDepth(s, waterline)
@@ -38,6 +48,18 @@ export function traceInsect(s, t, state) {
   const circling = !butterfly && motion.tipX != null && !motion.flying ? motion.steady : 0
   state.approach = lerp(state.approach, Math.max(resting, circling), 1 - Math.exp(-state.dt * 4))
   state.rest = lerp(state.rest ?? 0, resting, 1 - Math.exp(-state.dt * 6))
+  // 同一只蜻蜓先在对岸的竿尖稍停，再贴水飞到近岸花梗。老人提竿时它也跟着飞起。
+  if (progress != null && !butterfly) {
+    const rod = s.fishing
+    state.rest = rod ? rod.cast * (1 - rod.lift) * ease(progress / .12) * ease((.38 - progress) / .14) : 0
+    if (state.rest) {
+      depth = lerp(depth, .13, state.rest)
+      scale = .38 * depthScale(s, depth)
+      x = lerp(x, rod.x + rod.tipX * rod.size, state.rest)
+      y = lerp(y, rod.y + rod.tipY * rod.size - 8 * scale, state.rest)
+        - 31 * rod.size * Math.sin(state.rest * Math.PI)
+    }
+  }
   if (motion.tipX != null) {
     const orbit = 1 - state.rest
     const close = .57 * depthScale(s, 1)
@@ -87,11 +109,19 @@ export function butterfly(c, s, t, state) {
 
 export function dragonfly(c, s, t, state) {
   if (state.ring) splash(c, state.ring.x, state.ring.y, state.dip, .74 * state.ring.scale)
-  c.translate(state.x, state.y)
-  c.scale(state.scale, state.scale)
+  const perch = s.perch
+  const land = perch?.x == null ? 0 : ease((s.lifeProgress - .55) / .2)
+  const depart = land && ease((s.lifeProgress - .89) / .11)
+  const k = land ? lerp(state.scale, .45 * perch.scale, land) : state.scale
+  if (land) {
+    const x = lerp(state.x, s.w + perch.x * perch.scale, land)
+    const y = lerp(state.y, s.h + perch.y * perch.scale - 8 * k, land)
+    c.translate(lerp(x, s.w + 20 * k, depart), y - (Math.sin(land * Math.PI) + depart) * 78 * perch.scale)
+  } else c.translate(state.x, state.y)
+  c.scale(k, k)
   c.globalAlpha *= state.alpha
-  const hovering = 1 - state.rest
-  c.rotate(-.34 + hovering * .16 * Math.sin(t * 3.8))
+  const hovering = (1 - state.rest) * (1 - land + depart)
+  c.rotate(-.34 + hovering * .16 * Math.sin(t * 3.8) - land * .95)
   for (const side of [-1, 1]) {
     for (const i of [0, 1]) {
       c.save()
