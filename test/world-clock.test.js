@@ -32,29 +32,35 @@ function storage(t, seconds, seed = 175) {
   return () => JSON.parse(data)
 }
 
-test('the two-minute preview and daily calendar share dates and growing years', () => {
-  for (const time of [0, 24.99, 25, 55, 85, 101, 114.99, 115, 368]) {
+test('the five-minute preview and daily calendar share dates and growing years', () => {
+  for (const time of [0, 62.49, 62.5, 137.5, 212.5, 252.5, 287.49, 287.5, 920]) {
     close(previewAtDay(dayAtPreview(time)), time)
     const year = createYear(time, 175)
     for (const n of [0, 1, 7]) {
-      const preview = homeEnvironment(time + n * 120, 175)
+      const preview = homeEnvironment(time + n * 300, 175)
       const scene = year(time + n * 365 * 24)
       assert.equal(scene.season, preview.season)
       assert.equal(scene.plantSeed, preview.plantSeed)
+      assert.equal(scene.worldSeed, preview.worldSeed)
+      assert.equal(scene.yearIndex, preview.yearIndex)
+      close(scene.worldDay, preview.worldDay)
     }
   }
 })
 
 test('reopening after six hours grows the same kitten, a full day brings the next year', t => {
-  const saved = storage(t, 34)
-  const cats = scene => dockCats({ ...scene, titleScreen: true })
+  const saved = storage(t, 85)
+  const kitten = scene => dockCats({ ...scene, titleScreen: true }).find(c => c.id === 'blaze')
   const summer = createWorldClock(true, 0, 0).at(0)
   const autumn = createWorldClock(true, 0, 6 * hour).at(0)
   assert.equal(autumn.season, 'autumn')
   assert.equal(autumn.plantSeed, summer.plantSeed)
-  assert.ok(cats(autumn).find(c => c.id === 'blaze').size > cats(summer).find(c => c.id === 'blaze').size)
+  assert.equal(kitten(autumn).key, kitten(summer).key)
+  assert.ok(kitten(autumn).size > kitten(summer).size)
   const next = createWorldClock(true, 0, 24 * hour).at(0)
-  close(saved().day, dayAtPreview(34) + 365)
+  close(saved().day, dayAtPreview(85) + 365)
+  assert.equal(kitten(next).key, kitten(summer).key)
+  close(kitten(next).age, kitten(summer).age + 1)
   close(next.hour, summer.hour)
   assert.equal(next.season, summer.season)
   assert.notEqual(next.plantSeed, summer.plantSeed)
@@ -62,13 +68,14 @@ test('reopening after six hours grows the same kitten, a full day brings the nex
 })
 
 test('the marked duckling grows, passes on the near side and stays in front across reopening', t => {
-  storage(t, 4)
+  storage(t, 12.5)
   const frame = time => ({ ...homeEnvironment(time, 175), titleScreen: true })
-  const [spring, summer, turn, autumn] = [4, 29, 58.6, 60.9].map(time => {
+  const [spring, summer, turn, autumn] = [12.5, 72.5, 146.5, 152.25].map(time => {
     const scene = frame(time)
     assert.equal(scene.life, 'ducks')
     assert.equal(scene.boat, null)
     assert.equal(scene.shelter, 0)
+    assert.ok(scene.lifeProgress > 0 && scene.lifeProgress < 1)
     return duckFamily(scene)
   })
   assert.ok(spring.gap < summer.gap && summer.gap < -80)
@@ -77,6 +84,10 @@ test('the marked duckling grows, passes on the near side and stays in front acro
   assert.ok(autumn.gap > 0 && autumn.passing === 0)
   const later = createWorldClock(true, 0, 12 * hour).at(0)
   assert.ok(duckFamily({ ...later, titleScreen: true }).gap > 0)
+  const returnVisit = createWorldClock(true, 0, 4 * 24 * hour).at(0)
+  const aged = duckFamily({ ...returnVisit, titleScreen: true })
+  assert.equal(aged.members[2].key, spring.members[2].key)
+  assert.ok(spring.members[0].look > 0 && aged.members[2].look > 0)
   const ducks = wildlife.find(item => item.id === 'ducks')
   const calm = { ...later, waterTemperature: 17, waterId: 'lake', weather: 'clear', windStrength: .1, rain: 0 }
   assert.ok(ducks.when(calm))
@@ -85,17 +96,17 @@ test('the marked duckling grows, passes on the near side and stays in front acro
 })
 
 test('pagehide and visibility changes count each absence once, including the year boundary', t => {
-  const saved = storage(t, 108)
+  const saved = storage(t, 270)
   const world = createWorldClock(true, 3, 0)
   world.stop(5, 2000)
   world.stop(5, hour)
   assert.equal(world.resume(5, 6 * hour + 2000), true)
   assert.equal(world.resume(5, 7 * hour + 2000), false)
   assert.equal(world.at(5).season, 'spring')
-  close(saved().day, dayAtPreview(110) + 365 / 4)
+  close(saved().day, dayAtPreview(272) + 365 / 4)
   const next = createWorldClock(true, 0, hour)
   assert.equal(next.at(0).plantSeed, world.at(5).plantSeed)
-  close(saved().day, dayAtPreview(110) + 365 / 4)
+  close(saved().day, dayAtPreview(272) + 365 / 4)
 })
 
 test('daily viewing, background time and the return to preview use distinct rates', t => {
@@ -106,10 +117,12 @@ test('daily viewing, background time and the return to preview use distinct rate
   world.resume(36, 24_000 + 24 * hour)
   const scene = world.at(36)
   assert.deepEqual(scene, createYear(20, 175)(20 + 24 + 365 * 24))
+  close(scene.worldDay, saved().day)
   world.stop(36, 24_000 + 24 * hour)
   const menu = createWorldClock(true, 36, 24_000 + 24 * hour)
   assert.equal(menu.at(36).plantSeed, scene.plantSeed)
-  menu.stop(156, 144_000 + 24 * hour)
+  close(menu.at(36).worldDay, scene.worldDay)
+  menu.stop(336, 324_000 + 24 * hour)
   close(saved().day, dayAtPreview(20) + 1 + 2 * 365)
 })
 

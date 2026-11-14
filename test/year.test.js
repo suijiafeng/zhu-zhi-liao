@@ -83,18 +83,24 @@ test('seeded wind blows both ways and a gust reinforces the prevailing direction
   assert.deepEqual(directions, new Set([-1, 1]))
 })
 
-test('the dock family grows, leaves for winter and returns next spring', () => {
+test('the dock family shelters together, grows across winters and leaves the boards to a new family', () => {
   const cats = time => dockCats({ ...homeEnvironment(time), titleScreen: true })
   const cast = time => cats(time).map(cat => cat.id)
   assert.deepEqual(cast(0), ['ginger'])
-  assert.deepEqual(cast(20), ['silver', 'ginger'])
-  assert.deepEqual(cast(32), ['silver', 'ginger', 'blaze'])
-  assert.deepEqual(cast(42), [])
-  assert.deepEqual(cast(50), cast(32))
-  assert.deepEqual(cast(78), ['blaze'])
-  assert.ok(cats(78)[0].round === 1 && cats(78)[0].size > cats(32)[2].size)
-  assert.deepEqual(cast(94), [])
-  assert.deepEqual(cast(120), cast(0))
+  assert.deepEqual(cast(50), ['silver', 'ginger'])
+  assert.deepEqual(cast(85), ['silver', 'ginger', 'blaze'])
+  assert.deepEqual(cast(105), [])
+  for (const time of [125, 195, 265, 300]) {
+    assert.deepEqual(cast(time), cast(85))
+    assert.equal(cats(time)[2].key, cats(85)[2].key)
+    assert.ok(cats(time)[2].size > cats(85)[2].size)
+  }
+  assert.deepEqual(cast(12 * 300), ['ginger', 'blaze'])
+  assert.deepEqual(cast(14 * 300), ['blaze'])
+  assert.equal(cats(14 * 300)[0].round, 1)
+  assert.deepEqual(cast(15 * 300), [])
+  assert.deepEqual(cast(16 * 300 + 50), cast(0))
+  assert.notEqual(cats(16 * 300 + 50)[0].key, cats(0)[0].key)
 })
 
 test('pond plants sprout separately and can disappear before winter', () => {

@@ -85,7 +85,7 @@ export function previewFor(seed, round) {
   const fronts = [
     [0, 'fog'], [1.8, morning[0]], [3.6, morning[1]], [8, spring[0]], [12, 'clear'], [18, springNight[0]], [22, 'clear'],
     [24, 'clear'], [33, 'cloudy'], [35, summer[0]], [37.5, summer[1]], [40, summer[2]], [43, summerNight[0]],
-    [48, 'fog'], [52, 'clear'], [56, autumn], [61, 'clear'], [69, 'cloudy'],
+    [48, 'fog'], [52, 'clear'], [56, autumn], [58.3, 'clear'], [69, 'cloudy'],
     [72, 'clear'], [77, 'cloudy'], [80, winter[0]], [83, winter[1]], [85, winter[2]], [87, 'clear'], [94, 'fog'],
   ].map(([start, id]) => {
     const water = isSevereWeather(id) || id === 'wind' ? rough : calm
@@ -93,28 +93,34 @@ export function previewFor(seed, round) {
   })
   const snowy = winter[0] === 'snow'
   const highlights = [
-    [3.3, 6.2, morning[2]],
-    [6.2, 9.2, { waterside: 'petalEddy', life: 'ducks' }],
-    [9.2, 11.8, spring[1]],
-    [12, 14, spring[2]],
+    [3, 5.8, morning[2]],
+    [5.8, 11.2, { waterside: 'petalEddy', life: 'ducks' }],
+    [11.2, 14, spring[1]],
+    [14, 17.6, spring[2]],
     [18, 20.5, { skyEvent: springNight[2] }],
-    [26, 28.4, { waterside: 'lotusDrops', life: 'ducks' }],
-    [28.4, 30.8, { waterside: 'lotusDrops', life: summer[3] }],
-    [31, 32.8, { skyEvent: 'heatHaze', life: 'turtle' }],
+    [25, 29.7, { waterside: 'lotusDrops', life: 'ducks' }],
+    [29.7, 33, { skyEvent: 'heatHaze', life: summer[1] === 'clear' ? 'turtle' : summer[3] }],
     summer[4],
     summer[2] === 'rain' ? [40, 43, { waterside: 'lotusDrops', life: 'frog' }] : [40, 42, { life: 'bat' }],
     [43, 46, { skyEvent: summerNight[2] }],
-    [48, 50.2, { skyEvent: 'steamFog' }],
-    [50.2, 53.55, { life: 'ducks' }],
-    [53.55, 56, { waterside: 'reedTufts', life: 'geese' }],
+    [48, 49.7, { skyEvent: 'steamFog' }],
+    [49.7, 55.6, { life: 'ducks' }],
+    [55.6, 59.7, { waterside: 'reedTufts', life: 'geese', changeLead: autumn === 'wind' }],
     [60.3, 63.5, { skyEvent: 'fieryClouds' }],
     [74, 76.5, { waterside: snowy ? 'sunlitSnow' : null, life: 'sparrow' }],
     [77, 79, { waterside: snowy ? 'icicles' : 'shoreIce' }],
     [80, 86, { waterside: winter[3] }],
     [89, 93.5, { waterside: 'shoreIce' }],
   ]
+  // 从清晨四点起算。阵雨前留够收竿的时间，秋风很大的那天让石头空着。
+  const fishing = [
+    { start: 1.65, end: 18.15 },
+    { start: 1.6, end: isSevereWeather(summer[0]) ? 8.75 : 16.2 },
+    autumn === 'wind' ? null : { start: 2.35, end: 17.5 },
+    snowy ? null : { start: 3.4, end: 11.8 },
+  ]
   return {
-    fronts, highlights, snowy, moons: [previousMoon, springNight[1], summerNight[1], autumnNight, winterNight],
+    fronts, highlights, fishing, snowy, moons: [previousMoon, springNight[1], summerNight[1], autumnNight, winterNight],
     plantSeed: plantSeedFor(seed, round),
   }
 }

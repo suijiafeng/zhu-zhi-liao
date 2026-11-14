@@ -12,7 +12,7 @@ export const seasonOrder = Object.keys(seasons)
 
 // 平年的第几天，从 1 开始。十二月和一月使用同一段冬季进度。
 export const daysPerYear = 365
-export const previewSeconds = 30
+export const previewSeconds = 75
 export const previewYear = previewSeconds * seasonOrder.length
 // 快览零点是春日早八点，距春初凌晨四点已过四小时。
 const previewOffset = 4 * previewSeconds / 24

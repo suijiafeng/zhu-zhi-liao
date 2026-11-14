@@ -12,14 +12,14 @@ import { stepGame } from '../src/game/simulation.js'
 import { stepScoring } from '../src/game/scoring.js'
 import { MODS } from '../src/game/scenarios.js'
 
-test('home keeps a continuous two-minute cycle across all four seasons', () => {
-  const phases = [0, 30, 60, 90, 120].map(t => homeEnvironment(t))
+test('home keeps a continuous five-minute cycle across all four seasons', () => {
+  const phases = [0, 75, 150, 225, 300].map(t => homeEnvironment(t))
   assert.deepEqual(phases.map(p => p.season), ['spring', 'summer', 'autumn', 'winter', 'spring'])
   assert.equal(phases[4].hour, phases[0].hour)
   assert.notEqual(phases[4].skyEvent, phases[0].skyEvent)
   assert.notEqual(phases[4].plantSeed, phases[0].plantSeed)
   let last = phases[0]
-  for (let tick = 1; tick <= 3600; tick++) {
+  for (let tick = 1; tick <= 300 * 30; tick++) {
     const scene = homeEnvironment(tick / 30)
     for (const field of ['darkness', 'rain', 'snow', 'hail', 'fog', 'windStrength', 'cloudCover', 'thunderstorm', 'blizzard']) {
       assert.ok(scene[field] >= 0 && scene[field] <= 1)
@@ -42,18 +42,18 @@ test('home keeps a continuous two-minute cycle across all four seasons', () => {
 })
 
 test('the summer storm reaches its lightning beat and winter snow turns into a blizzard', () => {
-  for (const [leaving, back] of [[36.91, 46.5], [96.91, 102.75]]) {
+  for (const [leaving, back] of [[92.2, 116.25], [242.2, 257]]) {
     const retreat = homeEnvironment(leaving)
     const returning = homeEnvironment(back)
     assert.ok(retreat.shelter > 0 && retreat.shelter < 1 && !retreat.returning)
     assert.ok(returning.shelter > 0 && returning.shelter < 1 && returning.returning)
   }
-  const summer = homeEnvironment(42)
+  const summer = homeEnvironment(106)
   assert.equal(summer.thunderstorm, 1)
-  assert.equal(thunderPhase(42 * 60), 0)
+  assert.equal(thunderPhase(summer.weatherTick), 0)
   assert.equal(thunderPhase(119), -1)
   assert.equal(thunderPhase(120 + 480), 0)
-  const winter = homeEnvironment(98.75)
+  const winter = homeEnvironment(246.875)
   assert.equal(winter.blizzard, 1)
   assert.equal(winter.waterside, 'bambooSnow')
 })

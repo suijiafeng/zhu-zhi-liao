@@ -1,5 +1,4 @@
 import { visualRand } from '../utils.js'
-import { ease } from './time.js'
 import { atmosphere } from './atmosphere.js'
 import { astronomy, moonOptions } from './astronomy.js'
 import { boatOptions } from './water.js'
@@ -63,23 +62,7 @@ export function withNature(scene, mod) {
   return sample(scene, mod, natureLayers).local
 }
 
-// 逐日观景和对局复用同一份候选表。每个时段抽取一次，期间只更新光照、避雨和淡入淡出。
+// 逐日观景和对局复用同一份候选表。保留选中来客的条件，供相邻时段判断能否停留。
 export function pickDetails(scene) {
-  const { picked } = sample(scene, {}, detailLayers)
-  const ids = Object.fromEntries(detailLayers.map(({ key }) => [key, picked[key].id]))
-  const { skyEvent, life, boat } = picked
-  return (light, weather, age, duration) => {
-    const alpha = ease(Math.min(age, duration - age) / (duration * .23))
-    const calm = (1 - weather.shelter) * alpha
-    const skyAlpha = alpha * (skyEvent.visibility?.(light) ?? 1)
-    const lifeAlpha = calm * (life.visibility?.(light) ?? 1)
-    return {
-      ...ids, detailAlpha: alpha, skyAlpha, skyAge: age,
-      // 短时段内也能看见衔泥、捕鱼等动作，云和河面始终沿用全局时钟。
-      skyProgress: age / duration,
-      rain: Math.max(weather.rain, (skyEvent.effects?.rain ?? 0) * skyAlpha),
-      life: lifeAlpha ? life.id : null, lifeAge: age + Math.max(0, (life.peak ?? 0) - duration / 2), lifeAlpha,
-      boat: calm ? boat.id : null, boatAge: age, boatAlpha: calm,
-    }
-  }
+  return sample(scene, {}, detailLayers)
 }

@@ -26,7 +26,7 @@ export function scenicOptions(season, period) {
 
 // 太阳时的十个窗口。分界落在两个代表时刻之间，以日出日落和午夜为界。
 const names = Object.keys(periods)
-const edges = [0, 4, 6, 8.6, 11, 13.25, 15.7, 18, 20, 22, 24]
+export const edges = [0, 4, 6, 8.6, 11, 13.25, 15.7, 18, 20, 22, 24]
 export const slotsPerDay = names.length
 
 export function sunlight(day, hour) {
