@@ -127,6 +127,11 @@ function turbulence() {
 }
 let noise
 
+function colorShift(a, b) {
+  return Math.max(Math.abs((a >> 16) - (b >> 16)),
+    Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)), Math.abs((a & 255) - (b & 255)))
+}
+
 // 把一团积云看成许多上升的气泡，求出朝向镜头的云面高度。
 // 每团云的光照在较小的网格里计算，漂移轨迹则按场景帧率更新。
 function cloudBank(seed, offset) {
@@ -137,6 +142,7 @@ function cloudBank(seed, offset) {
   const paint = layer.getContext('2d')
   if (!paint) return () => {}
   const pixels = paint.createImageData(width, height)
+  const light = new Uint8ClampedArray(width * height)
   const z = new Float32Array(width * height)
   const rand = (lo, hi) => visualRand(seed, lo, hi)
   const cells = []
@@ -149,8 +155,8 @@ function cloudBank(seed, offset) {
         radius: radius * rand(.12, .47), phase: rand(0, 6) })
     }
   }
-  let nextUpdate = 0
-  function billow(t, palette) {
+  let nextUpdate = 0, shadow = 0, bright = 0
+  function billow(t) {
     z.fill(0)
     for (const { cx, cy, radius, phase } of cells) {
       const p = phase + t * .32
@@ -168,10 +174,6 @@ function cloudBank(seed, offset) {
     const rgba = pixels.data
     rgba.fill(0)
     const mix = .5 + .5 * Math.sin(t * .24)
-    const shadow = parseInt(palette[4].slice(1), 16)
-    const bright = parseInt(palette[5].slice(1), 16)
-    const red = shadow >> 16, green = (shadow >> 8) & 255, blue = shadow & 255
-    const dr = (bright >> 16) - red, dg = ((bright >> 8) & 255) - green, db = (bright & 255) - blue
     for (let y = 4; y < height - 4; y++) {
       for (let x = 5; x < width - 5; x++) {
         const j = (y << 8) + (x & 255)
@@ -182,22 +184,40 @@ function cloudBank(seed, offset) {
         // 侧上方来光。沿光线取两点，云团互相遮挡处偏蓝，薄边透暖光。
         const rim = Math.sqrt(z[i + 3 - width * 3] || 0)
         const shade = Math.sqrt(z[i + 12 - width * 18] || 0)
-        const light = clamp(.48 + (depth - rim) * .092 - Math.max(0, shade - depth) * .016
-          + .024 * n + (86 - y) * .002 + noise[j + 891] * .009, 0, 1)
-        const k = (y * width + x) * 4
-        rgba[k] = red + dr * light
-        rgba[k + 1] = green + dg * light
-        rgba[k + 2] = blue + db * light
-        rgba[k + 3] = 253 * Math.min(1, (y - 4) / 9, depth * .14, Math.max(0, (161 - y + n) / 51))
+        const k = y * width + x
+        light[k] = 255 * (.48 + (depth - rim) * .092 - Math.max(0, shade - depth) * .016
+          + .024 * n + (86 - y) * .002 + noise[j + 891] * .009)
+        rgba[k * 4 + 3] = 253 * Math.min(1, (y - 4) / 9, depth * .14, Math.max(0, (161 - y + n) / 51))
       }
+    }
+  }
+  // 天光快速变化时只重着色，沿用上次计算的云形、受光和透明度。
+  function tint() {
+    const rgba = pixels.data
+    const red = shadow >> 16, green = (shadow >> 8) & 255, blue = shadow & 255
+    const dr = (bright >> 16) - red, dg = ((bright >> 8) & 255) - green, db = (bright & 255) - blue
+    for (let i = 0, k = 0; i < light.length; i++, k += 4) {
+      if (!rgba[k + 3]) continue
+      const amount = light[i] / 255
+      rgba[k] = red + dr * amount
+      rgba[k + 1] = green + dg * amount
+      rgba[k + 2] = blue + db * amount
     }
     paint.putImageData(pixels, 0, 0)
   }
   return (t, palette) => {
-    if (t >= nextUpdate || t < nextUpdate - .125) {
-      billow(t, palette)
+    const dark = parseInt(palette[4].slice(1), 16)
+    const lit = parseInt(palette[5].slice(1), 16)
+    const update = t >= nextUpdate || t < nextUpdate - .125
+    if (update) {
+      billow(t)
       // 两岸错开半拍计算光照，避免在同一帧同时更新两片云。
       nextUpdate = (Math.floor(t * 8 + offset) + 1 - offset) / 8
+    }
+    if (update || colorShift(shadow, dark) > 10 || colorShift(bright, lit) > 10) {
+      shadow = dark
+      bright = lit
+      tint()
     }
     return layer
   }

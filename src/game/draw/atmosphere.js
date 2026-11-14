@@ -5,9 +5,14 @@ import { thunderPhase } from '../environment/weather.js'
 const embers = ['#54366c', '#ea5d5c', '#ffa43b', '#ffe39c', '#8b385c', '#ffb04b']
 const thunderClouds = ['#1f2744', '#3d496a', '#8697aa', '#a8bac6', '#242943', '#929cb5']
 
+export function emberLight(scene) {
+  if (scene.skyEvent !== 'fieryClouds') return 0
+  return (scene.skyAlpha ?? scene.detailAlpha ?? 1) * (1 - (scene.thunderstorm ?? 0))
+}
+
 export function skyColors(palette, scene) {
-  if (scene.thunderstorm) return mixPalette(palette, thunderClouds, scene.thunderstorm * (1 - .55 * scene.darkness))
-  return scene.skyEvent === 'fieryClouds' ? mixPalette(palette, embers, scene.skyAlpha ?? scene.detailAlpha ?? 1) : palette
+  const sky = scene.thunderstorm ? mixPalette(palette, thunderClouds, scene.thunderstorm * (1 - .55 * scene.darkness)) : palette
+  return mixPalette(sky, embers, emberLight(scene))
 }
 
 export function stormColors(palette, scene) {

@@ -1,5 +1,6 @@
 import { visualRand } from '../utils.js'
 import { currents } from '../environment/water.js'
+import { emberLight } from './atmosphere.js'
 import { mixColor, mixPalette } from './color.js'
 
 // 远岸、河心、近水。雪天和深秋从天色里透出不同的底色。
@@ -193,8 +194,7 @@ export function drawRiver(ctx, scene, t, wind, clock) {
   const twilight = 4 * darkness * (1 - darkness)
   const day = mixPalette(daytime[season], daytime[nextSeason], seasonMix)
   const clear = mixPalette(day, midnight, darkness)
-  const warmth = scene.skyEvent === 'fieryClouds' ? scene.skyAlpha ?? scene.detailAlpha ?? 1 : 0
-  const sky = mixPalette(clear, hour < 12 ? sunrise : sunset, Math.max(twilight, warmth))
+  const sky = mixPalette(clear, hour < 12 ? sunrise : sunset, Math.max(twilight, emberLight(scene)))
   const colors = mixPalette(sky, mixPalette(overcastDay, overcastNight, darkness), cloudCover)
   const water = ctx.createLinearGradient(0, 0, 0, depth)
   water.addColorStop(0, colors[0])
