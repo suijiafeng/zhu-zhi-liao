@@ -45,7 +45,9 @@ export function duckFamily({ titleScreen, season, seasonProgress, plantSeed, wor
   const tail = switched > .5 ? 0 : 2
   const waits = brood || (year === 0 && season === 'spring') || year >= 4
   const behind = waits ? ease((lifeProgress - .16) / .23) * ease((.76 - lifeProgress) / .17) : 0
+  // 第四年黄绒从近水一侧超到妈妈前面，换位到一半时两条水道离得最远。
+  if (!brood) members[1].passing = 4 * switched * (1 - switched)
   members[tail].offset -= 60 * behind
-  members[leader].look = ease((behind - .78) / .22)
+  members[leader].look = ease((behind - .42) / .58)
   return { growth, gap, passing, members }
 }
