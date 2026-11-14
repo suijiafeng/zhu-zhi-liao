@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { GRIP_ANGLE, GRIP_LENGTH, KNOT } from '../game/grip.js'
+import { GRIP_ANGLE, GRIP_LENGTH, homeGrip, KNOT } from '../game/grip.js'
 import { clamp } from '../game/utils.js'
 
 export function useHomeToy() {
@@ -17,11 +17,7 @@ export function useHomeToy() {
     function resize() {
       const { clientWidth: w, clientHeight: h } = host
       if (!w || !h) return
-      const narrow = w / h < .85
-      const x = w * .5 - Math.min(w * .052, h * .038)
-      const y = h * (narrow ? .327 : .315)
-      const dx = (narrow ? w * .858 : w * .5 + h * .43) - x
-      const dy = h * (narrow ? .745 : .88) - y
+      const { narrow, x, y, dx, dy } = homeGrip(w, h)
       const tilt = Math.atan2(dx, dy) - GRIP_ANGLE
       const scale = Math.hypot(dx, dy) / GRIP_LENGTH
       // 仅镜像握竿原画，竹蝉、拟声字和触控都用屏幕坐标。
