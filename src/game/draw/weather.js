@@ -1,4 +1,5 @@
 import { visualRand } from '../utils.js'
+import { ease } from '../environment/time.js'
 import { mixColor } from './color.js'
 
 // 固定各层的粒子位置和速度，天气变化只调强弱，不影响计分和事件抽取。
@@ -169,15 +170,21 @@ function hailstones(ctx, { w, h, shore, dock, darkness, hail, windSpeed, quiet }
   }
 }
 
-function fireflies(ctx, { w, shore, darkness, rain, hail, windStrength, season, seasonMix, motion }, t) {
+function fireflies(ctx, scene, t) {
+  const { w, shore, darkness, rain, hail, windStrength, season, seasonMix, motion } = scene
   const summer = season === 'summer' ? 1 - seasonMix : season === 'spring' ? seasonMix : 0
-  const glow = summer * darkness * (1 - Math.max(rain, hail)) * (1 - windStrength ** 2)
+  const dated = scene.titleScreen && scene.plantSeed != null
+  const wet = Math.max(rain, hail)
+  const glow = summer * darkness * (1 - (dated ? ease(wet * 2) : wet)) * (1 - windStrength ** 2)
   if (glow < .01) return
   const gather = motion?.tipX == null ? 0 : motion.steady * (1 - motion.scare)
   for (let i = 0; i < 26; i++) {
-    const p = drops[i]
+    const p = drops[dated ? (i + scene.plantSeed) % drops.length : i]
+    const age = season === 'summer' ? scene.seasonProgress : 0
+    const active = dated ? ease((age - .22 * p.y) / .13) * ease((1 - age - .17 * p.x) / .16) : 1
+    if (!active) continue
     let x = p.x * w + 32 * Math.sin(t * p.speed + p.phase)
-    let y = shore - p.y * 145 + 14 * Math.cos(t * p.speed * 1.4 + p.phase)
+    let y = shore - active * p.y * 145 + 14 * Math.cos(t * p.speed * 1.4 + p.phase)
     if (gather && i < 8) {
       const angle = t * p.speed + i * 2.4
       const radius = 43 + p.y * 70
@@ -185,7 +192,7 @@ function fireflies(ctx, { w, shore, darkness, rain, hail, windStrength, season, 
       x += (motion.tipX + radius * Math.cos(angle) - x) * follow
       y += (motion.tipY + radius * Math.sin(angle) - y) * follow
     }
-    const pulse = glow * (.5 + .5 * Math.sin(t * 2.3 * p.speed + p.phase))
+    const pulse = glow * active * (.5 + .5 * Math.sin(t * 2.3 * p.speed + p.phase))
     ctx.fillStyle = '#ffef8c'
     for (const r of [10, 5, 2]) {
       ctx.globalAlpha = pulse * (2 / r) ** 1.5
