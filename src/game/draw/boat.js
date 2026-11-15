@@ -1,6 +1,7 @@
+import { boatPass, ferryAt } from '../environment/boatPass.js'
 import { mixColor } from './color.js'
 import { airFade, depthScale, waterDepth } from './perspective.js'
-import { fill, line, oval, stroke, tau } from './ink.js'
+import { fill, lerp, line, oval, stroke, tau } from './ink.js'
 
 // 乌篷的竹肋顺着弧顶向外弯，船头一侧露出半圆的舱口。
 function cabin(c, ink, rim, dark) {
@@ -33,13 +34,34 @@ function cabin(c, ink, rim, dark) {
   line(c, ink, 3, 42, -32, 67, -32)
 }
 
-function boatman(c, pull, lift, ink, rim, dark) {
+// 远侧的手从身后抬到斗笠旁，肘部停下后只摆前臂。另一只手留在桨柄上。
+function wave(c, shoulder, greeting, beat, coat, skin, ink, rim) {
+  const upper = 1.72 - 2.33 * greeting
+  const lower = lerp(2.95, -1.26 + .46 * Math.sin(beat * 3), greeting)
+  const elbowX = shoulder + 4 + 15 * Math.cos(upper)
+  const elbowY = -50 + 15 * Math.sin(upper)
+  const x = elbowX + 13 * Math.cos(lower), y = elbowY + 13 * Math.sin(lower)
+  c.save()
+  c.globalAlpha *= Math.min(1, greeting * 5)
+  oval(c, elbowX, -elbowY * .6, 8, 1.5, coat + '55')
+  oval(c, x + 3 * Math.cos(beat), -y * .6, 6, 1.5, skin + '65')
+  line(c, ink, 9, shoulder, -50, elbowX, elbowY, x, y)
+  line(c, coat, 6, shoulder, -50, elbowX, elbowY, x, y)
+  line(c, rim, 1.2, elbowX + 2, elbowY, x + 2, y)
+  c.translate(x, y)
+  c.rotate(lower)
+  oval(c, 3, 0, 5.8, 3.8, skin, 0, ink)
+  line(c, skin, 2.8, 2, 2, 4, 5)
+  c.restore()
+}
+
+function boatman(c, { pull, lift, ink, rim, dark, rest, greeting, beat, shoulder, crew }) {
   // 桨架在船尾。桨叶向后划水，回桨时抬出水面，手柄绕同一支点反向运动。
   const dx = -34 + pull * 16, dy = 32 - lift * 18
   const gripX = -94 - .63 * dx, gripY = -24 - .63 * dy
-  const shoulder = -67 - pull * 5
-  const coat = mixColor('#276384', '#243450', dark)
+  const coat = mixColor(crew?.successor ? '#367563' : '#276384', '#243450', dark)
   const skin = mixColor('#ffbe7e', '#da9560', dark)
+  if (greeting) wave(c, shoulder, greeting, beat, coat, skin, ink, rim)
   line(c, ink, 7, -78, -18, -70, -37, -60, -17)
   c.beginPath()
   c.moveTo(-81, -30)
@@ -49,10 +71,12 @@ function boatman(c, pull, lift, ink, rim, dark) {
   fill(c, coat, ink, 2)
   line(c, rim, 2, -77, -35, -61, -36)
   c.save()
-  c.translate(shoulder - 3, -61 + 2 * lift)
-  c.rotate(-.14 - .08 * pull)
+  c.translate(shoulder - 3 + 2 * rest, -61 + 2 * (lift - rest))
+  c.rotate(-.14 - .08 * pull + .15 * rest)
   oval(c, 0, 0, 7, 8, skin, 0, ink)
-  oval(c, 4, -1, 4, 7, ink)
+  oval(c, 4 - 8 * rest, -1, 4, 7, crew ? mixColor(ink, '#dedbc5', crew.grey) : ink)
+  if (crew?.grey) oval(c, -3 + 6 * rest, 7, 4 * crew.grey, 4.5 * crew.grey, '#ede6ca')
+  if (rest) oval(c, 3.5, 1, 1.1 * rest, 1.3 * rest, ink)
   c.beginPath()
   c.moveTo(-16, -2)
   c.lineTo(0, -13)
@@ -91,7 +115,7 @@ function lantern(c, t, wind, dark, ink) {
   oval(c, 0, 15, 4.6, 8, mixColor('#ff7f31', '#fff2a8', dark))
 }
 
-function wake(c, t, dark, pull) {
+function wake(c, t, dark, pull, shoulder) {
   oval(c, 0, 3, 91, 7, '#081a2b88')
   // 暗篷和灯火在水中被同一列波纹打碎。
   const alpha = c.globalAlpha
@@ -100,6 +124,11 @@ function wake(c, t, dark, pull) {
     const y = 5 + i * 2.9
     const x = (4 + i * .45) * wave
     if (i < 11) oval(c, x + 14, y, (i < 3 ? 79 : 53) + 6 * wave, 2, '#0a203746')
+    if (shoulder != null && i > 5) {
+      const hat = i >= 12
+      oval(c, shoulder - 2 + x * .6, y, hat ? 4.6 * (15 - i) : 9 + 3 * wave, 1.6,
+        hat ? '#d7973566' : '#173f5966')
+    }
     if (dark > 0) {
       c.globalAlpha = alpha * dark * (.8 - i * .042)
       oval(c, 90 + x, y, 9 + 5 * wave, 1.6, i % 3 ? '#ffb648' : '#ffed9a')
@@ -119,17 +148,14 @@ function wake(c, t, dark, pull) {
 
 export function drawBoat(c, scene, t) {
   if (!scene.boat || scene.boatAlpha === 0) return
-  const { w, h, shore, darkness: dark, boatAge: age = t, windSpeed = 0 } = scene
-  const maxScale = Math.min(1.08, w / 990, (h - shore) / 218)
-  const beat = age * tau / 2.6
-  const pull = Math.cos(beat)
-  const lift = Math.max(0, -Math.sin(beat))
-  // 首页从木桩旁起步。对局中连尾波一起驶出画面，才从上游再出现。
-  const margin = 215 * maxScale
-  const distance = Math.min(w * .036, 59) * (age - .09 * Math.sin(beat))
-  const x = (w * .32 + margin + distance) % (w + 2 * margin) - margin
+  const { darkness: dark, boatAge: age = t, windSpeed = 0 } = scene
+  const { x, y, maxScale, rest, greeting } = boatPass(scene, t)
   if (x < -135 * maxScale) return
-  const y = shore + (h - shore) * (.054 + .038 * Math.sin(Math.PI * x / w))
+  const crew = ferryAt(scene)
+  const beat = age * tau / 2.6
+  const pull = lerp(Math.cos(beat), -.56, rest)
+  const lift = lerp(Math.max(0, -Math.sin(beat)), 1, rest)
+  const shoulder = -67 - pull * 5
   const depth = waterDepth(scene, y)
   const scale = Math.min(maxScale, 2.7 * depthScale(scene, depth))
   const ink = mixColor('#24323b', '#090f21', dark)
@@ -139,7 +165,7 @@ export function drawBoat(c, scene, t) {
   c.lineCap = c.lineJoin = 'round'
   c.translate(x, y)
   c.scale(scale, scale)
-  wake(c, t, dark, pull)
+  wake(c, t, dark, pull, scene.boatProgress == null ? null : shoulder)
   c.translate(0, 1.3 * Math.sin(beat + .5))
   c.rotate(.012 * pull + .008 * Math.sin(t * 3.1))
   oval(c, 0, -18, 102, 6, '#975a35', 0, ink)
@@ -159,7 +185,14 @@ export function drawBoat(c, scene, t) {
   c.moveTo(-96, -15)
   c.quadraticCurveTo(-2, 4, 99, -18)
   stroke(c, '#df9465', 1.4)
-  boatman(c, pull, lift, ink, rim, dark)
+  if (crew) {
+    const patch = (crew.plank - 1) * 44
+    const plank = mixColor('#ebb777', '#995537', crew.faded)
+    const y = -8 - Math.abs(patch) * .05
+    line(c, mixColor(plank, '#382533', dark * .74), 5, patch - 14, y + patch * .025, patch + 14, y - patch * .025)
+    for (const side of [-1, 1]) oval(c, patch + side * 10, y - side * patch * .02, 1, 1, ink)
+  }
+  boatman(c, { pull, lift, ink, rim, dark, rest, greeting, beat, shoulder, crew })
   lantern(c, t, windSpeed, dark, ink)
   c.restore()
 }
