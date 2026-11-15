@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef } from 'react'
+import { captureLandscape, dissolveLandscape, LandscapeFrame } from './landscapeBlend.js'
 import { createWaterside } from '../game/draw/waterside.js'
 import { createWorldClock } from '../game/environment/worldClock.js'
 
@@ -6,6 +7,8 @@ const FRAME_MS = 1000 / 24
 
 export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && game.mode !== 'leisure', active = true }) {
   const layer = useRef(null)
+  const cover = useRef(null)
+  const sharedFrame = useContext(LandscapeFrame)
   const paint = useRef(null)
   const world = useRef(null)
   const time = useRef(0)
@@ -13,6 +16,7 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
 
   useLayoutEffect(() => {
     const canvas = layer.current
+    const overlay = cover.current
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
     const view = { top: 0, height: 1, quiet, air: air.current }
@@ -52,11 +56,16 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
       if (readyRef) readyRef.current = true
     }
     resize()
+    if (sharedFrame?.current) {
+      dissolveLandscape(overlay, sharedFrame.current)
+      sharedFrame.current = null
+    }
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null
     observer?.observe(canvas)
     if (fieldRef?.current) observer?.observe(fieldRef.current)
     window.addEventListener('resize', resize)
     return () => {
+      if (sharedFrame && paint.current) sharedFrame.current = captureLandscape(canvas, overlay)
       world.current?.stop(time.current)
       world.current = null
       observer?.disconnect()
@@ -64,7 +73,7 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [game, game?.environment, readyRef, fieldRef, quiet])
+  }, [game, game?.environment, readyRef, fieldRef, quiet, sharedFrame])
 
   useEffect(() => {
     if (!active) return
@@ -86,7 +95,11 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
     function sync() {
       if (document.hidden) return stop()
       cancelAnimationFrame(frame)
-      if (world.current?.resume(time.current)) paint.current?.(time.current)
+      if (world.current?.resume(time.current)) {
+        const previous = captureLandscape(layer.current, cover.current)
+        paint.current?.(time.current)
+        dissolveLandscape(cover.current, previous)
+      }
       if (motion.matches) return
       last = next = performance.now()
       frame = requestAnimationFrame(animate)
@@ -105,5 +118,8 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
     }
   }, [active, game])
 
-  return <canvas ref={layer} className="landscape-art" aria-hidden="true" />
+  return <>
+    <canvas ref={layer} className="landscape-art" aria-hidden="true" />
+    <div ref={cover} className="landscape-cover" aria-hidden="true" />
+  </>
 }

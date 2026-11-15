@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ModeSelect from './components/ModeSelect.jsx'
 import Game from './components/Game.jsx'
+import { LandscapeFrame } from './components/landscapeBlend.js'
 import { STORAGE } from './game/constants.js'
 import { readStamps } from './game/stamps.js'
 import { readBest, saveIfNewBest } from './game/progressStorage.js'
@@ -27,6 +28,7 @@ export default function App() {
   const [practiced, setPracticed] = useState(false)
   const [motionPermission, setMotionPermission] = useState('idle')
   const lastSceneRef = useRef(null)
+  const landscapeFrame = useRef(null)
   const motionRequestRef = useRef(null)
   if (!motionRequestRef.current) motionRequestRef.current = createMotionPermissionRequest(setMotionPermission)
 
@@ -62,6 +64,7 @@ export default function App() {
   const best = mode === 'endless' ? bestEndless : bestClassic
 
   return (
+    <LandscapeFrame.Provider value={landscapeFrame}>
     <div className="app-root">
       {screen === 'select' ? (
         <ModeSelect
@@ -92,5 +95,6 @@ export default function App() {
         />
       )}
     </div>
+    </LandscapeFrame.Provider>
   )
 }

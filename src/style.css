@@ -45,11 +45,21 @@ button:focus-visible, summary:focus-visible {
   background: linear-gradient(#7ddbee, #ffefc1 63%, #62bcaf);
 }
 .game-shell--night { background: linear-gradient(#03142c, #194986 60%, #162b2d); }
-.landscape-art, .ui-chrome, .playfield {
+.landscape-art, .landscape-cover, .ui-chrome, .playfield {
   position: absolute;
   inset: 0;
 }
-.landscape-art { width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.landscape-art, .landscape-cover { width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.landscape-cover canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: dissolve-landscape 1.25s ease-in-out both;
+}
+@keyframes dissolve-landscape { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .landscape-cover canvas { animation-duration: .18s; }
+}
 .playfield { top: var(--safe-top); bottom: var(--safe-bottom); }
 /* 横屏时握竿的手从下方入画，袖口延伸到屏幕底边。 */
 @media (min-aspect-ratio: 7/5) {
