@@ -9,7 +9,7 @@ const winter = s => s.season === 'winter'
 const quietWater = s => s.waterId === 'lake' || s.waterId === 'stream'
 const snowOnBank = s => winter(s) && (s.snowCover ?? 1) >= .15
 
-function peachStage(progress, plantSeed) {
+function peachDates(plantSeed) {
   let start = .16, end = .52
   if (plantSeed != null) {
     // 花期按整天切换，树冠、落花和时段内的水上花瓣共用同一段日期。
@@ -18,27 +18,42 @@ function peachStage(progress, plantSeed) {
     start = Math.floor(roll(13, 26)) / days
     end = Math.floor(roll(43, 54)) / days
   }
-  return progress < start ? 'buds' : progress < end ? 'bloom' : 'green'
+  return [start, end]
 }
 
 export function peachInBloom({ season, seasonProgress = .5, plantSeed }) {
-  return season === 'spring' && peachStage(seasonProgress, plantSeed) === 'bloom'
+  if (season !== 'spring') return false
+  const [start, end] = peachDates(plantSeed)
+  return seasonProgress >= start && seasonProgress < end
 }
 
-// 日期、积雪厚度都只在物候改变时更新岸景。跨季叠画的下一张取新季之初。
-export function bankStage(scene, season) {
+const autumnStages = [[.2, 'turning'], [.4, 'gold'], [.66, 'sparse'], [.87, 'bare']]
+
+// 在物候日期前后各留约两天。用日期算权重，切换观看速度和重开页面都能接着看。
+export function bankStages(scene, season) {
+  if (season === 'winter') {
+    const snow = ease(((scene.snowCover ?? 1) - .03) / .24)
+    return [['bare', 1 - snow], ['snow', snow]]
+  }
+  if (season === 'summer') return [['green', 1]]
+  const spring = season === 'spring'
   const p = season === scene.season ? scene.seasonProgress ?? .5 : 0
-  if (season === 'winter') return (scene.snowCover ?? 1) >= .15 ? 'snow' : 'bare'
-  if (season === 'spring') {
-    return peachStage(p, scene.plantSeed)
+  let stage = spring ? 'buds' : 'green'
+  let stages = autumnStages
+  if (spring) {
+    const [start, end] = peachDates(scene.plantSeed)
+    stages = [[start, 'bloom'], [end, 'green']]
   }
-  if (season === 'autumn') {
-    if (p >= .87) return 'bare'
-    if (p >= .66) return 'sparse'
-    if (p >= .4) return 'gold'
-    if (p >= .2) return 'turning'
+  const span = 2 / seasonLength(season)
+  for (const [date, next] of stages) {
+    if (p <= date - span) break
+    if (p < date + span) {
+      const mix = ease(.5 + (p - date) / (2 * span))
+      return [[stage, 1 - mix], [next, mix]]
+    }
+    stage = next
   }
-  return 'green'
+  return [[stage, 1]]
 }
 
 // 每片枫叶按自己的顺序变红、离枝。最后一批落叶在冬天来前漂走。
