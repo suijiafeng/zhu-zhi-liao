@@ -1,6 +1,7 @@
 import { clamp } from '../../utils.js'
 import { ease } from '../../environment/time.js'
 import { riverResident } from '../../environment/riverLife.js'
+import { frogVisit, turtleVisit } from '../../environment/pondVisits.js'
 import { mixColor } from '../color.js'
 import { tau, fill, eye, oval, lerp, line, splash } from '../ink.js'
 import { airFade, depthScale, pondScale, waterDepth } from '../perspective.js'
@@ -95,16 +96,20 @@ export function koi(c, s, t, state) {
   splashAt(state.alarm, .4)
 }
 
-function frogBody(c, s, t, crouch, peek) {
+function frogBody(c, s, t, { crouch, peek, kick = 0, puff = 0 }) {
   const green = mixColor('#84bc2d', '#36805b', s.darkness)
   const rim = '#164733'
   if (!peek) {
+    const stretch = Math.abs(kick)
+    c.rotate(.45 * kick)
     oval(c, 0, -10, 17, 11, green, 0, rim)
     for (const side of [-1, 1]) {
-      oval(c, side * 14, -7, 10, 7, green, side * .34, rim)
-      line(c, '#bad849', 3, side * 22, -4, side * 12, 0, side * 6, 1)
+      oval(c, side * 14, -7 + 7 * stretch, 10, 7, green, side * (.34 + stretch), rim)
+      line(c, '#bad849', 3, side * (22 - 6 * stretch), -4 + 7 * stretch,
+        side * 12, 17 * stretch, side * (6 + 10 * stretch), 1 + 21 * stretch)
+      if (puff > .01) oval(c, side * 15, -14, 8 * puff, 7 * puff, '#fff0a6', 0, '#779333')
     }
-    oval(c, 0, -8, 10, 6 + Math.sin(t * 6), '#f7edaa')
+    oval(c, 0, -8, 10 + 2 * puff, 6 + Math.sin(t * 6) + 2 * puff, '#f7edaa')
   }
   c.translate(0, peek ? -1 : -21 + 5 * crouch + Math.sin(3 * t))
   oval(c, 0, 0, 18, 9, green, 0, rim)
@@ -121,24 +126,28 @@ function frogBody(c, s, t, crouch, peek) {
   c.stroke()
 }
 
+function startledFrog({ stop, steady }, state) {
+  // 平稳甩动时留在水下，停转后探头，再跳回荷叶上。
+  const emerge = state.home ? 1.1 : 3
+  if (state.alarm > (state.home ? 10.9 : 18) || (steady > .55 && state.alarm > 5.5)) state.alarm = 0
+  if (state.alarm > 1.8 && state.alarm < emerge && steady > .15) state.alarm = 1.8
+  if (stop > 0 && state.alarm >= .46 && state.alarm < emerge) state.alarm = emerge
+  const age = state.alarm
+  const peek = age >= .46 && age < emerge + 1.8
+  const u = age < .46 ? age / .46 : 1 - ease((age - emerge - 1.8) / .5)
+  return { u, peek, crouch: u, hidden: peek && age < emerge, splashAge: age - .46,
+    bob: 5 * Math.sin(age * 22) * Math.exp(-4 * age) }
+}
+
 export function frog(c, s, t, state) {
   // 蛙栖的叶片与右岸荷塘使用同一缩放，首页收拢时一起让出按钮的位置。
   const k = pondScale(s)
   const resident = riverResident(s)
   const pad = resident?.pad ?? 0
   const x = s.w - (188 + pad * 54) * k, y = s.h - (69 - pad * 14) * k
-  // 平稳甩动时留在水下，停转后探头，再跳回荷叶上。
-  const { stop, steady } = s.motion
-  const emerge = state.home ? 1.1 : 3
-  if (state.alarm > (state.home ? 10.9 : 18) || (steady > .55 && state.alarm > 5.5)) state.alarm = 0
-  if (state.alarm > 1.8 && state.alarm < emerge && steady > .15) state.alarm = 1.8
-  if (stop > 0 && state.alarm >= .46 && state.alarm < emerge) state.alarm = emerge
-  // 先在叶边露出眼睛，跃上来歇一阵。临走时再跳回水里，末尾留下水纹。
-  const left = (s.lifeDuration ?? 0) - t
-  const age = resident ? (left < 1 ? 1 - left : emerge + .74 + t) : state.alarm
-  const peek = age >= .46 && age < emerge + 1.8
-  const u = age < .46 ? age / .46 : 1 - ease((age - emerge - 1.8) / .5)
-  const bob = 2 * Math.sin(2 * t) + 5 * Math.sin(age * 22) * Math.exp(-4 * age)
+  const pose = resident && s.lifeDuration ? frogVisit(t, s.lifeDuration) : startledFrog(s.motion, state)
+  const { u, sink = 0, hidden, splashAge } = pose
+  const bob = 2 * Math.sin(2 * t) + pose.bob
   c.translate(x, y)
   c.scale(k, k)
   oval(c, 0, bob + 4, 48, 13, '#124b3566')
@@ -146,20 +155,28 @@ export function frog(c, s, t, state) {
   for (let i = 0; i < 7; i++) {
     line(c, '#bdde626e', 1.4, 1, bob, 42 * Math.sin(i), bob + 12 * Math.cos(i))
   }
-  const visible = !peek || age >= emerge
   const reach = Math.min(124, (y - s.dock.base) / k + 16)
   const depth = waterDepth(s, y - reach * k * u)
   const size = (resident ? .57 + .23 * resident.grown : .8) * depthScale(s, depth) / depthScale(s, waterDepth(s, y))
   c.globalAlpha *= airFade(s, depth)
-  if (visible) {
+  if (!hidden) {
     c.save()
-    c.translate(-143 * u, lerp(bob, -reach, u) - 258 * u * (1 - u) - stop * 6)
+    const waterline = lerp(bob, -reach, u)
+    if (sink) {
+      c.beginPath()
+      c.rect(-240, -340, 480, 340 + waterline)
+      c.clip()
+    }
+    c.translate(-143 * u, waterline - 258 * u * (1 - u) - s.motion.stop * 6 + sink * size)
     c.scale(size, size)
-    frogBody(c, s, t, u, peek)
+    frogBody(c, s, t, pose)
     c.restore()
   }
-  splash(c, -143, -reach, age - .46, .83 * size)
-  if (peek && visible) oval(c, -143, -reach + 4 * size, 22 * size, 2.7 * size, '#e1fdcbad')
+  splash(c, -143, -reach, splashAge, .83 * size)
+  if ((pose.peek && !hidden) || sink > 0) {
+    const amount = sink ? ease((36 - sink) / 12) * ease(sink / 14) : 1
+    oval(c, -143, -reach + 3 * size, 22 * size * amount, 2.7 * size * amount, '#e1fdcbad')
+  }
 }
 
 export function turtle(c, s, t, state) {
@@ -181,30 +198,51 @@ export function turtle(c, s, t, state) {
   oval(c, 13, 1, 42, 1.5, '#ffffdc8a')
   const resident = riverResident(s)
   // 从背水的一侧爬上石头，伸颈晒背，最后缩头滑下。留出一小段空石和水纹。
-  const visit = resident ? s.lifeDuration : 0
-  const left = visit - t
-  const climb = visit ? 1 - ease(s.lifeProgress / .24) : 0
-  const dive = visit ? ease((1.38 - left) / .82) : state.home ? ease((t - 1.4) / .66) : 0
+  const visit = resident && s.lifeDuration ? turtleVisit(t, s.lifeDuration) : null
   const size = resident ? .61 + .39 * resident.grown : 1
-  if (climb > 0) {
-    c.translate(-65 * climb, 26 * climb)
-    c.rotate(-.4 * Math.sin(climb * Math.PI))
-    c.globalAlpha *= 1 - ease((climb - .66) / .34)
+  const { climb = 0, slide = 0, shift = 0, tuck = 0 } = visit ?? {}
+  let stretch = visit?.stretch
+  if (visit) {
+    // 甲壳由石沿后面升起，滑下时被水面一点点淹没，水花留在触水的位置。
+    splash(c, 60, 1, visit.splashAge, .56 * size)
+    const lip = ease(climb / .3)
+    c.beginPath()
+    c.moveTo(-110, 2)
+    c.lineTo(-55, 2)
+    c.quadraticCurveTo(-37, 2 - 31 * lip, 18, 2 - 26 * lip)
+    c.lineTo(54, 2)
+    c.lineTo(140, 2)
+    c.lineTo(140, -100)
+    c.lineTo(-110, -100)
+    c.clip()
+    c.translate(-46 * climb + 84 * slide * (1.35 - .35 * slide) + 5 * shift,
+      -24 + (26 + 34 * size) * climb + 20 * slide + (6 + 34 * size) * slide ** 2 - 2 * shift)
+    c.rotate(-.58 * ease(climb / .38) + .52 * Math.sin(Math.PI * slide) - .09 * shift)
+  } else {
+    const dive = state.home ? ease((t - 1.4) / .66) : 0
+    if (dive > 0) {
+      splash(c, 81, 1, t - 1.88, .52)
+      c.translate(dive * 84, dive * 31)
+      c.rotate(.45 * dive)
+      c.globalAlpha *= 1 - ease((dive - .7) / .3)
+    }
+    c.translate(-6, -24)
+    stretch = ((.9 + .1 * Math.sin(t * 2.2)) * ease((state.alarm - 1.5) / 1.4) +
+      (1 - ease(state.alarm / .16))) * (1 - dive)
   }
-  if (dive > 0) {
-    splash(c, 81, 1, visit ? .86 - left : t - 1.88, .52 * size)
-    c.translate(dive * 84, dive * 31)
-    c.rotate(.45 * dive)
-    c.globalAlpha *= 1 - ease((dive - .7) / .3)
-  }
-  const stretch = (.9 + .1 * Math.sin(t * 2.2)) * ease((state.alarm - 1.5) / 1.4) +
-    (1 - ease(state.alarm / .16))
-  c.translate(-6, -24)
   c.scale(size, size)
-  const step = 6 * Math.sin(t * 8) * Math.sin(climb * Math.PI)
-  for (const side of [-1, 1]) oval(c, side * (15 + step), -3, 6, 5, '#344a2a')
+  const step = 7 * Math.sin(t * 7) * Math.sin(climb * Math.PI)
+  for (const side of [-1, 1]) {
+    const grip = side > 0 ? ease((.57 - climb) / .17) * ease(climb / .34) : 0
+    const x = side * (15 + step + 6 * shift - 6 * tuck) + 15 * grip
+    const y = -3 - Math.max(0, step * side) - 4 * tuck - 8 * grip
+    if (visit) line(c, '#344a2a', 7, 14 * side, -10, x, y)
+    oval(c, x, y, 6, 5, '#344a2a')
+    if (visit) line(c, '#aebb66', 1.5, x + 2, y + 1, x + 6, y + 3)
+  }
   c.save()
-  c.translate(12 + 22 * stretch * (1 - dive), -8 - 7 * stretch * (1 - dive))
+  c.translate(12 + 22 * stretch, -8 - 7 * stretch - 4 * shift)
+  c.rotate(-.26 * shift)
   oval(c, -7, 4, 16, 5, '#708342', -.32)
   oval(c, 0, 0, 9, 7, '#9eac57', 0, '#35432a')
   line(c, '#eb6d3d', 2, -7, 0, -3, 2)

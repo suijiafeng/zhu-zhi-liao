@@ -1,4 +1,5 @@
 import { boatPass } from '../environment/boatPass.js'
+import { basketVisitor } from '../environment/cats.js'
 import { fishingAt, fishingSpot } from '../environment/fishing.js'
 import { previewSeconds, seasonLength } from '../environment/seasons.js'
 import { ease } from '../environment/time.js'
@@ -6,6 +7,7 @@ import { peachInBloom } from '../environment/vegetation.js'
 import { mixColor } from './color.js'
 import { fill, lerp, line, oval, stroke, tau } from './ink.js'
 import { peachPosition, villageScale } from './village.js'
+import { drawBasketCat } from './basketCat.js'
 
 // 每次出门都有一条完整的时间线。以足底为原点，坐下、起身只移动髋部以上。
 export function prepareFisher(scene) {
@@ -24,8 +26,10 @@ export function prepareFisher(scene) {
   const angle = lerp(1.21 + .17 * seated, .24 + .72 * lift, cast) + .04 * gait
   // 走路时把竿收短，放线后竿尖随着手腕转动，漂的位置始终从竿尖推算。
   const length = 37 + 35 * seated
+  const cat = basketVisitor(scene, visit)
+  if (cat) cat.distance = Math.max(32, Math.min(72, distance - 35))
   return {
-    ...visit, x: x + offset * size, y: scene.shore - (9 + 7 * ease(offset / 64)) * size,
+    ...visit, cat, x: x + offset * size, y: scene.shore - (9 + 7 * ease(offset / 64)) * size,
     size, gait, hip, lift, gripX, gripY, facing,
     tipX: gripX - length * Math.cos(angle) * facing, tipY: gripY - length * Math.sin(angle),
   }
@@ -169,6 +173,7 @@ function angler(c, scene, t, reply, wind) {
   }
   line(c, '#ac5727', 3.5, stoolX - 8 * unpack, -11 - stoolX, stoolX + 8 * unpack, -11 - stoolX)
   if (!winter) creel(c, 10 + 6 * unpack, -7 * (1 - unpack) + gait, ink, rim)
+  if (pose.cat?.alpha) drawBasketCat(c, pose, ink, rim, dark)
   for (const side of [-1, 1]) {
     const foot = 8 * gait * side - (13 + 3 * side) * seated
     const y = -2 - Math.max(0, side * gait) * 3
