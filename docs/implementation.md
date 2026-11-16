@@ -81,15 +81,17 @@ flowchart TD
 
 首页与对局共用 [Landscape.jsx](../src/components/Landscape.jsx)。环境和游戏前景分别绘制在两张 Canvas 上。背景以每秒 24 帧为目标，限制在约 200 万像素以内。暂停、页面隐藏或开启“减少动态效果”时，背景停止连续重绘。
 
-[首页快览](../src/game/environment/home.js) 每 30 秒走过一个季节，用四个昼夜展示一年。[片段组合](../src/game/environment/preview.js)把春晨、春午、各季夜空、天气和水流分成十组，首次打开随机选起点，此后每两分钟换一轮。各组有 4、3、3、4、3、3、3、3、3、2 个选项，合计 69,984 种完整编排。不同编排会共用片段。可对照[连续三轮快览](screenshots/preview-years.jpg)，从上到下每行是一年，从左到右分别取春晨、夏日和冬日的同一时刻。
+切换观看方式、进出对局或从后台回到水乡时，[画面过渡](../src/components/landscapeBlend.js)暂存刚才看到的一帧，在新画面上用 1.25 秒逐渐淡去。开启“减少动态效果”时缩短到 0.18 秒。中途再次切换会从眼前的混合画面继续，旧时钟不会在后台继续写入进度。
 
-第一次进入水乡时，从 120 秒的快览中均匀选取开场时刻。四季的机会相同，开场位置不计入编排数量。轻点空白处进入[逐日观景](../src/game/environment/year.js)，按当前季节的进度选起始日，保留当前时刻。每秒推进一小时，365 天约需 146 分钟。转屏和切换全屏时保留进度。再次轻点空白处回到快览。
+[首页快览](../src/game/environment/home.js)每季 75 秒，一轮五分钟，用四个昼夜展示一年。[片段组合](../src/game/environment/preview.js)把春晨、春午、各季夜空、天气和水流分成十组。各组有 4、3、3、4、3、3、3、3、3、2 个选项，合计 **69,984 种完整编排**。不同编排会共用片段。可对照[连续三轮快览](screenshots/preview-years.jpg)，从上到下每行是一年，从左到右分别取春晨、夏日和冬日的同一时刻。
 
-[水乡时钟](../src/game/environment/worldClock.js)用 `zzl_world` 保存随机种子、连续日数和保存时的设备时间。快览每季 30 秒，逐日观景按各季的实际天数推进，两者共用从春初算起的生长年。离开首页进入对局、隐藏或关闭页面后，每经过现实 24 小时，年历增加 365 天。回来时直接按经过的时间计算日期，无需后台运行，也不推进对局计时。动画播放时每 5 秒保存一次，隐藏和离开时再保存一次。浏览器禁止写入时，进度只在当前页面内保留。
+第一次进入水乡时，从 300 秒的快览中均匀选取开场时刻。四季的机会相同，开场位置不计入编排数量。轻点空白处进入[逐日观景](../src/game/environment/year.js)，按快览的季内进度换算成连续日数，保留小数部分。每秒推进一小时，365 天约需 146 分钟。再次轻点空白处回到快览。两种视图沿用同一日期和角色年龄，各自安排天光、天气与来客。转屏和切换全屏时保留进度。
 
-[季节表](../src/game/environment/seasons.js) 以平年的 3、6、9、12 月初为换季点。夏天昼长，冬天夜长。[日照和水流](../src/game/environment/almanac.js)按太阳时划分十个时段，收录所有彩头允许的天气和水域搭配。每年有 3,650 个时段，可从对局的 25,877 种风景中遇见不同组合。同一场景可以重复出现，稀有场景可能要等很多年。可对照[两个模拟年同一天的画面](screenshots/years.jpg)，上下两行相隔一年。
+[水乡时钟](../src/game/environment/worldClock.js)用 `zzl_world` 保存随机种子、连续日数和保存时的设备时间。场景把前两项作为 `worldSeed`、`worldDay` 传给角色，`yearIndex` 从春初算起，第一年为 0。离开首页进入对局、隐藏或关闭页面后，每经过现实 24 小时，年历增加 365 天。回来时直接算出日期，无需后台运行或回放错过的动画。动画播放时每 5 秒保存一次，隐藏和离开时再保存一次。浏览器禁止写入时，进度只在当前页面内保留。
 
-[全年天气](../src/game/environment/annualWeather.js)按年份和连续多日的干湿情况调整天气权重，雨后的水汽和雪后的积雪会延续到后面的时段。波峰按实际流速累积位移，水道切换时不会跳回原点。每到春初，[草木和猫的生长时间](../src/game/environment/phenology.js)重新安排。月相约 29.53 天一轮，跨年继续。动物和天象按连续时段抽取。这些都是模拟值，与设备日期和当地天气无关。
+[季节表](../src/game/environment/seasons.js)以平年的 3、6、9、12 月初为换季点。夏天昼长，冬天夜长。[年历](../src/game/environment/almanac.js)按太阳时把每天划分成十个时段，一年有 3,650 个时段。逐日观景和对局共用 **25,877 种单时段候选组合**。同一场景可以重复出现，连贯出场还要看前后时段的条件。可对照[两个模拟年同一天的画面](screenshots/years.jpg)，上下两行相隔一年。
+
+[全年天气](../src/game/environment/annualWeather.js)按年份和连续多日的干湿情况调整天气权重，雨后的水汽和雪后的积雪会延续到后面的时段。波峰按实际流速累积位移，水道切换时不会跳回原点。每到春初，[草木的花期与长势](../src/game/environment/phenology.js)重新安排，跨年的动物依照各自的生日继续长大。逐日观景的月相约 29.53 天一轮，跨年继续。这些都是模拟值，与设备日期和当地天气无关。
 
 [对局](../src/game/environment.js) 每局自动组合一次风景。开演沿用预览，暂停、继续和旋转屏幕都保留同一组季节、时段和天气，云、水、枝叶与降水继续按各自的速度运动。只记录本次打开游戏后实际开演的上一局，返回首页再进、换模式或重开时，优先换季，再尽量错开时段和天气。
 
@@ -105,6 +107,18 @@ flowchart TD
 | [岸边与植被](../src/game/environment/vegetation.js) | 水面、檐口和枝叶上的细节。冬季低温、弱风、平缓水域可以形成岸冰。 |
 | [动物](../src/game/environment/wildlife.js) | 按季节、时刻、温度、降水和栖息地选择来客。太阳雨会让晒背的龟和蜻蜓避开，岸冰会排除跃水的锦鲤。 |
 
+### 逐日出场安排
+
+[逐日年历](../src/game/environment/year.js)只在换日时调用 `planDay`，先取当天十个时段的天气、月相和候选景物。[出场安排](../src/game/environment/visits.js)再把相邻且满足同一条件的时段连起来。强天气前后会留出避雨时间，最后按太阳时判断谁在场。
+
+| 对象 | 连续条件与动作 |
+| --- | --- |
+| 动物来客 | 凌晨、白天、入夜各至多安排一组。按太阳时计算，普通来客至少留 4 小时，鸭群至少 6 小时。若先选中的来客只能短暂停留，优先让能待满 6 小时的来客出场。 |
+| 乌篷船 | 按实际入选的来客复查[水道条件](../src/game/environment/water.js)，为鸭群、白鹭和衔泥的燕子让路。至少连续 6 小时适航才安排一趟。 |
+| 右岸钓客 | 找白天连续 7 小时以上的平静时段，排除降雪、浓雾、冰岸和低温。[钓鱼安排](../src/game/environment/fishing.js)再按年份、季节、天气和年龄决定是否出门。 |
+
+来客动作按 `lifeProgress` 安排先后，`lifeAge` 和 `lifeDuration` 分别给出已经过的时间和总时长。快览按秒计，逐日观景按太阳时计。天象和岸边细节仍按单个时段淡入淡出。码头猫、燕巢和右岸钓客单独绘制，可以和来客同框。
+
 ### 组合与扩展
 
 [natureLayers](../src/game/environment/nature.js) 按顺序抽取，每层都能读取前面已经选定的条件。天象、岸边细节、动物和渡船各自最多一项，也可以留空。例如同一场春雨过后，天上出现虹，屋檐仍在滴水，燕子掠过河面衔泥。
@@ -116,24 +130,35 @@ flowchart TD
 - **增加一种鸟**　在[出场条件](../src/game/environment/wildlife.js)中填入唯一的 `id`、名称、相对权重 `weight` 和 `when(scene)`。白天活动的鸟可加 `visibility: sunlit`，让它在日落时淡出。在[鸟类绘制](../src/game/draw/wildlife/birds.js)里画形体和动作，再到[动物绘制表](../src/game/draw/wildlife.js)登记。选 `water` 画在码头后，选 `near` 画在码头前。逐日观景和对局自动使用新规则。如果希望快览也固定出现，在 [highlights](../src/game/environment/preview.js) 里指定时段。
 - **安排远近**　[透视换算](../src/game/draw/perspective.js)以对岸为 0、码头为 1。用 `waterDepth(scene, y)` 把水线换成深度，`depthScale` 控制体型和水花，`airFade` 让远处的颜色随雾气变淡。飞鸟升降时，以正下方的水面定远近。
 - **增加一种植物**　参考[荷塘生长](../src/game/environment/pond.js)与[荷塘绘制](../src/game/draw/pond.js)。用季内进度和稳定的植株种子决定出水、开花、结实和凋零的时机，绘制时再叠加风和水波。
-- **增加独立类别**　在 [detailLayers](../src/game/environment/nature.js) 的依赖项之后插入 `optionalLayer(key, items, quietWeight)`。第三个参数决定留空的相对权重。逐日观景会传递选中的标识和通用淡入淡出值 `detailAlpha`。需要独立时序时在 `pickDetails` 处理，绘制按遮挡关系接入。
+- **增加独立类别**　在 [detailLayers](../src/game/environment/nature.js) 的依赖项之后插入 `optionalLayer(key, items, quietWeight)`。第三个参数决定留空的相对权重。`pickDetails` 返回逐层选择的结果。在 [year.js](../src/game/environment/year.js) 传递标识并复用 `detailAlpha`，需要跨时段停留时在 [visits.js](../src/game/environment/visits.js) 安排，绘制按遮挡关系接入。
 - **增加天气**　在[天气表](../src/game/environment/weather.js)配置强度和时段，在季节表填写对局权重，在全年天气的 `forecast` 里指定发生条件。
 
-在项目根目录运行 `node scripts/count-scenes.mjs` 可查看每增加一个类别后的累计数量。[统计脚本](../scripts/scenes.mjs) 复用游戏的筛选规则，遍历所有彩头，按季节、时段、天气、水流、月相、天象、岸边细节、动物和渡船去重。相同配置只算一次，气温、风速和动画帧不单独计数。脚本也会比对逐日模式的候选集合，并对每轮快览取九个代表时刻去重。前者统计单个时段可以出现的组合，后者统计两分钟的完整编排。开局只抽取各层的一个选项，不会生成完整组合表。
+在项目根目录运行 `node scripts/count-scenes.mjs` 可查看每增加一个类别后的累计数量。[统计脚本](../scripts/scenes.mjs)复用游戏的筛选规则，遍历所有彩头，按季节、时段、天气、水流、月相、天象、岸边细节、动物和渡船去重，再比对逐日模式的候选集合。[快览统计](../scripts/count-scenes.mjs)对每轮五分钟取九个代表时刻，按整轮编排去重。气温、风速、角色年龄、相遇次数和动画帧都不单独计数。开局只抽取各层的一个选项，不会生成完整组合表。
 
 ### 绘制与互动
 
 [waterside.js](../src/game/draw/waterside.js) 按遮挡关系从远到近绘制场景。
 
 1. [天空](../src/game/draw/sky.js) 根据时刻计算日月轨迹。太阳向云边散出金光，月亮呈银白色，[月相](../src/game/draw/astronomy.js)同时控制亮面、月晕和水面反光。云层由多个随时间变化的球面叠成高度场，加入多尺度噪声，再按迎光方向估算明暗。两岸错开更新光照，每团云的漂移位置随背景帧更新。
-2. [村落](../src/game/draw/village.js) 把山体、建筑、石桥和右岸的[桃树](../src/game/draw/peach.js)绘制到透明画布上复用。昼夜或季节交替时叠画两张岸景，最多缓存两张。桃花和飘落的花瓣共用树冠坐标，冬天同一株树露出枝干，雪后再积雪。
+2. [村落](../src/game/draw/village.js) 把山体、建筑、石桥和右岸的[桃树](../src/game/draw/peach.js)绘制到透明画布上复用。[岸景过渡](../src/game/draw/villageLayer.js)把日夜、季节和树色一起加权混合。花期和秋叶在交接日前后各用约两天渐变，屋顶雪色随积雪厚度变化。平日缓存两张岸景，交接结束后释放多余的图层。桃花和飘落的花瓣共用树冠坐标，冬天同一株树露出枝干，雪后再积雪。
 3. [河面](../src/game/draw/river.js) 取当前帧的岸景上下翻转，按远近分条采样。近处波幅更大，远处倒影更完整。江、溪、湖、海分别配置流速和起伏，雨天增加落水涟漪，月影随盈亏改变方向和宽度。
 4. [竹叶和枫枝](../src/game/draw/canopy.js)与[荷花和芦苇](../src/game/draw/pond.js)、[柳枝](../src/game/draw/willow.js)共用[风力函数](../src/game/environment/wind.js)。秋天右侧伸入一枝红枫，左侧竹叶仍是绿色。落叶入水后，水圈留在落点，叶子继续漂走。
 5. [天气](../src/game/draw/weather.js) 把薄雾放在村落与柳枝之间，雨雪放在近景。冰雹打在木板上会弹起，入水时溅起水花和波圈。雷暴时，[闪电](../src/game/draw/atmosphere.js)和[雷声](../src/game/simulation.js)共用对局时钟，雷声比闪电约晚三分之二秒。打开菜单或暂停时，两者一起停下。
 
-[鸭一家](../src/game/environment/ducks.js)按日期改变体型、羽色和队形。[绘制鸭群](../src/game/draw/wildlife/ducks.js)时按水线确定远近，栗顶小鸭从靠岸一侧绕过妈妈。快览在春天、夏天、初秋各安排一次相遇。逐日观景中，只有白天的水温、风和水流合适才有机会遇见它们。对局里仍是春夏的白鸭带着两只小鸭。参见[水乡角色名册](characters.md)。
+### 跨年的角色与痕迹
 
-首页的[猫一家](../src/game/environment/cats.js)按季内进度出场。春天的橘猫遇到灰猫，夏天多了白额小猫，秋天两只大猫先后离开，小猫渐渐长胖。冬天码头空下来，直到来年春天。对局保留一只[橘猫](../src/game/draw/tabby.js)，跟码头一起绘制，可以与锦鲤同框。锦鲤和鸭群分时出现。锦鲤沿木桩和荷丛之间的水道跃起，猫会跟着鱼的位置转头。首页风暴来临前，猫跑回岸边，等风雨减弱再走回来。对局遇到暴风雨、雷暴、暴风雪或冰雹，野猫和金蝉事件换成松香，野蝉对唱换成阵风。闲甩仍可触发回应，画面改为声波。
+快览和逐日观景使用同一份日期与种子。角色按各自的年限求出代次，再计算年龄、亲缘和外观。即使离开多年，也只需要算眼前这一代和仍能看见的痕迹。具体角色见[水乡角色名册](characters.md)。
+
+| 场景 | 日期决定什么 |
+| --- | --- |
+| [码头猫](../src/game/environment/cats.js) | 16 年一代。首代在第一年相遇、添丁，后来各代分三年登场。生日、离家和归来按日期确定，晚年步子放慢，白额小猫长圆后独坐看鱼。 |
+| [鸭一家](../src/game/environment/ducks.js) | 6 年一代。第一年栗顶小鸭超到前面，第三年夏天黄绒带两只幼鸭，第五年栗顶回头等妈妈。下一代白鸭妈妈沿用其中一只幼鸭的身份和生日。[鸭群绘制](../src/game/draw/wildlife/ducks.js)根据水线和停留进度安排远近、换位和等待。 |
+| [左岸旧巢](../src/game/environment/nest.js) | 3～7 年换一对燕子。只推算最近几圈泥痕，绒羽位置随代次变化。[巢口](../src/game/draw/swallowNest.js)和衔泥的燕子共用屋檐坐标。雏燕离巢后加入[远处燕群](../src/game/draw/wildlife/flock.js)。 |
+| [河湾动物](../src/game/environment/riverLife.js) | 锦鲤、青蛙、石龟、白鹭分别按 32、5、66、16 年换代。初次登场的年龄由种子决定，斑纹随个体保留。白鹭捕鱼的成功率随成长提高，有一年会带幼鸟。 |
+| [右岸钓位](../src/game/environment/fishing.js) | 60 年一轮。第 4～11 年可能有孩子同行，第 17～20 年钓位空着，第 21 年年轻人接过旧篓。人物和石阶先进入河面倒影，浮漂和水纹随后画在水上。 |
+| [乌篷船](../src/game/environment/boatPass.js) | 船夫每 40 年交接，船板每 7 年修补，分别计年。船和[钓客](../src/game/draw/bankAngler.js)按同一条航线的距离先后收桨、挥手、抬帽。 |
+
+对局里保留一只[码头橘猫](../src/game/draw/tabby.js)和白鸭带两只幼鸭的队形。锦鲤沿木桩和荷丛之间的水道跃起，猫跟着鱼的位置转头。首页风暴来临前，猫跑回岸边，等风雨减弱再走回来。对局遇到暴风雨、雷暴、暴风雪或冰雹，野猫和金蝉事件换成松香，野蝉对唱换成阵风。闲甩仍可触发回应，画面改为声波。
 
 [互动状态](../src/game/environment/interactions.js) 按每秒 60 步记录起转、平稳甩动、惊动、停转和闲置。[坐标换算](../src/game/draw/reactions.js) 将竿梢和竹蝉重心从操作区域投影到背景画布，考虑手机安全区的偏移。蜻蜓会靠近竿梢，麻雀会被突然的加速惊飞。夏夜平稳甩动时，萤火虫会聚向竿梢。温暖无雨的挑战局里，持续甩动后停手，远处的野蝉偶尔回应一声，至少间隔十秒。掐线、放飞和断线都不会触发这声回应。
 
@@ -157,5 +182,7 @@ flowchart TD
 | 松手回摆、重心和绳子 | [swing.js](../src/game/swing.js)、[balance.js](../src/game/balance.js)、[rope.js](../src/game/draw/rope.js) | [swing.test.js](../test/swing.test.js)、[rope.test.js](../test/rope.test.js) |
 | 竹蝉的起音、亮度和尾音 | [cicadaTone.js](../src/audio/cicadaTone.js)、[cicadaVoice.js](../src/audio/cicadaVoice.js) | [cicada-tone.test.js](../test/cicada-tone.test.js)、[audio-capability.test.js](../test/audio-capability.test.js) |
 | 绿区节拍、放飞和接蝉 | [scoring.js](../src/game/scoring.js)、[flight.js](../src/game/flight.js) | [short-beats.test.js](../test/short-beats.test.js)、[flight.test.js](../test/flight.test.js) |
+| 快览、逐日观景与离开后续接 | [worldClock.js](../src/game/environment/worldClock.js)、[year.js](../src/game/environment/year.js) | [world-clock.test.js](../test/world-clock.test.js)、[year.test.js](../test/year.test.js) |
+| 跨年成长和出场安排 | [visits.js](../src/game/environment/visits.js)、[fishing.js](../src/game/environment/fishing.js) | [猫鸭](../test/families.test.js)、[燕巢](../test/nest.test.js)、[水族](../test/river-life.test.js)、[右岸](../test/riverbank.test.js) |
 
 在仓库根目录可用 `node --test test/cicada-tone.test.js` 单独检查音色参数，或用 `npm test` 运行全部测试。实际听感可以在「闲甩」里比较慢甩、加速、松手和掐线。检查画面时，横屏和竖屏都要看竿梢与绳端是否相接、竹蝉下垂后是否遮挡速度弧线。
