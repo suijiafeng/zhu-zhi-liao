@@ -1,3 +1,5 @@
+import { bridgeHistory } from '../environment/bankHistory.js'
+import { drawBridgeStone } from './bridgeStone.js'
 import { mixPalette } from './color.js'
 import { oval, stroke, wash } from './ink.js'
 import { drawPeachTree } from './peach.js'
@@ -265,7 +267,8 @@ function bank(ctx, width, side, style, random) {
   ctx.restore()
 }
 
-function bridge(ctx, { night, snow }) {
+function bridge(ctx, style) {
+  const { night, snow } = style
   const stone = night ? '#3d5068' : '#d3c6ab'
   const edge = night ? '#18243c' : '#767877'
   const light = snow || (night ? '#ffcf6d' : '#fff5d6')
@@ -279,6 +282,7 @@ function bridge(ctx, { night, snow }) {
   ctx.fillStyle = wash(ctx, 0, -33, 0, 0, stone, edge)
   ctx.fill()
   stroke(ctx, edge, 2)
+  if (style.stones) drawBridgeStone(ctx, style)
   for (let i = 0; i <= 16; i++) {
     const a = i * Math.PI / 16
     ctx.beginPath()
@@ -324,6 +328,7 @@ export function drawVillage(ctx, scene) {
   }
   // 屋顶位置只取决于画布尺寸。昼夜与季节缓存复用相同的檐口。
   const style = {
+    stones: scene.titleScreen && scene.yearIndex != null ? bridgeHistory(scene.worldSeed, scene.yearIndex) : null,
     night, season, scale, shore, stage, foliage, eaves: scene.eaves?.length ? null : scene.eaves,
     snow: stage === 'snow' && (night ? '#cfe6ff' : '#fffefa'),
     blossom: stage === 'bloom' && (night
