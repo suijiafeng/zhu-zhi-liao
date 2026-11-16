@@ -27,3 +27,19 @@ export function frogVisit(t, duration) {
     bob: pulse(t - land) - pulse(t - dive), splashAge: t - hit,
   }
 }
+
+// 先伸颈攀上石头，在石顶歇一歇，再抬头晒背。离开前收好头和脚。
+export function turtleVisit(t, duration) {
+  const entry = Math.min(5.8, duration * .3)
+  const exit = Math.min(5.6, duration * .4)
+  const up = t / entry
+  const out = (t - duration + exit) / exit
+  const climb = 1 - ease(up)
+  const slide = ease((out - .27) / .41)
+  const reach = .96 * ease(up / .28) - .69 * ease((up - .56) / .44)
+  const bask = ease((up - 1) / .48)
+  const shift = ease((t / duration - .44) / .07) * ease((.61 - t / duration) / .06)
+  const tuck = ease(out / .24)
+  const stretch = (reach + (.68 + .05 * Math.sin(t * 1.9)) * bask - .19 * shift) * (1 - tuck)
+  return { climb, slide, stretch, shift, tuck, splashAge: (out - .48) * exit }
+}

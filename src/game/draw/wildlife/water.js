@@ -1,7 +1,7 @@
 import { clamp } from '../../utils.js'
 import { ease } from '../../environment/time.js'
 import { riverResident } from '../../environment/riverLife.js'
-import { frogVisit } from '../../environment/pondVisits.js'
+import { frogVisit, turtleVisit } from '../../environment/pondVisits.js'
 import { mixColor } from '../color.js'
 import { tau, fill, eye, oval, lerp, line, splash } from '../ink.js'
 import { airFade, depthScale, pondScale, waterDepth } from '../perspective.js'
@@ -198,30 +198,51 @@ export function turtle(c, s, t, state) {
   oval(c, 13, 1, 42, 1.5, '#ffffdc8a')
   const resident = riverResident(s)
   // 从背水的一侧爬上石头，伸颈晒背，最后缩头滑下。留出一小段空石和水纹。
-  const visit = resident ? s.lifeDuration : 0
-  const left = visit - t
-  const climb = visit ? 1 - ease(s.lifeProgress / .24) : 0
-  const dive = visit ? ease((1.38 - left) / .82) : state.home ? ease((t - 1.4) / .66) : 0
+  const visit = resident && s.lifeDuration ? turtleVisit(t, s.lifeDuration) : null
   const size = resident ? .61 + .39 * resident.grown : 1
-  if (climb > 0) {
-    c.translate(-65 * climb, 26 * climb)
-    c.rotate(-.4 * Math.sin(climb * Math.PI))
-    c.globalAlpha *= 1 - ease((climb - .66) / .34)
+  const { climb = 0, slide = 0, shift = 0, tuck = 0 } = visit ?? {}
+  let stretch = visit?.stretch
+  if (visit) {
+    // 甲壳由石沿后面升起，滑下时被水面一点点淹没，水花留在触水的位置。
+    splash(c, 60, 1, visit.splashAge, .56 * size)
+    const lip = ease(climb / .3)
+    c.beginPath()
+    c.moveTo(-110, 2)
+    c.lineTo(-55, 2)
+    c.quadraticCurveTo(-37, 2 - 31 * lip, 18, 2 - 26 * lip)
+    c.lineTo(54, 2)
+    c.lineTo(140, 2)
+    c.lineTo(140, -100)
+    c.lineTo(-110, -100)
+    c.clip()
+    c.translate(-46 * climb + 84 * slide * (1.35 - .35 * slide) + 5 * shift,
+      -24 + (26 + 34 * size) * climb + 20 * slide + (6 + 34 * size) * slide ** 2 - 2 * shift)
+    c.rotate(-.58 * ease(climb / .38) + .52 * Math.sin(Math.PI * slide) - .09 * shift)
+  } else {
+    const dive = state.home ? ease((t - 1.4) / .66) : 0
+    if (dive > 0) {
+      splash(c, 81, 1, t - 1.88, .52)
+      c.translate(dive * 84, dive * 31)
+      c.rotate(.45 * dive)
+      c.globalAlpha *= 1 - ease((dive - .7) / .3)
+    }
+    c.translate(-6, -24)
+    stretch = ((.9 + .1 * Math.sin(t * 2.2)) * ease((state.alarm - 1.5) / 1.4) +
+      (1 - ease(state.alarm / .16))) * (1 - dive)
   }
-  if (dive > 0) {
-    splash(c, 81, 1, visit ? .86 - left : t - 1.88, .52 * size)
-    c.translate(dive * 84, dive * 31)
-    c.rotate(.45 * dive)
-    c.globalAlpha *= 1 - ease((dive - .7) / .3)
-  }
-  const stretch = (.9 + .1 * Math.sin(t * 2.2)) * ease((state.alarm - 1.5) / 1.4) +
-    (1 - ease(state.alarm / .16))
-  c.translate(-6, -24)
   c.scale(size, size)
-  const step = 6 * Math.sin(t * 8) * Math.sin(climb * Math.PI)
-  for (const side of [-1, 1]) oval(c, side * (15 + step), -3, 6, 5, '#344a2a')
+  const step = 7 * Math.sin(t * 7) * Math.sin(climb * Math.PI)
+  for (const side of [-1, 1]) {
+    const grip = side > 0 ? ease((.57 - climb) / .17) * ease(climb / .34) : 0
+    const x = side * (15 + step + 6 * shift - 6 * tuck) + 15 * grip
+    const y = -3 - Math.max(0, step * side) - 4 * tuck - 8 * grip
+    if (visit) line(c, '#344a2a', 7, 14 * side, -10, x, y)
+    oval(c, x, y, 6, 5, '#344a2a')
+    if (visit) line(c, '#aebb66', 1.5, x + 2, y + 1, x + 6, y + 3)
+  }
   c.save()
-  c.translate(12 + 22 * stretch * (1 - dive), -8 - 7 * stretch * (1 - dive))
+  c.translate(12 + 22 * stretch, -8 - 7 * stretch - 4 * shift)
+  c.rotate(-.26 * shift)
   oval(c, -7, 4, 16, 5, '#708342', -.32)
   oval(c, 0, 0, 9, 7, '#9eac57', 0, '#35432a')
   line(c, '#eb6d3d', 2, -7, 0, -3, 2)
