@@ -1,3 +1,4 @@
+import { bankYear } from '../environment/bankHistory.js'
 import { bankStages } from '../environment/vegetation.js'
 import { drawVillage } from './village.js'
 
@@ -7,10 +8,11 @@ export function villageLayers(scene) {
   const layers = []
   function add(key, weight) {
     if (!weight) return
+    const yearIndex = bankYear(scene, key)
     for (const [stage, amount] of bankStages(scene, key)) {
       if (!amount) continue
-      if (darkness < 1) layers.push({ season: key, stage, night: false, alpha: weight * amount * (1 - darkness) })
-      if (darkness > 0) layers.push({ season: key, stage, night: true, alpha: weight * amount * darkness })
+      if (darkness < 1) layers.push({ season: key, stage, yearIndex, night: false, alpha: weight * amount * (1 - darkness) })
+      if (darkness > 0) layers.push({ season: key, stage, yearIndex, night: true, alpha: weight * amount * darkness })
     }
   }
   add(season, 1 - seasonMix)
@@ -31,14 +33,14 @@ export function villagePainter(ctx, scene) {
     canvas.height = height
     return canvas.getContext('2d')
   }
-  function layerFor({ season, stage, night }) {
-    const key = season + '-' + stage + (night ? '-night' : '-day')
+  function layerFor({ season, stage, night, yearIndex }) {
+    const key = [season, stage, night, scene.worldSeed, yearIndex].join('/')
     if (!cache.has(key)) {
       const ink = surface()
       if (!ink) return
       ink.scale(width / w, height / (shore - top))
       ink.translate(0, -top)
-      drawVillage(ink, { ...scene, season, night, stage })
+      drawVillage(ink, { ...scene, season, night, stage, yearIndex })
       cache.set(key, ink.canvas)
     }
     const layer = cache.get(key)
