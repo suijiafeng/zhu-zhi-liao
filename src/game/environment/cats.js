@@ -8,8 +8,41 @@ export function dockCats(scene) {
   if (!scene.titleScreen) return [{ id: 'ginger', size: 1 }]
   if (scene.worldDay == null || scene.worldSeed == null) return seasonalCats(scene)
 
+  const cats = familyAt(scene)
+  const guest = scene.fishing?.cat
+  if (!guest) return cats
+  // 先沿栈桥走回岸上，在画外绕过河湾。等它从石阶走远，才沿原路回码头。
+  const cat = cats.find(c => c.key === guest.key)
+  if (!cat) return cats
+  const { age, left } = scene.fishing
+  const walk = Math.min(2.6, (age + left) * .13)
+  if (age < walk) cat.departure = ease(age / walk)
+  else if (left < walk) cat.arrival = ease(left / walk)
+  else return cats.filter(c => c !== cat)
+  return cats
+}
+
+// 整趟出门按开始时的年龄和天气选一次。即使中途打开，也不会半路换成另一只猫。
+export function basketVisitor(scene, visit) {
+  const { worldDay, worldSeed, yearIndex, dayIndex, season, fishingWindow } = scene
+  if (worldDay == null || worldSeed == null || visit.child || visit.winter || fishingWindow.dry === false) return
+  const first = dayIndex ?? yearIndex * daysPerYear + seasons[season].start - 1
+  // 逐日看时，隔几天才会有一趟。快览中第一年更常遇见小橘猫。
+  const frequency = dayIndex != null ? 4 : yearIndex ? 2 : 1
+  if (seedFor(worldSeed ^ 0x636174, first) % frequency) return
+  const cats = familyAt(scene, first)
+  const cat = cats.findLast(c => c.id !== 'silver' && c.age > .2 && c.age < 2.7 && !(dayIndex != null && c.arrival))
+  if (!cat) return
+  const time = Math.min(visit.progress, 1 - visit.progress) - .205
+  return {
+    key: cat.key, blaze: cat.id === 'blaze' || cat.blaze,
+    alpha: ease(time / .04), walk: 1 - ease(time / .125), leaving: visit.progress > .5,
+  }
+}
+
+function familyAt(scene, worldDay = scene.worldDay) {
   // 每十六年有一家新来客。第一家早些相遇，后来的灰猫在第二个春天才到。
-  const { worldDay, worldSeed, yearIndex = growingYear(worldDay) } = scene
+  const { worldSeed, yearIndex = growingYear(worldDay) } = scene
   const generation = Math.floor(yearIndex / 16)
   const year = yearIndex - generation * 16
   const spring = seasons.spring.start - 1 + generation * 16 * daysPerYear
