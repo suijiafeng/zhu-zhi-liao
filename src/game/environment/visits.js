@@ -1,4 +1,5 @@
 import { edges } from './almanac.js'
+import { duckPassage } from './boatPass.js'
 import { boatOptions } from './water.js'
 import { ease } from './time.js'
 import { isSevereWeather } from './weather.js'
@@ -21,10 +22,23 @@ const partOfDay = s => s.hour < 6 ? 0 : s.hour < 18 ? 1 : 2
 const calm = s => partOfDay(s) === 1 && s.windStrength < .55 && !s.snow &&
   s.fog < .7 && s.temperature > 0 && s.waterside !== 'shoreIce'
 
+// 从当日种子决定是否开这班船。两边都得有至少六小时，整条船路也要能通行。
+function summerFerry(slots, visitor) {
+  const day = slots[0]?.local
+  if (visitor?.life.id !== 'ducks' || day.season !== 'summer' || day.visualSeed % 2 !== 0) return
+  const crossing = duckPassage(visitor.start, visitor.end)
+  if (crossing.duckEnd - visitor.start < 6) return
+  for (const [i, { local }] of slots.entries()) {
+    if (edges[i + 1] <= crossing.start || edges[i] >= crossing.end) continue
+    if (!boatOptions({ ...local, life: null }, {}).some(option => option.id)) return
+  }
+  return crossing
+}
+
 // 每天只排一次。白天、入夜和黎明前各留一位来客，天气和岸边细节仍按十个时段变化。
 export function dailyVisits(slots) {
   const visitors = new Map()
-  let fishing, crossing
+  let fishing
   for (const [i, { local, picked }] of slots.entries()) {
     const life = picked.life
     const part = partOfDay(local)
@@ -38,7 +52,10 @@ export function dailyVisits(slots) {
     if (!fishing && calm(local)) fishing = visit(slots, i, calm, 7)
   }
 
-  // 先让鸭群、白鹭和衔泥的燕子过河。用实际停留的来客检查船路。
+  // 夏天偶有一趟船随鸭群过河。其余班次避开鸭群、白鹭和衔泥的燕子。
+  const daytime = visitors.get(1)
+  let crossing = summerFerry(slots, daytime)
+  if (crossing) daytime.end = crossing.duckEnd
   const cast = [...visitors.values()]
   function canPass(scene) {
     const life = cast.find(v => active(v, scene.hour))?.life.id
@@ -61,6 +78,7 @@ export function dailyVisits(slots) {
       life: lifeAlpha ? life.id : null, lifeAlpha, lifeProgress, lifeAge: visitor ? hour - visitor.start : 0,
       lifeDuration: visitor ? visitor.end - visitor.start : 0, changeLead: visitor?.changeLead ?? false,
       boat: boatAlpha ? 'sampan' : null, boatAlpha, boatProgress, boatAge: boatProgress ? hour - crossing.start : 0,
+      duckCrossing: !!boatAlpha && crossing.duckEnd != null,
       fishingWindow: fishing,
     }
   }

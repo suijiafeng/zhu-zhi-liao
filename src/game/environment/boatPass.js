@@ -2,6 +2,19 @@ import { ease } from './time.js'
 import { homeGrip } from '../grip.js'
 import { seedFor } from './random.js'
 
+// 先让鸭群游到河心，再让乌篷船从画外驶入。船到半程时，最后一只鸭子已进桥洞。
+export function duckPassage(start, end) {
+  const lead = (end - start) / 4
+  return { start: start + lead, end, duckEnd: end - 1.5 * lead }
+}
+
+// 匀加速一段距离，再保持速度。收桨后船仍随水漂，起桨时从原处逐渐加速。
+function glide(t, half) {
+  if (t <= -half) return 0
+  if (t >= half) return t
+  return (t + half) ** 2 / (4 * half)
+}
+
 // 船每隔几年换一块板，船夫四十年交一次桨。两者独立记年，换人时旧船不翻新。
 export function ferryAt({ titleScreen, yearIndex, worldSeed }) {
   if (!titleScreen || yearIndex == null) return
@@ -31,7 +44,12 @@ export function boatPass(scene, t = 0) {
   // 快览和逐日观景从画外驶入。靠近右岸时放慢，驶过钓位后恢复船速。
   const bow = 136 * maxScale
   const span = w + bow + stern
-  const x = (p + .11 * (p - ease((p - .45) / .32))) * span - bow
+  const passage = scene.duckCrossing
+  const distance = passage
+    ? 1.1 * p - glide(p - .27, .09) + 1.4 * glide(p - .55, .1)
+    : p + .11 * (p - ease((p - .45) / .32))
+  const x = distance * span - bow
+  const wait = passage ? ease((p - .15) / .14) * ease((.55 - p) / .1) : 0
   const seated = scene.boat && Number.isFinite(fishing?.x) ? (fishing.seated ?? 0) * (scene.boatAlpha ?? 1) : 0
   // 船篷尚未挡到视线时先收桨、再挥手。老人稍后答礼，船夫先放下手。
   let lead = Math.max(w * .115, 179 * maxScale)
@@ -44,7 +62,7 @@ export function boatPass(scene, t = 0) {
   const gesture = (start, end) => seated * ease((u - start) / .023) * ease((end - u) / .023)
   return {
     x, y: lane(x), maxScale,
-    rest: gesture(-.064, .066),
+    rest: Math.max(wait, gesture(-.064, .066)),
     greeting: gesture(-.04, .043),
     reply: gesture(-.012, .07),
   }

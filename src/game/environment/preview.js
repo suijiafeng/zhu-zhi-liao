@@ -1,6 +1,7 @@
 import { seedFor } from './random.js'
 import { previewYear } from './seasons.js'
 import { isSevereWeather } from './weather.js'
+import { duckPassage } from './boatPass.js'
 
 // 编排和开场时刻分别抽取，整段快览里的每一刻都有同样的机会。
 export function previewStartSeconds(seed) {
@@ -92,14 +93,19 @@ export function previewFor(seed, round) {
     return [start, id, id === 'fog' ? 'lake' : water]
   })
   const snowy = winter[0] === 'snow'
+  const plantSeed = plantSeedFor(seed, round)
+  // 夏天只在部分年份的清晨加一班船。正午白鹭要来探水，便把河道留给它。
+  const crossings = [{ start: 11.25, end: 16.55 }, { start: 58.3, end: 63.7 }]
+  const summerPass = duckPassage(25, 32.5)
+  if (summer[3] !== 'egret' && plantSeed % 2 === 0) crossings.push(summerPass)
   const highlights = [
     [3, 5.8, morning[2]],
     [5.8, 11.2, { waterside: 'petalEddy', life: 'ducks' }],
     [11.2, 14, spring[1]],
     [14, 17.6, spring[2]],
     [18, 20.5, { skyEvent: springNight[2] }],
-    [25, 29.7, { waterside: 'lotusDrops', life: 'ducks' }],
-    [29.7, 33, { skyEvent: 'heatHaze', life: summer[1] === 'clear' ? 'turtle' : summer[3] }],
+    [25, summerPass.duckEnd, { waterside: 'lotusDrops', life: 'ducks' }],
+    [summerPass.duckEnd, 33, { skyEvent: 'heatHaze', life: summer[1] === 'clear' ? 'turtle' : summer[3] }],
     summer[4],
     summer[2] === 'rain' ? [40, 43, { waterside: 'lotusDrops', life: 'frog' }] : [40, 42, { life: 'bat' }],
     [43, 46, { skyEvent: summerNight[2] }],
@@ -121,6 +127,6 @@ export function previewFor(seed, round) {
   ]
   return {
     fronts, highlights, fishing, snowy, moons: [previousMoon, springNight[1], summerNight[1], autumnNight, winterNight],
-    plantSeed: plantSeedFor(seed, round),
+    plantSeed, crossings,
   }
 }

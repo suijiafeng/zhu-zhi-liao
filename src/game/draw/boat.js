@@ -115,7 +115,7 @@ function lantern(c, t, wind, dark, ink) {
   oval(c, 0, 15, 4.6, 8, mixColor('#ff7f31', '#fff2a8', dark))
 }
 
-function wake(c, t, dark, pull, shoulder) {
+function wake(c, t, dark, pull, shoulder, rest) {
   oval(c, 0, 3, 91, 7, '#081a2b88')
   // 暗篷和灯火在水中被同一列波纹打碎。
   const alpha = c.globalAlpha
@@ -135,15 +135,19 @@ function wake(c, t, dark, pull, shoulder) {
       c.globalAlpha = alpha
     }
   }
+  // 停桨后尾浪收短，船篷和人的倒影仍在。
+  const trail = 1 - .68 * rest
+  c.globalAlpha *= trail
   for (const side of [-1, 1]) {
-    const crest = side * (19 + 2 * pull)
+    const crest = side * (19 + 2 * pull) * trail
     c.beginPath()
     c.moveTo(89, -1)
     c.quadraticCurveTo(43, 4 + crest * .45, -107, crest * .58)
-    c.quadraticCurveTo(-155, crest * .69, -204, crest)
+    c.quadraticCurveTo(-107 - 48 * trail, crest * .69, -107 - 97 * trail, crest)
     stroke(c, '#d9ffff8c', 1.6)
-    line(c, '#ffffec88', 1.3, -93, 2, -137, crest * .4, -175, crest * .61)
+    line(c, '#ffffec88', 1.3, -93, 2, -93 - 44 * trail, crest * .4, -93 - 82 * trail, crest * .61)
   }
+  c.globalAlpha = alpha
 }
 
 export function drawBoat(c, scene, t) {
@@ -165,7 +169,7 @@ export function drawBoat(c, scene, t) {
   c.lineCap = c.lineJoin = 'round'
   c.translate(x, y)
   c.scale(scale, scale)
-  wake(c, t, dark, pull, scene.boatProgress == null ? null : shoulder)
+  wake(c, t, dark, pull, scene.boatProgress == null ? null : shoulder, rest)
   c.translate(0, 1.3 * Math.sin(beat + .5))
   c.rotate(.012 * pull + .008 * Math.sin(t * 3.1))
   oval(c, 0, -18, 102, 6, '#975a35', 0, ink)

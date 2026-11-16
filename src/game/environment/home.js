@@ -6,8 +6,6 @@ import { previewFor } from './preview.js'
 
 const hoursPerYear = seasonOrder.length * 24
 const hoursPerSecond = 24 / previewSeconds
-// 春天下午出船，秋天风歇后赶一趟晚渡。船行时间独立于天象和来客。
-const crossings = [[11.25, 16.55], [58.3, 63.7]]
 let preview
 
 export function homeEnvironment(seconds, seed = 0) {
@@ -31,7 +29,7 @@ export function homeEnvironment(seconds, seed = 0) {
   const alpha = detail ? ease(Math.min(clock - start, end - clock) / .6) : 0
   // 只在白天切换不同夜晚的月相，避免换季时半空中的月亮跳变。
   const moonPhase = moons[1 + Math.floor((clock - 6) / 24)]
-  const crossing = crossings.find(([a, b]) => clock >= a && clock < b)
+  const crossing = preview.crossings.find(({ start, end }) => clock >= start && clock < end)
   return {
     ...daylight((clock + 4) % 24),
     worldDay: dayAtPreview(seconds), worldSeed: seed, yearIndex: round,
@@ -43,9 +41,10 @@ export function homeEnvironment(seconds, seed = 0) {
     waterId: mix < .5 ? water : nextWater, current: currentBetween(water, nextWater, mix),
     moonPhase, fullMoon: moonPhase === 'full',
     boat: crossing ? 'sampan' : null,
-    boatAlpha: crossing ? ease(Math.min(clock - crossing[0], crossing[1] - clock) / .65) : 0,
-    boatAge: crossing ? (clock - crossing[0]) / hoursPerSecond : 0,
-    boatProgress: crossing ? (clock - crossing[0]) / (crossing[1] - crossing[0]) : 0,
+    duckCrossing: crossing?.duckEnd != null,
+    boatAlpha: crossing ? ease(Math.min(clock - crossing.start, crossing.end - clock) / .65) : 0,
+    boatAge: crossing ? (clock - crossing.start) / hoursPerSecond : 0,
+    boatProgress: crossing ? (clock - crossing.start) / (crossing.end - crossing.start) : 0,
     skyEvent: null, waterside: null, life: null, changeLead: false, ...detail,
     detailAlpha: alpha, lifeAlpha: detail?.life === 'ducks' ? ease(Math.min(clock - start, end - clock) / .33) : alpha,
     lifeAge: detail?.life ? (clock - start) / hoursPerSecond : 0,
