@@ -1,8 +1,10 @@
+import { ease } from '../environment/time.js'
+import { line, oval } from './ink.js'
 import { branchPainter } from './foliage.js'
 
 // 只在生成河岸缓存时画一次。各季沿用同一套骨架和枝梢位置。
 export function drawPeachTree(c, { x, y, size }, style, random) {
-  const { stage, night, blossom, foliage, snow } = style
+  const { stage, night, blossom, foliage, snow, peach } = style
   const colors = blossom || foliage
   const bark = night ? '#251e31' : '#542f27'
   const rim = night ? '#795968' : '#b57249'
@@ -39,10 +41,21 @@ export function drawPeachTree(c, { x, y, size }, style, random) {
     }
   }
 
-  bough(0, -1, 17, -28, -6, -60, 26)
-  bough(-6, -60, -32, -99, -12, -139, 17)
-  bough(-6, -60, 33, -66, 52, -108, 13)
-  bough(-19, -87, -79, -83, -96, -117, 11)
+  const trunk = peach?.trunk ?? 26
+  bough(0, -1, 17, -28, -6, -60, trunk)
+  bough(-6, -60, -32, -99, -12, -139, trunk * 17 / 26)
+  bough(-6, -60, 33, -66, 52, -108, trunk / 2)
+  bough(-19, -87, -79, -83, -96, -117, trunk * 11 / 26)
+  if (peach) {
+    c.save()
+    c.globalAlpha *= peach.bark
+    line(c, rim, 2.8, -8, -3, -2, -18, -3, -26)
+    line(c, bark, 2.7, 12, -4, 15, -19, 12, -30)
+    line(c, rim, 1.9, 2, -48, -2, -55, -5, -68)
+    oval(c, 8, -23, 4.4, 6.4, rim, .25)
+    oval(c, 9, -22, 3, 4.8, bark, .25)
+    c.restore()
+  }
   const sprays = [
     [-12, -139, -37, -203, 33], [-12, -139, 23, -181, 36],
     [52, -108, 88, -163, 29], [52, -108, 119, -111, 25],
@@ -84,6 +97,39 @@ export function drawPeachTree(c, { x, y, size }, style, random) {
     }
     cluster(tx, ty - 8, r)
   })
+  // 新枝排在原树冠之后，保留原有花簇与蝴蝶落点，不消耗前面枝梢的随机数。
+  if (peach) {
+    const { shoot, lower, scar } = peach
+    const sprig = (x, y, side, growth) => {
+      const dx = x + side * 42 * growth, dy = y - 24 * growth
+      const u = x + side * 27 * growth, v = y - 4 * growth
+      // 未发芽时仍取同一批花簇坐标，另一侧的花不会跟着这根枝条换位置。
+      c.save()
+      c.globalAlpha *= ease(growth * 5)
+      bough(x, y, u, v, dx, dy, 3 + 5 * growth)
+      bough(dx, dy, dx + side * 7, dy - 3, dx + side * 12, dy - 11, 2.7)
+      if (stage === 'buds') {
+        oval(c, dx, dy, 3.4, 5, night ? '#da8197' : '#f58b98', side * .6)
+      } else if (snow) {
+        line(c, snow, 2.5, x, y - 3, u - side * 3, v - 6, dx, dy - 1)
+      } else if (stage === 'sparse') {
+        oval(c, dx, dy + 4, 4, 9, foliage[3], side * .52)
+      } else if (stage !== 'bare') {
+        cluster(dx + side * 5, dy - 6, 6 + growth * 12)
+      }
+      c.restore()
+    }
+    bough(4, -39, -12, -40, -24, -55, 10)
+    sprig(-21, -52, -1, shoot)
+    if (scar) {
+      c.save()
+      c.globalAlpha *= scar
+      oval(c, -24, -55, 4.8, 3.4, night ? '#917261' : '#f3c28c', -.72, bark)
+      oval(c, -24, -55, 2, 1.4, rim, -.72)
+      c.restore()
+    }
+    sprig(10, -32, 1, lower)
+  }
   // 树根藏在石岸的草丛和积雪里。
   for (let i = 0; i < 20; i++) {
     const u = (i * .619 % 1) * 60 - 30

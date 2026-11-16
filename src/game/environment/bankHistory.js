@@ -25,3 +25,19 @@ export function bridgeHistory(seed, year) {
     }
   })
 }
+
+// 树干持续增粗，越老长得越慢。侧枝先伸长，受损后从留下的枝杈重新抽芽。
+export function peachHistory(seed, year) {
+  const pattern = seedFor(seed, 0x9a63)
+  const age = 1 - Math.exp(-year / (24 + pattern % 9))
+  const interval = 26 + (pattern >>> 8) % 10
+  const firstBreak = 16 + (pattern >>> 16) % 6
+  const since = year < firstBreak ? year + interval - firstBreak : (year - firstBreak) % interval
+  return {
+    trunk: 20 + 19 * age,
+    bark: age,
+    scar: year < firstBreak ? 0 : 1 - .72 * ease(since / 12),
+    shoot: ease(since / 9),
+    lower: ease((year - 5 - (pattern >>> 24) % 5) / 16),
+  }
+}

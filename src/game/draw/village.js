@@ -1,4 +1,4 @@
-import { bridgeHistory } from '../environment/bankHistory.js'
+import { bridgeHistory, peachHistory } from '../environment/bankHistory.js'
 import { drawBridgeStone } from './bridgeStone.js'
 import { mixPalette } from './color.js'
 import { oval, stroke, wash } from './ink.js'
@@ -327,8 +327,10 @@ export function drawVillage(ctx, scene) {
       : ['#50463b', '#766246', '#917b57', '#b09467', '#d7ba84']
   }
   // 屋顶位置只取决于画布尺寸。昼夜与季节缓存复用相同的檐口。
+  const dated = scene.titleScreen && scene.worldSeed != null && scene.yearIndex != null
   const style = {
-    stones: scene.titleScreen && scene.yearIndex != null ? bridgeHistory(scene.worldSeed, scene.yearIndex) : null,
+    stones: dated ? bridgeHistory(scene.worldSeed, scene.yearIndex) : null,
+    peach: dated ? peachHistory(scene.worldSeed, scene.yearIndex) : null,
     night, season, scale, shore, stage, foliage, eaves: scene.eaves?.length ? null : scene.eaves,
     snow: stage === 'snow' && (night ? '#cfe6ff' : '#fffefa'),
     blossom: stage === 'bloom' && (night
