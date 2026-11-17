@@ -1,5 +1,5 @@
 import { peachStorm } from './peachStorm.js'
-import { daysPerYear, growingYear, previewAtDay, previewSeconds, seasons } from './seasons.js'
+import { dayAtPreview, daysPerYear, growingYear, previewAtDay, previewSeconds, seasons } from './seasons.js'
 import { daylight, ease } from './time.js'
 import { createYear } from './year.js'
 
@@ -9,11 +9,10 @@ function calmDay(day, seed) {
   const start = previewAtDay(day)
   const year = createYear(start, seed)
   const at = when => year(start + (when - day) * 24)
-  const summer = growingYear(day) * daysPerYear + seasons.autumn.start - 1
+  const autumn = growingYear(day) * daysPerYear + seasons.autumn.start - 1
   let best = { start: day, duration: 0 }
   // 快览中夏夜雨停到秋雾起来之间，以这个晴日为第二个清晨。
-  for (let i = 0; i <= 16; i++) {
-    const date = summer - 12 + (i % 2 ? -(i + 1) / 2 : i / 2)
+  for (let date = Math.floor(day) + 1; date < autumn; date++) {
     let since = 6.5
     for (let h = 6.5; h <= 18; h += .25) {
       const s = at(date + h / 24)
@@ -37,11 +36,29 @@ function planFor(day, seed) {
     const plan = calmDay(day, seed)
     // 快览只占雨歇后、秋雾前的时段，保留原先的雷暴、蛙鸣和星夜。
     const autumn = previewAtDay(growingYear(day) * daysPerYear + seasons.autumn.start - 1)
-    const middle = previewAtDay(plan.start + plan.duration * .5 / 24)
-    const show = Math.min(autumn - 2 - plan.duration, Math.max(autumn - 15.5, middle - plan.duration / 2))
-    windows.set(key, { ...plan, autumn, show })
+    const show = autumn - 15.5
+    // 两种速度在雨后都用一秒看一小时，余下的夏日仍在入秋前走完。
+    const fast = [day, dayAtPreview(show), dayAtPreview(show + plan.duration), dayAtPreview(autumn)]
+    const real = [day, plan.start, plan.start + plan.duration / 24, fast[3]]
+    windows.set(key, { ...plan, autumn, show, fast, real })
   }
   return windows.get(key)
+}
+
+// 仅重新分配折枝到秋初的时间。保存世界日期，反向换算可从同一帧恢复快览。
+export function stormCalendar(day, seed, reverse = false) {
+  const year = growingYear(day)
+  const date = day - year * daysPerYear + 1
+  if (date < seasons.summer.start || date >= seasons.autumn.start) return day
+  const storm = peachStorm(seed, year)
+  if (storm == null || year !== growingYear(storm) || day <= storm) return day
+  const { fast, real, duration } = planFor(storm, seed)
+  if (!duration) return day
+  const from = reverse ? real : fast
+  const to = reverse ? fast : real
+  const i = day < from[1] ? 0 : day < from[2] ? 1 : 2
+  const p = (day - from[i]) / (from[i + 1] - from[i])
+  return to[i] + (to[i + 1] - to[i]) * p
 }
 
 // seconds 以断枝为零，before 以风雨抵岸为零，after 以雨后清晨为零。
@@ -54,7 +71,7 @@ export function stormStory(s) {
   if (days < -45 || days >= 6 * daysPerYear) return null
   const quick = s.dayIndex == null
   const { start, duration, show, date, autumn } = planFor(day, s.worldSeed)
-  const now = previewAtDay(s.worldDay)
+  const now = previewAtDay(s.previewDay ?? s.worldDay)
   const seconds = quick ? now - previewAtDay(day) : days * 24
   const before = quick ? now - (autumn - 15 * previewSeconds / 24) : seconds + 1.6
   const after = quick ? now - show : (s.worldDay - start) * 24
@@ -65,6 +82,10 @@ export function stormStory(s) {
 
 // 快览只在折枝当年加一轮日出日落。新一天从夜色里渐亮，秋初仍衔接原来的凌晨四点。
 export function prepareStormStory(s) {
+  if (s.titleScreen && s.dayIndex == null && s.previewDay == null && s.worldDay != null) {
+    s.previewDay = s.worldDay
+    s.worldDay = stormCalendar(s.previewDay, s.worldSeed)
+  }
   const story = stormStory(s)
   s.stormStory = story
   if (!story || !story.duration) return

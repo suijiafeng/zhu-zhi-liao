@@ -38,6 +38,7 @@ export function createWaterside(ctx, view) {
   return (t, game) => {
     const mod = game?.mod
     const environment = game?.environment ?? view?.year?.(t) ?? homeEnvironment(t, view?.seed)
+    scene.previewDay = environment.previewDay
     Object.assign(scene, environment)
     scene.quiet = view?.quiet ?? (!!game && game.mode !== 'leisure')
     scene.titleScreen = !game

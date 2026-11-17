@@ -3,7 +3,8 @@ import test from 'node:test'
 import { homeEnvironment } from '../src/game/environment/home.js'
 import { peachStorm } from '../src/game/environment/peachStorm.js'
 import { daysPerYear, previewAtDay } from '../src/game/environment/seasons.js'
-import { prepareStormStory } from '../src/game/environment/stormStory.js'
+import { createWorldClock } from '../src/game/environment/worldClock.js'
+import { prepareStormStory, stormCalendar } from '../src/game/environment/stormStory.js'
 import { createYear } from '../src/game/environment/year.js'
 import { branchPose } from '../src/game/draw/branchRest.js'
 import { prepareFisher } from '../src/game/draw/bankAngler.js'
@@ -72,5 +73,36 @@ test('船夫手掌握住同一截桃枝，重逢那年枝叉正好托住鱼竿�
     const y = (rod.gripY + 3) * (1 - u) ** 2 + ((rod.gripY + rod.tipY) - 8) * u * (1 - u) + rod.tipY * u ** 2
     assert.ok(u > 0 && u < .5 && Math.abs(y + 18) < 2)
     assert.equal(branchPose(at(6033)).stem, planted.stem)
+  }
+})
+
+test('鸭羽交给燕子的途中切换到逐日、退出、再回快览不重演', t => {
+  const seed = 4, day = peachStorm(seed, 18), time = previewAtDay(day)
+  const { after, duration } = watch(homeEnvironment(time, seed)).stormStory
+  const elapsed = -after + duration * 6.5 / 10.6
+  let data = JSON.stringify({ seed, day, savedAt: 100 })
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: () => data, setItem: (_, value) => { data = value },
+  } })
+  t.after(() => original ? Object.defineProperty(globalThis, 'localStorage', original) : delete globalThis.localStorage)
+  const quick = createWorldClock(true, 0, 100)
+  const frame = watch(quick.at(elapsed))
+  quick.stop(elapsed, 200)
+  const daily = createWorldClock(false, 0, 200)
+  const slow = watch(daily.at(0))
+  daily.stop(0, 300)
+  const again = watch(createWorldClock(true, 0, 300).at(0))
+  for (const s of [frame, slow, again]) {
+    assert.ok(Math.abs(s.worldDay - frame.worldDay) < 1e-7)
+    assert.ok(Math.abs(s.stormStory.after / duration - 6.5 / 10.6) < 1e-7)
+  }
+  let prev = day
+  for (let i = 1; i < 500; i++) {
+    const d = day + i / 8
+    const actual = stormCalendar(d, seed)
+    assert.ok(actual > prev)
+    assert.ok(Math.abs(stormCalendar(actual, seed, true) - d) < 1e-7)
+    prev = actual
   }
 })
