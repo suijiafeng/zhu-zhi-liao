@@ -118,6 +118,9 @@ export function previewFor(seed, round) {
     [80, 86, { waterside: winter[3] }],
     [89, 93.5, { waterside: 'shoreIce' }],
   ]
+  // 来客的行程可以跨过天象的切换。晴夏里小龟从热浪初起一直晒到晚霞散去。
+  const visits = highlights.flatMap(([start, end, { life }]) =>
+    life ? [{ start, end: life === 'turtle' ? summer[4][1] : end, life }] : [])
   // 从清晨四点起算。阵雨前留够收竿的时间，秋风很大的那天让石头空着。
   const fishing = [
     // 小猫走到石阶时晨雨已经停了。若等鱼期间还会下雨，就让它留在栈桥。
@@ -128,6 +131,6 @@ export function previewFor(seed, round) {
   ]
   return {
     fronts, highlights, fishing, snowy, moons: [previousMoon, springNight[1], summerNight[1], autumnNight, winterNight],
-    plantSeed, crossings,
+    plantSeed, crossings, visits,
   }
 }

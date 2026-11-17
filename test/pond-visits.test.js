@@ -1,6 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { frogVisit, turtleVisit } from '../src/game/environment/pondVisits.js'
+import { homeEnvironment } from '../src/game/environment/home.js'
+
+test('晴夏里热浪散去、晚霞升起，小龟在石头上连续停留半分钟', () => {
+  const sky = new Set()
+  let last
+  for (let t = 81; t <= 110; t += .25) {
+    const scene = homeEnvironment(t, 1)
+    assert.equal(scene.life, 'turtle')
+    assert.ok(scene.lifeDuration >= 30)
+    if (last) assert.ok(Math.abs(scene.lifeAge - last.lifeAge - .25) < 1e-8)
+    if (t > 83 && t < 109) assert.equal(scene.lifeAlpha, 1)
+    sky.add(scene.skyEvent)
+    last = scene
+  }
+  assert.deepEqual(sky, new Set(['heatHaze', null, 'fieryClouds']))
+  assert.equal(homeEnvironment(113, 1).life, 'bat')
+})
 
 test('a frog peeks, kicks onto the pad, calls, dives and peeks once more before leaving', () => {
   for (const duration of [4, 9.375, 10.9375]) {

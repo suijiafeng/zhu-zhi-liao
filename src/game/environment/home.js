@@ -29,7 +29,10 @@ export function homeEnvironment(seconds, seed = 0) {
   const alpha = detail ? ease(Math.min(clock - start, end - clock) / .6) : 0
   // 只在白天切换不同夜晚的月相，避免换季时半空中的月亮跳变。
   const moonPhase = moons[1 + Math.floor((clock - 6) / 24)]
-  const crossing = preview.crossings.find(({ start, end }) => clock >= start && clock < end)
+  const active = ({ start, end }) => clock >= start && clock < end
+  const crossing = preview.crossings.find(active)
+  const visit = preview.visits.find(active)
+  const fade = visit?.life === 'ducks' ? .33 : .6
   return {
     ...daylight((clock + 4) % 24),
     worldDay: dayAtPreview(seconds), worldSeed: seed, yearIndex: round,
@@ -45,11 +48,12 @@ export function homeEnvironment(seconds, seed = 0) {
     boatAlpha: crossing ? ease(Math.min(clock - crossing.start, crossing.end - clock) / .65) : 0,
     boatAge: crossing ? (clock - crossing.start) / hoursPerSecond : 0,
     boatProgress: crossing ? (clock - crossing.start) / (crossing.end - crossing.start) : 0,
-    skyEvent: null, waterside: null, life: null, changeLead: false, ...detail,
-    detailAlpha: alpha, lifeAlpha: detail?.life === 'ducks' ? ease(Math.min(clock - start, end - clock) / .33) : alpha,
-    lifeAge: detail?.life ? (clock - start) / hoursPerSecond : 0,
-    lifeDuration: detail?.life ? (end - start) / hoursPerSecond : 0,
-    lifeProgress: detail?.life ? (clock - start) / (end - start) : 0,
+    skyEvent: null, waterside: null, changeLead: false, ...detail,
+    detailAlpha: alpha, life: visit?.life ?? null,
+    lifeAlpha: visit ? ease(Math.min(clock - visit.start, visit.end - clock) / fade) : 0,
+    lifeAge: visit ? (clock - visit.start) / hoursPerSecond : 0,
+    lifeDuration: visit ? (visit.end - visit.start) / hoursPerSecond : 0,
+    lifeProgress: visit ? (clock - visit.start) / (visit.end - visit.start) : 0,
     skyAge: detail?.skyEvent ? (clock - start) / hoursPerSecond : 0,
     skyProgress: detail?.skyEvent ? (clock - start) / (end - start) : undefined,
   }
