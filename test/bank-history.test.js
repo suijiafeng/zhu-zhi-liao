@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bankYear, bridgeHistory, peachHistory } from '../src/game/environment/bankHistory.js'
 import { homeEnvironment } from '../src/game/environment/home.js'
+import { daysPerYear, previewAtDay, seasons } from '../src/game/environment/seasons.js'
 import { createYear } from '../src/game/environment/year.js'
 import { villageLayers } from '../src/game/draw/villageLayer.js'
 
@@ -46,14 +47,58 @@ test('修桥只换一处石料，旧缝保留，跨年直接查到补石和青�
   }
 })
 
-test('桃树旧枝折后留疤再发芽，主干不会在新春或换代时缩回去', () => {
-  for (const seed of [0, 27, 719]) {
-    const at = year => peachHistory(seed, year)
-    const broken = Array.from({ length: 24 }, (_, year) => year).find(year => at(year).scar === 1)
-    assert.ok(at(broken - 1).shoot === 1 && at(broken).shoot === 0)
-    assert.ok(at(broken + 3).shoot > 0 && at(broken + 3).shoot < 1)
-    assert.ok(at(broken + 9).shoot === 1 && at(broken + 9).scar > 0)
-    assert.ok(at(60).trunk > at(broken).trunk && at(broken).trunk > at(0).trunk)
-    assert.ok(at(100000).trunk <= 39)
+const branches = scene => villageLayers({ ...scene, titleScreen: true }).map(f => f.peach)
+
+test('只有快览与逐日同一时刻的强暴风雨或雷暴才折枝，雨前枝条仍在', () => {
+  const types = new Set()
+  for (const seed of [4, 27, 719, 819]) {
+    const day = Array.from({ length: 30 }, (_, year) => peachHistory(seed, year).stormDay).find(d => d != null)
+    assert.ok(day != null)
+    const time = previewAtDay(day)
+    const quick = t => homeEnvironment(t, seed)
+    const slow = createYear(time, seed)
+    assert.equal(quick(time).weather, slow(time).weather)
+    assert.ok(Math.abs(slow(time).windDirection) >= .7)
+    types.add(quick(time).weather)
+    for (const at of [quick, slow]) {
+      const storm = at(time)
+      assert.equal(storm.season, 'summer')
+      assert.ok(Math.abs(storm.worldDay - day) < 1e-8)
+      assert.ok(storm.rain > .95 && storm.windStrength > .85)
+      assert.ok(branches(at(time - .1)).every(p => p.shoot === 1 && p.scar === 0))
+      assert.ok(branches(at(time + .1)).every(p => !p.shoot && p.scar === 1))
+    }
+  }
+  assert.deepEqual(types, new Set(['storm', 'thunderstorm']))
+})
+
+test('错过夏日风暴，秋冬仍是断口，来春才长嫩芽；跨年后主干继续长粗', () => {
+  const seed = 4
+  const year = 18
+  const at = offset => homeEnvironment(previewAtDay(year * daysPerYear + offset), seed)
+  assert.ok(peachHistory(seed, year).stormDay != null)
+  // 直接打开秋景或下一年的一月，枝条都不会因为日历翻年而复原。
+  for (const day of [seasons.autumn.start + 10, daysPerYear + 15]) {
+    assert.ok(branches(at(day)).every(p => p.scar === 1 && !p.shoot && !p.sprouting))
+  }
+  const boundary = daysPerYear + seasons.spring.start - 1
+  const winter = at(boundary - 1)
+  const layers = villageLayers({ ...winter, titleScreen: true })
+  assert.ok(layers.some(f => f.season === 'winter' && !f.peach.shoot))
+  assert.ok(layers.some(f => f.season === 'spring' && f.peach.sprouting))
+  const bud = branches(at(boundary + 1))[0]
+  assert.ok(bud.sprouting && bud.shoot > 0 && bud.shoot < 1 && bud.scar > 0)
+  assert.ok(peachHistory(seed, year + 3).shoot > bud.shoot)
+  assert.equal(peachHistory(seed, year + 9).shoot, 1)
+  assert.ok(peachHistory(seed, 60).trunk > bud.trunk && bud.trunk > peachHistory(seed, 0).trunk)
+  assert.ok(peachHistory(seed, 100000).trunk <= 39)
+})
+
+test('老枝也能安然度过一轮夏天，不能因树龄到了就折断', () => {
+  for (let year = 0; year < 30; year++) {
+    const tree = peachHistory(2, year, year * daysPerYear + seasons.autumn.start)
+    assert.equal(tree.stormDay, null)
+    assert.equal(tree.scar, 0)
+    assert.equal(tree.shoot, 1)
   }
 })

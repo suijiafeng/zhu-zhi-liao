@@ -1,4 +1,5 @@
 import { ease } from '../environment/time.js'
+import { mixColor } from './color.js'
 import { line, oval } from './ink.js'
 import { branchPainter } from './foliage.js'
 
@@ -100,15 +101,24 @@ export function drawPeachTree(c, { x, y, size }, style, random) {
   // 新枝排在原树冠之后，保留原有花簇与蝴蝶落点，不消耗前面枝梢的随机数。
   if (peach) {
     const { shoot, lower, scar } = peach
+    const moving = style.season === 'summer' && peach.stormDay != null
     const sprig = (x, y, side, growth) => {
+      const sprouting = side < 0 && peach.sprouting
+      if (sprouting && stage === 'buds') growth *= .65
       const dx = x + side * 42 * growth, dy = y - 24 * growth
       const u = x + side * 27 * growth, v = y - 4 * growth
-      // 未发芽时仍取同一批花簇坐标，另一侧的花不会跟着这根枝条换位置。
+
       c.save()
       c.globalAlpha *= ease(growth * 5)
       bough(x, y, u, v, dx, dy, 3 + 5 * growth)
       bough(dx, dy, dx + side * 7, dy - 3, dx + side * 12, dy - 11, 2.7)
-      if (stage === 'buds') {
+      if (sprouting && (stage === 'buds' || stage === 'bloom' || stage === 'green')) {
+        // 新梢第一春只长嫩叶，旁边的大枝已经开花。留出断口。
+        const leaf = stage === 'buds' ? 5 : 8
+        oval(c, dx - 9, dy - 8, leaf, leaf * .45, foliage[2], .42)
+        line(c, foliage[4], 1, dx - 6, dy - 7, dx - 13, dy - 10)
+        oval(c, dx - 3, dy - 11, leaf * .9, leaf * .43, foliage[3], -1.25)
+      } else if (stage === 'buds') {
         oval(c, dx, dy, 3.4, 5, night ? '#da8197' : '#f58b98', side * .6)
       } else if (snow) {
         line(c, snow, 2.5, x, y - 3, u - side * 3, v - 6, dx, dy - 1)
@@ -120,15 +130,15 @@ export function drawPeachTree(c, { x, y, size }, style, random) {
       c.restore()
     }
     bough(4, -39, -12, -40, -24, -55, 10)
-    sprig(-21, -52, -1, shoot)
-    if (scar) {
+    // 先画右枝，避免左枝折断后改变另一侧花簇的随机数。
+    sprig(10, -32, 1, lower)
+    sprig(-21, -52, -1, moving ? 0 : shoot)
+    if (scar && !moving) {
       c.save()
       c.globalAlpha *= scar
-      oval(c, -24, -55, 4.8, 3.4, night ? '#917261' : '#f3c28c', -.72, bark)
-      oval(c, -24, -55, 2, 1.4, rim, -.72)
+      drawScar(c, night ? 1 : 0, bark, rim)
       c.restore()
     }
-    sprig(10, -32, 1, lower)
   }
   // 树根藏在石岸的草丛和积雪里。
   for (let i = 0; i < 20; i++) {
@@ -139,4 +149,52 @@ export function drawPeachTree(c, { x, y, size }, style, random) {
     c.fill()
   }
   c.restore()
+}
+
+function drawScar(c, darkness, bark, rim) {
+  oval(c, -24, -55, 4.8, 3.4, mixColor('#f3c28c', '#917261', darkness), -.72, bark)
+  oval(c, -24, -55, 2, 1.4, rim, -.72)
+}
+
+// 折前绕枝杈受风，折后沿抛物线跌落。枝梢先触地，余下的叶子慢慢飘进草丛。
+export function drawStormBranch(c, { x, y, size }, age, leaves, { darkness, windSpeed = 0 }) {
+  const bark = mixColor('#542f27', '#251e31', darkness)
+  const rim = mixColor('#b57249', '#795968', darkness)
+  c.translate(x, y)
+  c.scale(size, size)
+  c.lineCap = 'round'
+  if (age >= 0) {
+    c.save()
+    c.globalAlpha *= ease(age / .24)
+    drawScar(c, darkness, bark, rim)
+    c.restore()
+  }
+  if (age >= 7) return
+  const strain = ease(1 + age / 1.6)
+  const bend = strain * (.32 + .055 * Math.sin(10 * Math.min(0, age)))
+  const fall = Math.max(0, Math.min(1, age / .94))
+  const settle = ease((age - .7) / .48)
+  c.save()
+  c.globalAlpha *= 1 - ease((age - 3) / 4)
+  c.translate(-21 + windSpeed * 12 * fall, -52 + 41 * fall * fall + 4 * settle)
+  c.rotate(-bend - .45 * fall + .31 * settle - .08 * windSpeed * (1 - fall))
+  const bough = branchPainter(c, bark, rim)
+  bough(0, 0, -27, -4, -42, -24, 8)
+  bough(-42, -24, -49, -27, -54, -35, 2.7)
+  for (let i = 0; i < 58; i++) {
+    const a = i * 2.4, r = 17 * Math.sqrt(i / 58)
+    const dx = Math.cos(a) * r, dy = Math.sin(a) * r * .78
+    const shade = dy > 0 ? i % 3 : 1 + i % 3
+    oval(c, -47 + dx, -30 + dy, 4 + i % 3, 2.6, leaves[shade], a)
+  }
+  c.restore()
+  for (let i = 0; i < 6; i++) {
+    const p = (age - .08 * i) / (1.2 + i * .24)
+    if (p <= 0 || p >= 1) continue
+    c.save()
+    c.globalAlpha *= 1 - ease((p - .7) / .3)
+    const drift = windSpeed * (16 + i * 6) * p + Math.sin(p * 8 + i) * 8
+    oval(c, -78 + drift, -64 + 60 * p, 5, 2.4, leaves[i % 4], p * 7 + i)
+    c.restore()
+  }
 }

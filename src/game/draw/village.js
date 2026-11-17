@@ -1,4 +1,4 @@
-import { bridgeHistory, peachHistory } from '../environment/bankHistory.js'
+import { bridgeHistory } from '../environment/bankHistory.js'
 import { drawBridgeStone } from './bridgeStone.js'
 import { mixPalette } from './color.js'
 import { oval, stroke, wash } from './ink.js'
@@ -330,7 +330,7 @@ export function drawVillage(ctx, scene) {
   const dated = scene.titleScreen && scene.worldSeed != null && scene.yearIndex != null
   const style = {
     stones: dated ? bridgeHistory(scene.worldSeed, scene.yearIndex) : null,
-    peach: dated ? peachHistory(scene.worldSeed, scene.yearIndex) : null,
+    peach: scene.peach,
     night, season, scale, shore, stage, foliage, eaves: scene.eaves?.length ? null : scene.eaves,
     snow: stage === 'snow' && (night ? '#cfe6ff' : '#fffefa'),
     blossom: stage === 'bloom' && (night

@@ -1,6 +1,9 @@
-import { bankYear } from '../environment/bankHistory.js'
+import { bankYear, peachHistory } from '../environment/bankHistory.js'
 import { bankStages } from '../environment/vegetation.js'
-import { drawVillage } from './village.js'
+import { previewSeconds, seasonLength } from '../environment/seasons.js'
+import { mixPalette } from './color.js'
+import { drawStormBranch } from './peach.js'
+import { drawVillage, foliageBySeason, peachPosition } from './village.js'
 
 // 日夜、季节和树木可能同时处在交接中。每张岸景的权重之和始终为一。
 export function villageLayers(scene) {
@@ -9,10 +12,11 @@ export function villageLayers(scene) {
   function add(key, weight) {
     if (!weight) return
     const yearIndex = bankYear(scene, key)
+    const peach = yearIndex == null ? null : peachHistory(scene.worldSeed, yearIndex, scene.worldDay)
     for (const [stage, amount] of bankStages(scene, key)) {
       if (!amount) continue
-      if (darkness < 1) layers.push({ season: key, stage, yearIndex, night: false, alpha: weight * amount * (1 - darkness) })
-      if (darkness > 0) layers.push({ season: key, stage, yearIndex, night: true, alpha: weight * amount * darkness })
+      if (darkness < 1) layers.push({ season: key, stage, yearIndex, peach, night: false, alpha: weight * amount * (1 - darkness) })
+      if (darkness > 0) layers.push({ season: key, stage, yearIndex, peach, night: true, alpha: weight * amount * darkness })
     }
   }
   add(season, 1 - seasonMix)
@@ -33,14 +37,14 @@ export function villagePainter(ctx, scene) {
     canvas.height = height
     return canvas.getContext('2d')
   }
-  function layerFor({ season, stage, night, yearIndex }) {
+  function layerFor({ season, stage, night, yearIndex, peach }) {
     const key = [season, stage, night, scene.worldSeed, yearIndex].join('/')
     if (!cache.has(key)) {
       const ink = surface()
       if (!ink) return
       ink.scale(width / w, height / (shore - top))
       ink.translate(0, -top)
-      drawVillage(ink, { ...scene, season, night, stage, yearIndex })
+      drawVillage(ink, { ...scene, season, night, stage, yearIndex, peach })
       cache.set(key, ink.canvas)
     }
     const layer = cache.get(key)
@@ -48,8 +52,7 @@ export function villagePainter(ctx, scene) {
     cache.set(key, layer)
     return layer
   }
-  return () => {
-    const frames = villageLayers(scene)
+  function paint(frames) {
     const layers = frames.map(layerFor)
     // 平日保留两张便于昼夜轮换。交接结束后释放额外的树色和积雪层。
     while (cache.size > Math.max(2, frames.length)) cache.delete(cache.keys().next().value)
@@ -70,5 +73,22 @@ export function villagePainter(ctx, scene) {
       blend.drawImage(layer, 0, 0)
     }
     ctx.drawImage(blend.canvas, 0, top, w, shore - top)
+  }
+
+  return () => {
+    const frames = villageLayers(scene)
+    paint(frames)
+    // 只把受风的低枝移出当年夏景的缓存。折断时刻相同，落地动作按各自的播放速度展开。
+    const summer = frames.find(frame => frame.season === 'summer' && frame.peach?.stormDay != null)
+    if (!summer) return
+    const speed = scene.dayOfYear == null ? previewSeconds / seasonLength('summer') : 24
+    const age = (scene.worldDay - summer.peach.stormDay) * speed
+    const mix = scene.seasonMix ?? 0
+    const weight = scene.season === 'summer' ? 1 - mix : mix
+    const { day, night } = foliageBySeason.summer
+    ctx.save()
+    ctx.globalAlpha *= weight
+    drawStormBranch(ctx, peachPosition(scene), age, mixPalette(day, night, scene.darkness), scene)
+    ctx.restore()
   }
 }
