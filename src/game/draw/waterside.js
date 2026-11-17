@@ -10,6 +10,7 @@ import { villagePainter } from './villageLayer.js'
 import { drawWillows } from './willow.js'
 import { drawSwallowNest } from './swallowNest.js'
 import { prepareFisher, drawFisher, drawFishingLine } from './bankAngler.js'
+import { drawBranchRest } from './branchRest.js'
 import { drawRiver } from './river.js'
 import { drawBoat } from './boat.js'
 import { dockLayout, drawDock } from './dock.js'
@@ -66,6 +67,7 @@ export function createWaterside(ctx, view) {
     drawSwallowNest(ctx, scene, t)
     scene.fishing = prepareFisher(scene)
     drawFisher(ctx, scene, t, wind)
+    drawBranchRest(ctx, scene, t)
     if (scene.quiet) {
       // 让薄雾进入倒影，夜间只保留一层很淡的蓝灰色。
       ctx.save()

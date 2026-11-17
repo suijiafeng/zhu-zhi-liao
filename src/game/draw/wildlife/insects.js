@@ -22,8 +22,9 @@ export function traceInsect(s, t, state) {
     if (progress != null) {
       const tree = peachPosition(s)
       const out = ease(progress / .43)
-      x = lerp(tree.x - 65 * tree.size, x, out)
-      y = lerp(tree.y - 146 * tree.size, y, out) - 42 * Math.sin(out * Math.PI)
+      const shoot = s.stormStory?.days > 0 && s.stormStory.days < 365 && s.season === 'spring'
+      x = lerp(tree.x - (shoot ? 39 : 65) * tree.size, x, out)
+      y = lerp(tree.y - (shoot ? 69 : 146) * tree.size, y, out) - 42 * Math.sin(out * Math.PI)
       depth *= .15 + .85 * out
       scale = .43 * depthScale(s, depth)
     }
@@ -68,6 +69,19 @@ export function traceInsect(s, t, state) {
     x = lerp(x, motion.tipX - close * (butterfly ? 4 : 8) + orbit * (74 + 38 * Math.cos(t * 2.3)), state.approach)
     y = lerp(y, motion.tipY - close * (butterfly ? 13 : 26) - orbit * (42 + 29 * Math.sin(t * 2.3)), state.approach)
   }
+  // 暴雨前这趟飞行最后落在桃枝，第一阵风把它从枝头吹开。
+  const before = s.stormStory?.before
+  state.tree = !butterfly && before > -12 && before < 0
+  if (state.tree) {
+    const tree = peachPosition(s)
+    const arrive = ease((before + 11) / 4)
+    const flee = ease((before + 3) / 2.5)
+    x = lerp(x, tree.x - (79 + 115 * flee) * tree.size, arrive)
+    y = lerp(y, tree.y - (92 + 84 * flee) * tree.size, arrive) - 30 * Math.sin(arrive * Math.PI)
+    scale = lerp(scale, tree.size * .23, arrive)
+    state.rest = arrive * (1 - flee)
+    state.ring = null
+  }
   state.scale = scale
   state.alpha = airFade(s, depth)
   const burst = 110 * depth * Math.min(state.alarm * 6, 1) * (1 - ease(state.alarm / 1.8))
@@ -109,7 +123,7 @@ export function butterfly(c, s, t, state) {
 
 export function dragonfly(c, s, t, state) {
   if (state.ring) splash(c, state.ring.x, state.ring.y, state.dip, .74 * state.ring.scale)
-  const perch = s.perch
+  const perch = state.tree ? null : s.perch
   const land = perch?.x == null ? 0 : ease((s.lifeProgress - .55) / .2)
   const depart = land && ease((s.lifeProgress - .89) / .11)
   const k = land ? lerp(state.scale, .45 * perch.scale, land) : state.scale
