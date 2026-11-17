@@ -120,9 +120,10 @@ export function previewFor(seed, round) {
   ]
   // 从清晨四点起算。阵雨前留够收竿的时间，秋风很大的那天让石头空着。
   const fishing = [
-    { start: 1.65, end: 18.15 },
-    { start: 1.6, end: isSevereWeather(summer[0]) ? 8.75 : 16.2 },
-    autumn === 'wind' ? null : { start: 2.35, end: 17.5 },
+    // 小猫走到石阶时晨雨已经停了。若等鱼期间还会下雨，就让它留在栈桥。
+    { start: 1.65, end: 18.15, dry: spring[0] !== 'rain' },
+    { start: 1.6, end: isSevereWeather(summer[0]) ? 8.75 : 16.2, dry: summer[0] !== 'rain' },
+    autumn === 'wind' ? null : { start: 2.35, end: 17.5, dry: autumn !== 'rain' },
     snowy ? null : { start: 3.4, end: 11.8 },
   ]
   return {

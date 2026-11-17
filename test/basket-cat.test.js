@@ -32,6 +32,19 @@ test('橘猫先从栈桥走远，坐到竹篓边，沿石阶离开后才回到�
   assert.ok(waited >= 15)
 })
 
+test('先晴后雨的钓期，小猫一直留在码头，不在撑伞时突然消失', () => {
+  let dry = false, wet = false
+  for (let t = 1; t < 32; t++) {
+    const scene = frame(homeEnvironment(t))
+    dry ||= scene.rain === 0
+    wet ||= scene.rain > .3
+    assert.equal(scene.fishingWindow.dry, false)
+    assert.equal(scene.fishing.cat, undefined)
+    assert.ok(dockCats(scene).some(c => c.key === 'ginger-0'))
+  }
+  assert.ok(dry && wet)
+})
+
 test('逐日观景中白额小猫抬头看鱼，孩子同行、雨天或冬日晒背时不占石阶', () => {
   const scene = frame(createYear(0, 0)(5716))
   const { fishing } = scene

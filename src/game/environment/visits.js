@@ -51,6 +51,9 @@ export function dailyVisits(slots) {
     }
     if (!fishing && calm(local)) fishing = visit(slots, i, calm, 7)
   }
+  // 来回走石阶需要时间，整趟出行共用一次预报。云间的太阳雨也要算进去。
+  if (fishing) fishing.dry = slots.every(({ local }, i) =>
+    edges[i + 1] <= fishing.start || edges[i] >= fishing.end || !local.rain)
 
   // 夏天偶有一趟船随鸭群过河。其余班次避开鸭群、白鹭和衔泥的燕子。
   const daytime = visitors.get(1)
