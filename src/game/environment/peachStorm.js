@@ -2,6 +2,7 @@ import { sunlight, windowAt } from './almanac.js'
 import { createWeather } from './annualWeather.js'
 import { homeEnvironment } from './home.js'
 import { daysPerYear, previewAtDay, seasons } from './seasons.js'
+import { seedFor } from './random.js'
 import { windAt } from './wind.js'
 
 const storms = new Map()
@@ -33,7 +34,7 @@ function findStorm(seed, first) {
 
 // 一根老枝有八个夏天容易折断。若都躲过去，就留到下一轮。按树龄直接定位，
 // 最晚一次折枝距下一轮至少 19 年，届时旧伤已经长合。晴夏也缓存，避免逐帧翻查。
-export function peachStorm(seed, year, pattern) {
+export function peachStorm(seed, year, pattern = seedFor(seed, 0x9a63)) {
   const mature = 16 + (pattern >>> 16) % 6
   if (year < mature) return null
   const interval = 26 + (pattern >>> 8) % 10

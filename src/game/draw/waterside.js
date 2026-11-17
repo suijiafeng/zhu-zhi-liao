@@ -2,6 +2,7 @@ import { clamp } from '../utils.js'
 import { mixColor } from './color.js'
 import { homeEnvironment } from '../environment/home.js'
 import { windField } from '../environment/wind.js'
+import { prepareStormStory } from '../environment/stormStory.js'
 import { nestAt } from '../environment/nest.js'
 import { createSky, celestialPosition } from './sky.js'
 import { drawHaze, drawWeather } from './weather.js'
@@ -40,6 +41,7 @@ export function createWaterside(ctx, view) {
     scene.quiet = view?.quiet ?? (!!game && game.mode !== 'leisure')
     scene.titleScreen = !game
     scene.weatherTick = game?.tick ?? environment.weatherTick ?? t * 60
+    prepareStormStory(scene)
     if (!game) view?.light?.(scene.darkness)
     if (!game && scene.quiet && scene.skyEvent === 'rainbow') scene.detailAlpha *= .25
     scene.sun = celestialPosition(scene)
