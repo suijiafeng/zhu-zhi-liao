@@ -9,6 +9,7 @@ export function dockCats(scene) {
   if (scene.worldDay == null || scene.worldSeed == null) return seasonalCats(scene)
 
   const cats = familyAt(scene)
+  if (scene.stormStory) retreat(scene, cats)
   const guest = scene.fishing?.cat
   if (!guest) return cats
   // 先沿栈桥走回岸上，在画外绕过河湾。等它从石阶走远，才沿原路回码头。
@@ -20,6 +21,26 @@ export function dockCats(scene) {
   else if (left < walk) cat.arrival = ease(left / walk)
   else return cats.filter(c => c !== cat)
   return cats
+}
+
+// 风雨抵岸之前先送走幼猫。逐日观景的渐强段较短，提前走完最后几步。
+function retreat(scene, cats) {
+  const { before, seconds } = scene.stormStory
+  const p = scene.dayIndex == null ? 1 + before / 7 : 1 + (before + .9) / 3.8
+  if (!(p > 0 && seconds < 0) || scene.returning) return
+  const silver = cats.find(c => c.id === 'silver')
+  const kitten = cats.find(c => c.id === 'blaze' && c.age < .21 && !c.arrival)
+  if (silver && kitten && !silver.arrival && scene.fishing?.cat?.key !== kitten.key) {
+    silver.carry = { kitten, bend: ease((p - .07) / .16), lift: ease((p - .23) / .17) }
+  }
+  for (const cat of cats) {
+    if (cat.key === scene.fishing?.cat?.key) continue
+    cat.watch = ease(p / .12)
+    if (cat === silver?.carry?.kitten) continue
+    const start = cat.id === 'ginger' ? .64 : cat.id === 'silver' ? .4 : .21
+    const leave = ease((p - start) / .36)
+    cat.departure = Math.max(cat.departure, leave)
+  }
 }
 
 // 整趟出门按开始时的年龄和天气选一次。即使中途打开，也不会半路换成另一只猫。

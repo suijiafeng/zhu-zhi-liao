@@ -203,7 +203,7 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   const { darkness, dock, shelter } = scene
   const { offset = 0, round = 0, arrival = 0, departure = 0, delay = 0, old = 0 } = cat
   let x = dock.cat.x + (cat.x ?? 0) * dock.cat.size
-  const y = dock.cat.y + (cat.y ?? 0) * dock.cat.size
+  let y = dock.cat.y + (cat.y ?? 0) * dock.cat.size
   const size = dock.cat.size * cat.size
   // 上了年纪的猫走到半途歇脚。风暴来时仍要赶在雨前离岸。
   const step = Math.max(arrival, departure)
@@ -212,11 +212,22 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   const returning = arrival > 0 || (!departure && scene.returning)
   // 初见白额时，它从橘猫前爪后探出头。长大后才和大猫一样沿栈桥来去。
   const emerging = cat.id === 'blaze' && cat.age < .1 && arrival > 0 && !shelter
-  const travel = away * (emerging ? 38 * dock.cat.size : x + size * 100)
+  const { carry, held } = cat
+  const travel = held ? 0 : away * (emerging ? 38 * dock.cat.size : x + size * 100)
   t += offset
-  const state = pose(scene, t, Math.max(alert, ease(shelter / .11)), x, y, size, cat, together)
+  const state = pose(scene, t, Math.max(alert, ease(shelter / .11), cat.watch ?? 0), x, y, size, cat, together)
+  if (carry) {
+    const { bend, lift } = carry
+    state.dx = lerp(state.dx, lerp(22, 38, lift), bend)
+    state.dy = lerp(state.dy, lerp(-45, -53, lift), bend)
+    state.tilt = lerp(state.tilt, lerp(.25, .07, lift), bend)
+  }
+  if (held) {
+    x = lerp(x, held.x + 16 * size, held.lift)
+    y = lerp(y, held.y + 67 * size, held.lift)
+  }
   const pass = scene.prey?.splash
-  if (pass && !travel && !shelter && cat.id !== 'silver') {
+  if (pass && !travel && !shelter && !held && cat.id !== 'silver') {
     const action = washPose(pass, cat)
     state.wash = action
     x -= 46 * dock.cat.size * action.hide
@@ -230,7 +241,9 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   }
   c.save()
   if (emerging) c.globalAlpha *= ease((1 - arrival) / .65)
-  c.translate(x - travel, y + Math.min(x, travel) / dock.width * 44 * dock.deckScale)
+  y += Math.min(x, travel) / dock.width * 44 * dock.deckScale
+  x -= travel
+  c.translate(x, y)
   c.scale(size, size)
   if (travel ? !returning : cat.faceLeft) c.scale(-1, 1)
   const silver = cat.id === 'silver'
@@ -243,10 +256,24 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   coat.addColorStop(.67, fur)
   coat.addColorStop(1, white)
   const colors = { dark, white, coat, fur, round, together, old, curl: cat.curl ?? 0, blaze: cat.id === 'blaze' || cat.blaze }
-  oval(c, -8, 0, 53 + state.stretch * 23, 8, '#38192657')
+  oval(c, -8, 0, 53 + state.stretch * 23, 8, held ? '#38192628' : '#38192657')
+  if (held) {
+    c.translate(-16, -67)
+    c.rotate(held.lift * (.16 + .13 * Math.sin(7 * t)))
+    c.translate(16, 67)
+  }
   c.translate(0, -9 * state.spring)
   if (travel) trot(c, colors, (returning ? -travel : travel) / size, returning, state)
   else body(c, t, colors, state)
+  // 灰猫先画，白额沿用它这一帧的嘴部落点，跟随步子起伏。
+  if (carry?.lift) {
+    const { tilt, dx, dy, spring } = state
+    carry.kitten.held = {
+      x: x - size * (dx + 19 * Math.cos(tilt) - 12 * Math.sin(tilt)),
+      y: y + size * (dy + 19 * Math.sin(tilt) + 12 * Math.cos(tilt) - 9 * spring),
+      lift: carry.lift,
+    }
+  }
   c.save()
   face(c, t, breeze, colors, state)
   c.restore()
@@ -259,6 +286,19 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
 
 export function drawTabby(c, scene, t, breeze, alert) {
   const cats = dockCats(scene)
+  const story = scene.stormStory
+  if (story?.duration > 0 && story.after > -2 && story.after < story.duration) {
+    const { width, base, deckScale } = scene.dock
+    c.save()
+    c.globalAlpha *= ease((story.after + 2) / 2) * ease(1 - story.after / story.duration)
+    for (let i = 0; i < 9; i++) {
+      const x = width * (.14 + (i * .37) % .68)
+      const y = base + (i * 13 % 34 - 6) * deckScale
+      oval(c, x, y, 16 + i, 3, '#344e6052', -.1)
+      oval(c, x + 5, y - 1, 7 + 2 * Math.sin(t + i), 1, '#e5f9ffd1', -.1)
+    }
+    c.restore()
+  }
   // 码头空下来时，板面上还留着当初小橘猫磨出的爪痕。
   if (scene.titleScreen && scene.worldDay != null) {
     const { x, y, size } = scene.dock.cat
