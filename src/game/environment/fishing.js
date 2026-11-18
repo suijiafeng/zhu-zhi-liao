@@ -33,8 +33,10 @@ export function fishingAt(scene) {
   if (hour < window.start || hour >= window.end) return null
   const seed = seedFor(worldSeed ^ 0x423a, daily ? dayIndex : yearIndex * 4 + seasonOrder.indexOf(season))
   const winter = season === 'winter'
+  // 第五年的春渡，老人一定带着孩子来。出门时就决定同行，不让孩子在船到时才出现。
+  const firstWave = family.year === 4 && season === 'spring'
   const chance = winter ? .24 : daily ? .51 : season === 'spring' ? 1 : .78
-  if (seed / 2 ** 32 >= chance * (1 - .69 * family.slow) && family.year !== 20) return null
+  if (!firstWave && family.year !== 20 && seed / 2 ** 32 >= chance * (1 - .69 * family.slow)) return null
   const duration = (window.end - window.start) * (daily ? 1 : previewSeconds / 24)
   const progress = (hour - window.start) / (window.end - window.start)
   const age = duration * progress
@@ -64,6 +66,6 @@ export function fishingAt(scene) {
     summer: season === 'summer',
     nap: seed % 3 === 0 || winter ? ease((progress - .48) / .08) * ease((.73 - progress) / .06) : 0,
     petal: season === 'spring' && !daily && seed % 3 !== 1,
-    child: family.child && (!daily || seed % 2 === 0),
+    child: family.child && (firstWave || !daily || seed % 2 === 0),
   }
 }
