@@ -48,7 +48,7 @@ export function homeEnvironment(seconds, seed = 0) {
     boatAlpha: crossing ? ease(Math.min(clock - crossing.start, crossing.end - clock) / .65) : 0,
     boatAge: crossing ? (clock - crossing.start) / hoursPerSecond : 0,
     boatProgress: crossing ? (clock - crossing.start) / (crossing.end - crossing.start) : 0,
-    skyEvent: null, waterside: null, changeLead: false, ...detail,
+    skyEvent: null, waterside: null, changeLead: false, egretShower: false, ...detail,
     detailAlpha: alpha, life: visit?.life ?? null,
     lifeAlpha: visit ? ease(Math.min(clock - visit.start, visit.end - clock) / fade) : 0,
     lifeAge: visit ? (clock - visit.start) / hoursPerSecond : 0,

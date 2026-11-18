@@ -1,5 +1,6 @@
 import { seedFor } from './random.js'
-import { previewYear } from './seasons.js'
+import { daysPerYear, previewYear, seasons } from './seasons.js'
+import { egretVisit } from './riverLife.js'
 import { isSevereWeather } from './weather.js'
 import { duckPassage } from './boatPass.js'
 
@@ -83,9 +84,15 @@ export function previewFor(seed, round) {
     water: [calm, rough],
   } = select(code)
   const previousMoon = !seed && !round ? winterNight : select((code + previewCount - stride) % previewCount).winterNight
+  // 白鹭带幼鸟的那年，选一个清晨下过雨的夏日。阵雨在鸭群过桥前收住。
+  const egretShower = egretVisit({
+    titleScreen: true, life: 'egret', season: 'summer', yearIndex: round,
+    worldSeed: seed, worldDay: round * daysPerYear + seasons.summer.start - 1,
+  }).child
+  const noon = egretShower ? 'egret' : summer[1] === 'clear' ? 'turtle' : summer[3]
   const fronts = [
     [0, 'fog'], [1.8, morning[0]], [3.6, morning[1]], [8, spring[0]], [12, 'clear'], [18, springNight[0]], [22, 'clear'],
-    [24, 'clear'], [33, 'cloudy'], [35, summer[0]], [37.5, summer[1]], [40, summer[2]], [43, summerNight[0]],
+    [24, egretShower ? 'rain' : 'clear'], [27, 'clear'], [33, 'cloudy'], [35, summer[0]], [37.5, summer[1]], [40, summer[2]], [43, summerNight[0]],
     [48, 'fog'], [52, 'clear'], [56, autumn], [58.3, 'clear'], [69, 'cloudy'],
     [72, 'clear'], [77, 'cloudy'], [80, winter[0]], [83, winter[1]], [85, winter[2]], [87, 'clear'], [94, 'fog'],
   ].map(([start, id]) => {
@@ -97,7 +104,7 @@ export function previewFor(seed, round) {
   // 夏天只在部分年份的清晨加一班船。正午白鹭要来探水，便把河道留给它。
   const crossings = [{ start: 11.25, end: 16.55 }, { start: 58.3, end: 63.7 }]
   const summerPass = duckPassage(25, 32.5)
-  if (summer[3] !== 'egret' && plantSeed % 2 === 0) crossings.push(summerPass)
+  if (noon !== 'egret' && plantSeed % 2 === 0) crossings.push(summerPass)
   const highlights = [
     [3, 5.8, morning[2]],
     [5.8, 11.2, { waterside: 'petalEddy', life: 'ducks' }],
@@ -105,7 +112,7 @@ export function previewFor(seed, round) {
     [14, 17.6, spring[2]],
     [18, 20.5, { skyEvent: springNight[2] }],
     [25, summerPass.duckEnd, { waterside: 'lotusDrops', life: 'ducks' }],
-    [summerPass.duckEnd, 33, { skyEvent: 'heatHaze', life: summer[1] === 'clear' ? 'turtle' : summer[3] }],
+    [summerPass.duckEnd, 33, { skyEvent: 'heatHaze', life: noon, egretShower }],
     summer[4],
     summer[2] === 'rain' ? [40, 43, { waterside: 'lotusDrops', life: 'frog' }] : [40, 42, { life: 'bat' }],
     [43, 46, { skyEvent: summerNight[2] }],
@@ -125,7 +132,7 @@ export function previewFor(seed, round) {
   const fishing = [
     // 小猫走到石阶时晨雨已经停了。若等鱼期间还会下雨，就让它留在栈桥。
     { start: 1.65, end: 18.15, dry: spring[0] !== 'rain' },
-    { start: 1.6, end: isSevereWeather(summer[0]) ? 8.75 : 16.2, dry: summer[0] !== 'rain' },
+    { start: 1.6, end: isSevereWeather(summer[0]) ? 8.75 : 16.2, dry: !egretShower && summer[0] !== 'rain' },
     autumn === 'wind' ? null : { start: 2.35, end: 17.5, dry: autumn !== 'rain' },
     snowy ? null : { start: 3.4, end: 11.8 },
   ]

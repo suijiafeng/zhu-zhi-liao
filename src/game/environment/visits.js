@@ -57,6 +57,9 @@ export function dailyVisits(slots) {
 
   // 夏天偶有一趟船随鸭群过河。其余班次避开鸭群、白鹭和衔泥的燕子。
   const daytime = visitors.get(1)
+  // 按整趟行程记住叶上的雨水，跨时段时不打断幼鸟接水的动作。
+  const egretShower = daytime?.life.id === 'egret' && slots[0].local.season === 'summer' &&
+    slots.some(({ local }, i) => local.rain && edges[i + 1] <= daytime.start && daytime.start - edges[i + 1] < 6)
   let crossing = summerFerry(slots, daytime)
   if (crossing) daytime.end = crossing.duckEnd
   const cast = [...visitors.values()]
@@ -80,6 +83,7 @@ export function dailyVisits(slots) {
     return {
       life: lifeAlpha ? life.id : null, lifeAlpha, lifeProgress, lifeAge: visitor ? hour - visitor.start : 0,
       lifeDuration: visitor ? visitor.end - visitor.start : 0, changeLead: visitor?.changeLead ?? false,
+      egretShower: egretShower && visitor === daytime,
       boat: boatAlpha ? 'sampan' : null, boatAlpha, boatProgress, boatAge: boatProgress ? hour - crossing.start : 0,
       duckCrossing: !!boatAlpha && crossing.duckEnd != null,
       fishingWindow: fishing,
