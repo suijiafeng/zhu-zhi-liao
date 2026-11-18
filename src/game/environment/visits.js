@@ -1,5 +1,7 @@
 import { edges } from './almanac.js'
 import { duckPassage } from './boatPass.js'
+import { riverFamily } from './fishing.js'
+import { growingYear } from './seasons.js'
 import { boatOptions } from './water.js'
 import { ease } from './time.js'
 import { isSevereWeather } from './weather.js'
@@ -35,6 +37,23 @@ function summerFerry(slots, visitor) {
   return crossing
 }
 
+// 春渡要赶在钓客收线前驶过。留够六小时航程，尽量早两小时到岸。
+function springFerry(slots, fishing, canPass) {
+  const day = slots[0].local
+  if (!fishing || day.season !== 'spring') return
+  const family = riverFamily(growingYear(day.dayIndex))
+  if (!family?.child && family?.year !== 20) return
+  const open = s => active(fishing, s.hour) && canPass(s)
+  for (const [i, { local }] of slots.entries()) {
+    if (!open(local)) continue
+    const window = visit(slots, i, open, 6)
+    if (!window) continue
+    const start = Math.max(fishing.start, window.start)
+    const end = Math.min(window.end, fishing.end - 2)
+    if (end - start >= 6) return { start, end }
+  }
+}
+
 // 每天只排一次。白天、入夜和黎明前各留一位来客，天气和岸边细节仍按十个时段变化。
 export function dailyVisits(slots) {
   const visitors = new Map()
@@ -67,6 +86,7 @@ export function dailyVisits(slots) {
     const life = cast.find(v => active(v, scene.hour))?.life.id
     return boatOptions({ ...scene, life }, {}).some(option => option.id)
   }
+  crossing ??= springFerry(slots, fishing, canPass)
   for (const [i, { picked, local }] of slots.entries()) {
     if (!crossing && picked.boat.id && canPass(local)) crossing = visit(slots, i, canPass, 6)
   }
@@ -85,6 +105,7 @@ export function dailyVisits(slots) {
       lifeDuration: visitor ? visitor.end - visitor.start : 0, changeLead: visitor?.changeLead ?? false,
       egretShower: egretShower && visitor === daytime,
       boat: boatAlpha ? 'sampan' : null, boatAlpha, boatProgress, boatAge: boatProgress ? hour - crossing.start : 0,
+      boatDuration: boatProgress ? crossing.end - crossing.start : 0,
       duckCrossing: !!boatAlpha && crossing.duckEnd != null,
       fishingWindow: fishing,
     }

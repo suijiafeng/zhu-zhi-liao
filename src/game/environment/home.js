@@ -47,6 +47,7 @@ export function homeEnvironment(seconds, seed = 0) {
     duckCrossing: crossing?.duckEnd != null,
     boatAlpha: crossing ? ease(Math.min(clock - crossing.start, crossing.end - clock) / .65) : 0,
     boatAge: crossing ? (clock - crossing.start) / hoursPerSecond : 0,
+    boatDuration: crossing ? (crossing.end - crossing.start) / hoursPerSecond : 0,
     boatProgress: crossing ? (clock - crossing.start) / (crossing.end - crossing.start) : 0,
     skyEvent: null, waterside: null, changeLead: false, egretShower: false, ...detail,
     detailAlpha: alpha, life: visit?.life ?? null,
