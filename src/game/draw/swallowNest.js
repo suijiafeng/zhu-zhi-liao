@@ -37,6 +37,37 @@ function nestlings(c, { darkness = 0, shelter = 0 }, { young, brood }, t) {
   c.restore()
 }
 
+function patchedRim(c, s, { mud, wet, feather }, ink) {
+  // 雨中剥落的泥粒从缺口甩出。后来的新泥沿着同一处断面一点点压实。
+  const { seconds } = s.stormStory
+  if (seconds < 2.4) {
+    for (let i = 0; i < 4; i++) {
+      const p = seconds - .16 - i * .31
+      if (p <= 0 || p >= 1) continue
+      c.save()
+      c.globalAlpha *= Math.sin(Math.PI * p)
+      oval(c, 5 + i + (s.windSpeed ?? 0) * p * 21, 2 + p * p * 43, 1.9, 1.2, '#a87548', i + p * 5, ink)
+      c.restore()
+    }
+  }
+  if (!mud) return
+  c.save()
+  c.globalAlpha *= mud
+  const clay = mixColor(mixColor('#ca8250', '#704334', wet), ink, s.darkness * .5)
+  for (let i = -1; i <= 1; i++) {
+    oval(c, 6 + 2.6 * i, 2.2 - i * .7, 2.4, 1.8, clay, -.31, ink)
+  }
+  line(c, mixColor('#f0c286', '#a5795d', s.darkness), .75, 3.6, 2.4, 6, 1.5, 9, 1)
+  c.restore()
+  if (feather) {
+    c.save()
+    c.globalAlpha *= feather
+    oval(c, 8, -.9, 5, 1.6, mixColor('#fff7d4', '#b7afb4', s.darkness), -.57, '#956943')
+    line(c, '#e6b567', .8, 3, 2, 12, -3.2)
+    c.restore()
+  }
+}
+
 export function drawSwallowNest(c, s, t) {
   const nest = s.nest
   if (!nest?.built) return
@@ -88,5 +119,6 @@ export function drawSwallowNest(c, s, t) {
     oval(c, -9, depth * 2, 4, 1.3, mixColor('#fff4d6', ink, .36 * depth + .34 * s.darkness), .46)
     c.restore()
   }
+  if (nest.storm) patchedRim(c, s, nest.storm, ink)
   c.restore()
 }
