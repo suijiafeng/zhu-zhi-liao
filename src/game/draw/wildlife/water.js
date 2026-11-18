@@ -1,6 +1,7 @@
 import { clamp } from '../../utils.js'
 import { ease } from '../../environment/time.js'
 import { riverResident } from '../../environment/riverLife.js'
+import { koiVisit, leapSeconds } from '../../environment/koiVisit.js'
 import { frogVisit, turtleVisit } from '../../environment/pondVisits.js'
 import { mixColor } from '../color.js'
 import { tau, fill, eye, oval, lerp, line, splash } from '../ink.js'
@@ -30,6 +31,7 @@ function fish(c, t, leap, resident) {
   const patch = resident ? resident.markings % 9 - 4 : 0
   const split = resident?.markings & 8
   oval(c, -3 + patch, -4, split ? 5 : 9, 8, '#ed4709', resident?.markings & 16 ? .74 : -.56)
+  if (resident) oval(c, -5 + patch, -8, 3.1, 3.6, '#fff1cf')
   oval(c, split ? 9 : 6, -1, split ? 3 : 5, 5, '#fb7522')
   oval(c, 20, -6, 7, 8, '#ec4c0e')
   line(c, '#fffbd380', 1.8, -18, sway * .55 - 1, -1, -5, 12, -5)
@@ -43,7 +45,7 @@ export function koi(c, s, t, state) {
   const margin = 52 * Math.max(.92, pondScale)
   const left = width + margin
   const right = Math.min(width * 2.04, s.w - 535 * pondScale - margin)
-  const radius = (right - left) / 2
+  const route = (right - left) / 2
   const home = s.titleScreen && s.quiet
   const lane = home ? (s.h > s.w ? .19 : .29) : .41
   const span = home ? lane * .32 : .18
@@ -52,10 +54,13 @@ export function koi(c, s, t, state) {
   const resident = riverResident(s)
   // 在场时先从水下游来，游到猫看得见的地方才跃出水面。
   const visit = resident ? s.lifeDuration : 0
-  const age = visit ? t - .36 * visit : (t + 5.3) % cycle - 6
-  const duration = .86
+  const pass = visit && koiVisit(s, t)
+  const age = pass ? pass.age : (t + 5.3) % cycle - 6
+  const duration = leapSeconds
+  const radius = pass?.dry ? Math.min(route, 66 * pondScale) : route
   const at = u => {
-    const angle = (u - duration / 2) * tau / cycle
+    const turn = pass?.dry ? ease((u + .84) / 2.35) * tau : 0
+    const angle = (u - duration / 2) * tau / cycle - (pass ? .88 : 0) + turn
     const y = s.shore + water * (lane + span * Math.cos(angle))
     const depth = waterDepth(s, y)
     return {
@@ -64,7 +69,7 @@ export function koi(c, s, t, state) {
     }
   }
   const p = clamp(age / duration, 0, 1)
-  const leap = 4 * p * (1 - p)
+  const leap = pass?.dry ? 0 : 4 * p * (1 - p)
   // 腾空时按鱼身正下方的水面算远近，猫的视线仍跟着实际高度走。
   const { x, y, angle, depth, scale } = at(age)
   const lift = 84 * scale
@@ -73,7 +78,12 @@ export function koi(c, s, t, state) {
   const pitch = leap ? 4 * lift * (2 * p - 1) * Math.min(1, 6 * leap) / duration : 0
   const bank = Math.atan2(dy + pitch, Math.abs(dx))
   s.prey = { x, y: y - lift * leap }
+  if (pass) {
+    const hit = at(duration)
+    s.prey.splash = { ...pass, x: hit.x, y: hit.y }
+  }
   c.save()
+  if (pass?.dry) c.globalAlpha *= 1 - ease((age - 1.05) / 1.1)
   c.globalAlpha *= airFade(s, depth)
   oval(c, x + 3 * scale, y + 5 * scale, 27 * scale, 5 * scale, '#09394445', bank * .14)
   c.translate(x, y - lift * leap)
@@ -91,8 +101,10 @@ export function koi(c, s, t, state) {
     splash(c, hit.x, hit.y, elapsed, hit.scale * size)
     c.restore()
   }
-  splashAt(age, .56)
-  splashAt(age - duration, 1)
+  if (!pass?.dry) {
+    splashAt(age, .56)
+    splashAt(age - duration, 1)
+  }
   splashAt(state.alarm, .4)
 }
 

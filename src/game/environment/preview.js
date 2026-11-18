@@ -110,7 +110,8 @@ export function previewFor(seed, round) {
     [3, 5.8, morning[2]],
     [5.8, 11.2, { waterside: 'petalEddy', life: 'ducks' }],
     [11.2, 14, spring[1]],
-    [14, 17.6, spring[2]],
+    // 白额猫独守码头前后的两个春天都能等到锦鲤，天光仍按当年编排。
+    [14, 17.6, [13, 14].includes(round % 16) ? { ...spring[2], life: 'koi' } : spring[2]],
     [18, 20.5, { skyEvent: springNight[2] }],
     [25, summerPass.duckEnd, { waterside: 'lotusDrops', life: 'ducks' }],
     [summerPass.duckEnd, 33, { skyEvent: 'heatHaze', life: noon, egretShower }],
