@@ -8,6 +8,8 @@ import { createSky, celestialPosition } from './sky.js'
 import { drawHaze, drawWeather } from './weather.js'
 import { villagePainter } from './villageLayer.js'
 import { drawWillows } from './willow.js'
+import { drawNestRepair } from './nestRepair.js'
+import { drawStormDucks } from './wildlife/ducks.js'
 import { drawSwallowNest } from './swallowNest.js'
 import { prepareFisher, drawFisher, drawFishingLine } from './bankAngler.js'
 import { drawBranchRest } from './branchRest.js'
@@ -88,7 +90,11 @@ export function createWaterside(ctx, view) {
     drawWaterAir(ctx, scene, t)
     // 首页保留栈桥和猫一家，收起两边的竹枝给题字留白。
     const near = !scene.quiet || scene.titleScreen
-    if (near) wildlife.water(ctx, t)
+    if (near) {
+      drawStormDucks(ctx, scene, t)
+      wildlife.water(ctx, t)
+      drawNestRepair(ctx, scene, t)
+    }
     drawWaterFeatures(ctx, scene, t)
     if (near) {
       drawFallingLeaves(ctx, scene, t, wind)
