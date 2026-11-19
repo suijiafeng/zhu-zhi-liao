@@ -1,5 +1,5 @@
 import { growthRandom } from './phenology.js'
-import { seasonOrder } from './seasons.js'
+import { growingYear, seasonOrder } from './seasons.js'
 import { ease } from './time.js'
 
 // 用一季作时间单位，春初为 0，夏初为 1。每株的生长顺序由同一块地的种子固定。
@@ -29,8 +29,51 @@ export function lotusGrowth(age, vigor) {
   }
 }
 
+// 这一茬的老叶会带着折痕一直沉下去，来春新叶重新长。两种观景共用折枝日期。
+function pondStorm({ titleScreen, stormStory }) {
+  if (!titleScreen || !stormStory) return
+  const { day, days } = stormStory
+  if (growingYear(day) === growingYear(day + days)) return stormStory
+}
+
+// 快览等到雨后清晨。逐日的晴日可能在数周后，池水在折枝后当夜就开始退。
+function ebbTime(scene, { after, seconds }) {
+  return scene.dayIndex == null ? after : Math.max(after, seconds - 14)
+}
+
+export function stormStone(scene) {
+  const story = pondStorm(scene)
+  if (!story || story.seconds <= -3.5 || story.days >= 86) return
+  const ebb = ebbTime(scene, story)
+  const rise = ease((story.seconds + 1) / 2.8) * (1 - ease(ebb / 3.2))
+  const mud = ease(ebb / 2) * (1 - ease((story.days - 45) / 41))
+  // 夏末空石随景淡出，初秋小龟再上石时仍有泥痕。
+  const alpha = scene.season === 'summer' ? ease((story.seconds + 3.5) / 1.8) * (1 - (scene.seasonMix ?? 0)) : 0
+  return { rise, mud, alpha }
+}
+
+export function stormPad(scene) {
+  const story = pondStorm(scene)
+  if (!story || story.seconds <= -1.2) return
+  const { seconds, days } = story
+  const ebb = ebbTime(scene, story)
+  const gust = ease(1 + seconds / 1.2)
+  const fold = ease(seconds / .82)
+  const settle = ease((seconds - .82) / 1.2)
+  // 叶缘先掀起，翻过中脉，短暂回弹后低垂。老折痕从叶尖开始发黄。
+  const angle = .72 * gust + 2.13 * fold - .6 * settle + .48 * settle * ease(ebb / 3)
+  return { angle, fold, bruise: ease(days / 16), ebb }
+}
+
+// 最靠外的一片大叶翻折后，原来在这边落脚的青蛙改到花梗旁的完整叶片。
+export function frogPadAfterStorm(scene, pad) {
+  const story = pondStorm(scene)
+  return story?.days >= 0 ? (pad === 0 ? 1 : 0) : pad
+}
+
 // 先出水的叶片夏末就会发黄。接水珠的那片荷叶入秋才开始卷边。
 export const wetPadIndex = 3
+
 export function padGrowth({ age, offset }, index) {
   const delay = index === wetPadIndex ? .59 : (offset + index * .618) % 1
   const fading = age - 1.73 - .72 * delay
