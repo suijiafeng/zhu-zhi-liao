@@ -62,3 +62,24 @@ export function turtleVisit(t, duration, passenger = false) {
   return { climb, slide, stretch, shift, tuck, splashAge: (out - (passenger ? .26 : .48)) * exit,
     rider: passenger ? sparrowRide(up, out, exit) : null }
 }
+
+// 雨后的浅滩。两圈脚步的水纹相撞后，第一滴落水，第二滴落进幼鸟嘴里。
+export function egretLesson(p) {
+  const move = (start, span) => ease((p - start) / span)
+  const adult = move(.19, .08), chick = move(.26, .08)
+  const first = move(.3, .1), second = move(.51, .1)
+  const firstFall = clamp((p - .4) / .07, 0, 1)
+  const catchFall = clamp((p - .61) / .06, 0, 1)
+  return {
+    adult, chick, lift: move(.38, .06) - move(.72, .06),
+    adultLook: move(.34, .1) - move(.63, .09),
+    lookDown: move(.47, .05) - move(.54, .05),
+    lookUp: move(.56, .06) - move(.695, .08),
+    open: move(.615, .035) - move(.67, .025),
+    adultWave: (p - .27) / .21, chickWave: (p - .34) / .21, dropWave: (p - .47) / .14,
+    turn: move(.49, .07),
+    bend: first - move(.4, .05) + second - move(.61, .05),
+    first, firstFall, second, catchFall, swallow: move(.67, .025),
+    hide: move(.34, .08), peek: move(.45, .07), escape: move(.65, .18),
+  }
+}
