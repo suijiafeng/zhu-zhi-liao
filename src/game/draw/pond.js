@@ -1,4 +1,5 @@
-import { padGrowth, pondGrowth, reedGrowth, wetPadIndex } from '../environment/pond.js'
+import { padGrowth, pondGrowth, reedGrowth, stormPad, wetPadIndex } from '../environment/pond.js'
+import { drawFishShelter } from './stormPond.js'
 import { pondScale } from './perspective.js'
 import { mixColor, mixPalette } from './color.js'
 import { drawSeasonLayers, winterCover } from './foliage.js'
@@ -6,11 +7,44 @@ import { fill, oval, stroke, tau, wash } from './ink.js'
 import { driftTufts } from './vegetation.js'
 import { wetPad } from './waterDrops.js'
 
-function pad(c, x, y, r, tilt, colors, curl = 0) {
+function pad(c, x, y, r, tilt, colors, curl = 0, damage) {
   c.save()
   c.translate(x, y)
-  c.rotate(tilt)
+  c.rotate(tilt - .34 * (damage?.fold ?? 0))
   c.scale(r * (1 - .35 * curl), r * (.28 + .08 * curl))
+  if (damage) {
+    // 叶柄仍在原处。右半片贴水，左半片绕中脉翻起，过竖直位置才看到背面。
+    const { angle, bruise } = damage
+    c.save()
+    c.beginPath()
+    c.rect(0, -1.5, 1.5, 3)
+    c.clip()
+    blade(c, colors, curl)
+    c.restore()
+    const turn = Math.cos(angle)
+    if (Math.abs(turn) > .001) {
+      c.save()
+      c.transform(turn, 2.8 * Math.sin(angle), 0, 1, 0, 0)
+      c.beginPath()
+      c.rect(-1.5, -1.5, 1.5, 3)
+      c.clip()
+      const side = turn > 0 ? colors : {
+        ...colors, pad: mixPalette(['#f1eda2', '#a6bf60', '#5b8f56'], ['#9eaa87', '#48766a', '#234659'], colors.darkness),
+      }
+      blade(c, side, Math.max(curl, .65 * bruise))
+      c.restore()
+    }
+    if (damage.fold) {
+      c.beginPath()
+      c.moveTo(0, -.95)
+      c.lineTo(0, .95)
+      stroke(c, mixColor('#ffefaf', '#a85c2b', bruise), .045 * damage.fold)
+    }
+  } else blade(c, colors, curl)
+  c.restore()
+}
+
+function blade(c, colors, curl) {
   c.beginPath()
   c.moveTo(.08, .05)
   c.arc(0, 0, 1, .78 + .26 * curl, tau + .47)
@@ -33,7 +67,6 @@ function pad(c, x, y, r, tilt, colors, curl = 0) {
     fill(c, wash(c, 0, -.5, 0, 1, ...colors.dryPad))
     stroke(c, colors.rim, .045)
   } else oval(c, -.28, .31, .073, .13, '#ffffffc0')
-  c.restore()
 }
 
 function seedHead(c, wilt) {
@@ -159,13 +192,13 @@ function reeds(c, x, y, t, breeze, { cover, grass, tuft, fluff }, { age, blossom
   c.restore()
 }
 
-function floatingPad(ctx, x, y, radius, tilt, colors, { delay, emerge, curl, sink }, near) {
+function floatingPad(ctx, x, y, radius, tilt, colors, { delay, emerge, curl, sink }, near, damage) {
   const r = radius * emerge * (1 - .65 * sink)
   if (r < 1 || sink === 1) return
   const alpha = ctx.globalAlpha
   ctx.globalAlpha *= 1 - sink
   if (!near) oval(ctx, x, y + 4, r, r * .27, '#07374177')
-  pad(ctx, x, y + 7 * sink, r, tilt + (delay - .5) * curl, colors, curl)
+  pad(ctx, x, y + 7 * sink, r, tilt + (delay - .5) * curl, colors, curl, damage)
   ctx.globalAlpha = alpha
 }
 
@@ -203,7 +236,9 @@ function pond(ctx, scene, t, wind, scale, plants) {
   for (let i = 0; i < 8; i++) {
     const x = -i * 44 + air * 6
     const y = -15 - (i * 61 % 42) + Math.sin(t * 1.8 + i) * 3
-    floatingPad(ctx, x, y, 66 + i % 3 * 9, Math.sin(i) * .33 + .08 * air, colors, padGrowth(plants, i + 13), true)
+    const damage = i === 7 ? stormPad(scene) : null
+    if (damage) drawFishShelter(ctx, scene, t, x, y, damage.ebb)
+    floatingPad(ctx, x, y, 66 + i % 3 * 9, Math.sin(i) * .33 + .08 * air, colors, padGrowth(plants, i + 13), true, damage)
   }
   reeds(ctx, -44, 17, t, air, colors, plants, plants.rightReeds)
   reeds(ctx, -w / scale + 81, 13, t, wind(0), colors, plants, plants.leftReeds)
