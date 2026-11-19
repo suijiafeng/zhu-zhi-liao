@@ -102,7 +102,17 @@ function umbrella(c, open, wind, ink) {
   c.restore()
 }
 
-function child(c, pose, t, ink, skin) {
+// 同样的两根指头，先分开，再在额前捏一下。
+function pinchBrim(c, x, y, amount, ink, skin) {
+  const spread = 3.8 - 2.4 * amount
+  for (const color of [ink, skin]) {
+    for (const side of [-1, 1]) {
+      line(c, color, color === ink ? 3.5 : 1.9, x, y, x + 2, y - 3 + side * 1.5, x + 5, y - 4 + side * spread)
+    }
+  }
+}
+
+function child(c, pose, t, ink, skin, { lap = 0, pinch = 0, raise = 0 }) {
   const { seated, gait } = pose
   const hip = -15 + 8 * seated + Math.abs(gait)
   c.save()
@@ -111,14 +121,28 @@ function child(c, pose, t, ink, skin) {
   oval(c, 0, hip - 4, 6, 8, '#df502a', .1, ink)
   oval(c, -2, hip - 15, 6, 6.5, skin, 0, ink)
   oval(c, -1, hip - 18, 6.6, 5, ink, .3)
-  oval(c, -6, hip - 15, 1, 1, ink)
-  line(c, skin, 3, 0, hip - 7, -8, hip - 5)
-  c.translate(-8, hip - 5)
-  c.rotate(.5 * seated * Math.sin(t * 4))
+  oval(c, -6 + 11 * raise, hip - 15, 1, 1, ink)
+  const knee = -8 + 9 * lap
+  line(c, skin, 3, 0, hip - 7, knee, hip - 5 + lap)
+  c.save()
+  c.translate(knee, hip - 5 + lap)
+  c.rotate(lerp(.5 * seated * Math.sin(t * 4), -.8, lap))
   line(c, '#6a3722', 1.8, 0, 0, -8, -11)
   line(c, ink, .7, -8, -11, -11, -2)
   oval(c, -11, -1, 2.6, 3.6, '#ffb326', .4, ink)
   oval(c, -14, -3, 3, 1.3, '#d5f5e9', .45)
+  c.restore()
+  if (lap) {
+    c.globalAlpha *= lap
+    const x = -6 - 9 * pinch + (14 + 4 * Math.sin(t * 9)) * raise
+    const y = hip - 4 - 11 * pinch - 21 * raise
+    const elbow = -1 - 10 * pinch + 12 * raise
+    for (const color of [ink, '#df502a']) {
+      line(c, color, color === ink ? 5.4 : 3.2, 2, hip - 8, elbow, hip - 4 - 4 * pinch - 10 * raise, x, y)
+    }
+    oval(c, x, y, 2.6, 2.6 + raise, skin, 0, ink)
+    if (pinch > .25) pinchBrim(c, x, y, pinch, ink, skin)
+  }
   c.restore()
 }
 
@@ -146,8 +170,9 @@ function strawHat(c, scene, reply, ink, rim) {
     -9 - 48 * drop + 42 * slip, 3.9, 2.6, '#ffabc6', .35 + drop * 4, '#fff3d9')
 }
 
-function angler(c, scene, t, reply, wind) {
+function angler(c, scene, t, pass, wind) {
   const pose = scene.fishing
+  const { reply, lap = 0, hat = 0, hold = 0 } = pass
   const { grey, elder, child: accompanied, progress: p, winter, facing,
     hip, gait, seated, basket: unpack, gripX, gripY, tipX, tipY, lift } = pose
   const { season, darkness: dark, rain } = scene
@@ -156,13 +181,13 @@ function angler(c, scene, t, reply, wind) {
   const rim = mixColor('#fff0b2', '#d39750', dark)
   const cloth = season === 'autumn' ? '#955130' : season === 'winter' ? '#543646' : '#277486'
   const coat = mixColor(elder ? cloth : '#465994', '#242c44', dark)
-  const nap = pose.nap * (.5 - .5 * Math.cos(t * 2)) * (1 - reply)
+  const nap = pose.nap * (.5 - .5 * Math.cos(t * 2)) * (1 - reply) * (1 - lap)
   const shoulder = (-2 - 3 * seated - 3 * nap) * facing
   const head = hip - 24 + 2 * grey + 3 * nap
   const fan = pose.summer && !accompanied
     ? ease((p - .33) / .05) * ease((.52 - p) / .05) * (1 - reply) * (1 - ease(rain * 4)) : 0
   const open = ease(rain * 2.7) * unpack
-  if (accompanied) child(c, pose, t, ink, skin)
+  if (accompanied) child(c, pose, t, ink, skin, pass)
   if (open) umbrella(c, open, wind, ink)
   oval(c, 0, 0, 19, 2.3, '#16263469')
   // 小凳系在身侧，着地以后两条腿方才撑开。
@@ -200,8 +225,10 @@ function angler(c, scene, t, reply, wind) {
   oval(c, gripX, gripY, 3.1, 3.1, skin, 0, ink)
   c.save()
   c.translate(shoulder - 2 * facing, head)
-  c.rotate(-.11 - .34 * nap + .13 * reply)
+  const headAngle = -.11 - .34 * nap + .13 * reply
+  c.rotate(headAngle)
   oval(c, 0, 0, 7.6, 8, skin, 0, ink)
+  if (hat) oval(c, .5, -5, 7.9, 5, ink, .18)
   oval(c, 5 * facing, .6, 4, 6, mixColor(ink, '#ece6d2', grey))
   oval(c, -4.6 * facing, -.2, 1.35, 1.55 - 1.08 * nap, ink)
   oval(c, -7.5 * facing, 2.3, 1.9, 1.55, '#df7950')
@@ -217,10 +244,20 @@ function angler(c, scene, t, reply, wind) {
     line(c, '#96452d', 1.25, -6.5, 6, -4.3, 6.1)
     c.restore()
   }
+  c.restore()
+  // 摘帽先提起来绕过鼻尖，放在膝上再松手。回戴时原路取回。
+  const arc = Math.sin(Math.PI * hat)
+  const brim = lerp(head, hip + 4, hat) - 10 * arc
+  c.save()
+  c.translate(shoulder - 2 * facing - 9 * hat - 15 * arc, brim)
+  c.rotate(headAngle * (1 - hat) + .45 * arc)
   strawHat(c, scene, reply, ink, rim)
   c.restore()
-  const x = lerp(9 - 20 * seated, shoulder - 15, reply)
-  const y = lerp(hip + 1 - 5 * seated, head - 10, reply) - fan * 6
+  const pinch = accompanied ? 0 : pass.pinch ?? 0
+  const palm = lerp(9 - 20 * seated, shoulder - 15, reply + pinch)
+  const height = lerp(hip + 1 - 5 * seated, head - 10, reply) - fan * 6
+  const x = lerp(palm, shoulder - 8 - 11 * arc, hold)
+  const y = lerp(height, brim - 6, hold) - pinch * 20
   if (fan) {
     c.save()
     c.translate(x, y)
@@ -230,10 +267,12 @@ function angler(c, scene, t, reply, wind) {
     oval(c, 0, -15, 6.4, 8.6, rim, 0, '#a9662e')
     c.restore()
   }
-  const elbow = 5 - 11 * seated - 5 * reply
-  line(c, ink, 8, shoulder + 5, hip - 13, elbow, hip - 4 - 6 * reply, x, y)
-  line(c, coat, 5, shoulder + 5, hip - 13, elbow, hip - 4 - 6 * reply, x, y)
+  const reach = reply + hold + pinch
+  const elbow = 5 - 11 * seated - 5 * reach
+  line(c, ink, 8, shoulder + 5, hip - 13, elbow, hip - 4 - 6 * reach, x, y)
+  line(c, coat, 5, shoulder + 5, hip - 13, elbow, hip - 4 - 6 * reach, x, y)
   oval(c, x, y, 3, 3, skin)
+  if (pinch > .25) pinchBrim(c, x, y, pinch, ink, skin)
 }
 
 export function drawFisher(c, scene, t, wind) {
@@ -246,7 +285,7 @@ export function drawFisher(c, scene, t, wind) {
   c.lineJoin = c.lineCap = 'round'
   c.translate(x, y)
   c.scale(size, size)
-  angler(c, scene, t, boatPass(scene, t).reply, wind(x))
+  angler(c, scene, t, boatPass(scene, t), wind(x))
   c.restore()
 }
 
