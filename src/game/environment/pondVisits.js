@@ -28,18 +28,58 @@ export function frogVisit(t, duration) {
   }
 }
 
-// 先伸颈攀上石头，在石顶歇一歇，再抬头晒背。离开前收好头和脚。
-export function turtleVisit(t, duration) {
+// 上石时按两只爪子先后搭上石沿的时刻起跳。下水后先漂一段，浮萍碰脚才醒。
+function sparrowRide(up, out, exit) {
+  const hop = ease((up - .31) / .11)
+  const next = ease((up - .47) / .11)
+  const perch = ease((up - 1.18) / .3)
+  const wake = ease((out - .52) / .12)
+  return {
+    hop, next, perch, wake,
+    peck: Math.sin(2 * Math.PI * clamp(up / .31, 0, 1)) ** 4,
+    nap: ease((up - 1.5) / .38) * (1 - wake),
+    drift: ease((out - .25) / .4),
+    contact: ease((out - .42) / .1) * (1 - ease((out - .54) / .11)),
+    wobble: pulse((out - .29) * exit),
+    depart: ease((out - .76) / .21),
+    dive: ease((out - .82) / .18),
+  }
+}
+
+// 先伸颈攀上石头，在石顶歇一歇，再抬头晒背。夏日多留一段给背上的麻雀。
+export function turtleVisit(t, duration, passenger = false) {
   const entry = Math.min(5.8, duration * .3)
-  const exit = Math.min(5.6, duration * .4)
+  const exit = passenger ? Math.min(9, duration * .46) : Math.min(5.6, duration * .4)
   const up = t / entry
   const out = (t - duration + exit) / exit
   const climb = 1 - ease(up)
-  const slide = ease((out - .27) / .41)
+  const slide = passenger ? ease((out - .12) / .22) : ease((out - .27) / .41)
   const reach = .96 * ease(up / .28) - .69 * ease((up - .56) / .44)
   const bask = ease((up - 1) / .48)
   const shift = ease((t / duration - .44) / .07) * ease((.61 - t / duration) / .06)
-  const tuck = ease(out / .24)
+  const tuck = ease(out / (passenger ? .12 : .24))
   const stretch = (reach + (.68 + .05 * Math.sin(t * 1.9)) * bask - .19 * shift) * (1 - tuck)
-  return { climb, slide, stretch, shift, tuck, splashAge: (out - .48) * exit }
+  return { climb, slide, stretch, shift, tuck, splashAge: (out - (passenger ? .26 : .48)) * exit,
+    rider: passenger ? sparrowRide(up, out, exit) : null }
+}
+
+// 雨后的浅滩。两圈脚步的水纹相撞后，第一滴落水，第二滴落进幼鸟嘴里。
+export function egretLesson(p) {
+  const move = (start, span) => ease((p - start) / span)
+  const adult = move(.19, .08), chick = move(.26, .08)
+  const first = move(.3, .1), second = move(.51, .1)
+  const firstFall = clamp((p - .4) / .07, 0, 1)
+  const catchFall = clamp((p - .61) / .06, 0, 1)
+  return {
+    adult, chick, lift: move(.38, .06) - move(.72, .06),
+    adultLook: move(.34, .1) - move(.63, .09),
+    lookDown: move(.47, .05) - move(.54, .05),
+    lookUp: move(.56, .06) - move(.695, .08),
+    open: move(.615, .035) - move(.67, .025),
+    adultWave: (p - .27) / .21, chickWave: (p - .34) / .21, dropWave: (p - .47) / .14,
+    turn: move(.49, .07),
+    bend: first - move(.4, .05) + second - move(.61, .05),
+    first, firstFall, second, catchFall, swallow: move(.67, .025),
+    hide: move(.34, .08), peek: move(.45, .07), escape: move(.65, .18),
+  }
 }
