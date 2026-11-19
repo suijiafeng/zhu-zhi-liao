@@ -5,6 +5,7 @@ import { frogVisit, turtleVisit } from '../../environment/pondVisits.js'
 import { mixColor } from '../color.js'
 import { tau, fill, eye, oval, lerp, line, splash } from '../ink.js'
 import { airFade, depthScale, pondScale, waterDepth } from '../perspective.js'
+import { sparrowBody } from './birds.js'
 
 function fish(c, t, leap, resident) {
   const wave = Math.sin(t * 7.6)
@@ -179,11 +180,38 @@ export function frog(c, s, t, state) {
   }
 }
 
+function drawRider(c, t, ride, x, y, tilt, size) {
+  const { hop, next, perch, nap, wake, contact, drift, wobble, depart, peck } = ride
+  const leap = Math.sin(Math.PI * perch)
+  const steps = Math.sin(Math.PI * hop) + Math.sin(Math.PI * next)
+  // 用甲壳的最高点落脚。小龟仰身和滑下斜坡时，两只脚跟着甲壳一起转。
+  const feetX = x + 29 * size * Math.sin(tilt)
+  const feetY = y - 29 * size * Math.cos(tilt)
+  if (drift > 0) {
+    c.save()
+    c.globalAlpha *= ease(drift / .1)
+    c.translate(132 + 24 * (1 - drift) - 12 * wake, -2 - contact * 3)
+    for (const side of [-1, 1]) oval(c, 5 * side, 0, 7, 2.8, '#95be31', -.4 * side, '#356730')
+    c.restore()
+  }
+  c.save()
+  c.translate(lerp(-10 + 24 * hop + 29 * next, feetX, perch) - 185 * depart,
+    lerp(-21 + 11 * next, feetY, perch) - 14 * steps - 35 * leap - 92 * depart)
+  c.rotate(tilt * perch * (1 - depart) + .07 * wobble)
+  const k = .77 + .15 * size
+  c.scale(perch > .45 && wake < .5 ? -k : k, k)
+  sparrowBody(c, t, Math.max(leap, depart), 0, nap, peck)
+  c.restore()
+}
+
 export function turtle(c, s, t, state) {
   const lane = s.titleScreen && s.quiet ? (s.h > s.w ? .22 : .34) : .65
   const y = s.shore + lane * s.dock.water
   const depth = waterDepth(s, y)
-  const k = .82 * Math.min(s.dock.pondScale, depthScale(s, depth))
+  const resident = riverResident(s)
+  const visit = resident && s.lifeDuration ? turtleVisit(t, s.lifeDuration, s.season === 'summer') : null
+  const rider = visit?.rider
+  const k = rider ? s.dock.pondScale : .82 * Math.min(s.dock.pondScale, depthScale(s, depth))
   c.globalAlpha *= airFade(s, depth)
   c.translate(s.dock.width + 96 * k, y)
   c.scale(k, k)
@@ -196,13 +224,27 @@ export function turtle(c, s, t, state) {
   fill(c, '#737a72', '#3f615c')
   oval(c, -5, -22, 30, 5, '#c2b79a')
   oval(c, 13, 1, 42, 1.5, '#ffffdc8a')
-  const resident = riverResident(s)
-  // 从背水的一侧爬上石头，伸颈晒背，最后缩头滑下。留出一小段空石和水纹。
-  const visit = resident && s.lifeDuration ? turtleVisit(t, s.lifeDuration) : null
   const size = resident ? .61 + .39 * resident.grown : 1
   const { climb = 0, slide = 0, shift = 0, tuck = 0 } = visit ?? {}
+  const swim = rider?.drift ?? 0
+  const shellX = -46 * climb + 84 * slide * (1.35 - .35 * slide) + 5 * shift + 58 * swim
+  // 滑到石沿时腹部贴住斜面，入水后留出一截甲壳。麻雀飞起之后小龟才潜下去。
+  const sink = rider ? (4 + 16 * size) * slide ** 2 + 8 * Math.sin(Math.PI * slide)
+    + size * (9 * rider.contact + 19 * rider.dive) : (6 + 34 * size) * slide ** 2
+  const shellY = -24 + (26 + 34 * size) * climb + 20 * slide - 2 * shift + sink
+  const tilt = -.58 * ease(climb / .38) + .52 * Math.sin(Math.PI * slide) - .09 * shift
   let stretch = visit?.stretch
+  c.save()
   if (visit) {
+    if (rider) {
+      // 石沿遮住龟身时，先后露出两只前爪。
+      for (const [i, grip] of [rider.hop, rider.next].entries()) {
+        const reach = grip * ease(climb / .3)
+        oval(c, -26 + 16 * i, -16 - 5 * i, 7 * reach, 5 * reach, '#728243')
+        for (const dx of [-2, 2]) oval(c, -26 + 16 * i + dx, -13 - 5 * i, 1.5 * reach, 2 * reach, '#d7db89')
+      }
+      stretch += .96 * swim * (1 - rider.dive)
+    }
     // 甲壳由石沿后面升起，滑下时被水面一点点淹没，水花留在触水的位置。
     splash(c, 60, 1, visit.splashAge, .56 * size)
     const lip = ease(climb / .3)
@@ -211,13 +253,12 @@ export function turtle(c, s, t, state) {
     c.lineTo(-55, 2)
     c.quadraticCurveTo(-37, 2 - 31 * lip, 18, 2 - 26 * lip)
     c.lineTo(54, 2)
-    c.lineTo(140, 2)
-    c.lineTo(140, -100)
+    c.lineTo(200, 2)
+    c.lineTo(200, -100)
     c.lineTo(-110, -100)
     c.clip()
-    c.translate(-46 * climb + 84 * slide * (1.35 - .35 * slide) + 5 * shift,
-      -24 + (26 + 34 * size) * climb + 20 * slide + (6 + 34 * size) * slide ** 2 - 2 * shift)
-    c.rotate(-.58 * ease(climb / .38) + .52 * Math.sin(Math.PI * slide) - .09 * shift)
+    c.translate(shellX, shellY)
+    c.rotate(tilt)
   } else {
     const dive = state.home ? ease((t - 1.4) / .66) : 0
     if (dive > 0) {
@@ -241,12 +282,13 @@ export function turtle(c, s, t, state) {
     if (visit) line(c, '#aebb66', 1.5, x + 2, y + 1, x + 6, y + 3)
   }
   c.save()
-  c.translate(12 + 22 * stretch, -8 - 7 * stretch - 4 * shift)
+  c.translate(12 + 22 * stretch, -8 - 7 * stretch - 4 * shift - 7 * swim)
   c.rotate(-.26 * shift)
   oval(c, -7, 4, 16, 5, '#708342', -.32)
   oval(c, 0, 0, 9, 7, '#9eac57', 0, '#35432a')
   line(c, '#eb6d3d', 2, -7, 0, -3, 2)
-  eye(c, 3, -2, 1.8)
+  if (rider?.perch > .02 && !tuck) line(c, '#344a2a', 1.6, 1, -2, 3, -1, 5, -2)
+  else eye(c, 3, -2, 1.8)
   c.restore()
   c.beginPath()
   c.moveTo(-30, -7)
@@ -266,4 +308,6 @@ export function turtle(c, s, t, state) {
     }
   }
   line(c, '#e4d578', 2, -29, -7, 0, -4, 26, -7)
+  c.restore()
+  if (rider) drawRider(c, t, rider, shellX, shellY, tilt, size)
 }

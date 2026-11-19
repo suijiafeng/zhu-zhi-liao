@@ -170,20 +170,27 @@ export function sparrow(c, s, t, state, wind) {
   c.translate(lerp(x, -.05 * w, escape), lerp(y, -90, escape))
   const k = .76 * depthScale(s, depth)
   c.scale(escape > 0 ? (state.alarm < 2.4 ? k : -k) : b[0] > a[0] ? -k : k, k)
-  c.translate(0, -15 - Math.sin(13 * t) * air * 4)
+  sparrowBody(c, t, air, wind(x))
+}
+
+// 以脚趾为原点，石面和龟背上的麻雀也用同一身羽毛。
+export function sparrowBody(c, t, air, breeze, nap = 0, peck = 0) {
+  c.translate(0, -15 - Math.sin(13 * t) * air * 4 + 4 * nap)
   for (const side of [-1, 1]) line(c, '#64362a', 2, side * 4, 5, side * 4, 15 - 9 * air, side * 4 - 4, 15 - 9 * air)
-  line(c, '#583c30', 6, 6, -2, 25, -6 + 3 * Math.sin(t * 4) - 2 * Math.abs(wind(x)))
+  c.rotate(-.65 * peck)
+  line(c, '#583c30', 6, 6, -2, 25, -6 + 3 * Math.sin(t * 4) * (1 - nap) - 2 * Math.abs(breeze))
   oval(c, 0, 0, 15, 11, '#f5ddb2', -.16, '#633e2e')
   oval(c, 6, -3, 12, 7, '#855338', -.25)
   for (let i = 0; i < 3; i++) line(c, '#ffdba3', 1.6, 2 + 4 * i, -6, 6 + 4 * i, -2)
   if (air > .02) wings(c, t * 21, .72 * Math.sqrt(air), '#724736', '#af8555')
-  c.translate(-10, -8)
-  c.rotate(.23 * Math.sin(t * 3.4) + .5 * Math.max(0, Math.cos(t * 3)) ** 8)
+  c.translate(-10 + 7 * nap, -8 + 3 * nap)
+  c.rotate((.23 * Math.sin(t * 3.4) + .5 * Math.max(0, Math.cos(t * 3)) ** 8) * (1 - nap) - 1.6 * nap - .6 * peck)
   oval(c, 0, 0, 10, 9, '#fff2cd', 0, '#6b4233')
   oval(c, 0, -4, 10, 6, '#8c4c2f', .07)
   oval(c, 3, 2, 3, 3, '#562f27')
-  line(c, '#663026', 3, -14, 1, -8, 0)
-  eye(c, -5, -1, 2.6)
+  if (nap < .65) line(c, '#663026', 3, -14, 1, -8, 0)
+  if (nap < .45) eye(c, -5, -1, 2.6)
+  else line(c, '#522e1e', 1.6, -7, -1, -5, 0, -3, -1)
 }
 
 export function egret(c, s, t, state) {
