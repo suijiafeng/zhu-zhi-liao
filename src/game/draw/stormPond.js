@@ -1,6 +1,76 @@
+import { stormStone } from '../environment/pond.js'
 import { ease } from '../environment/time.js'
 import { mixColor } from './color.js'
 import { fill, line, oval, stroke } from './ink.js'
+import { airFade, waterDepth } from './perspective.js'
+
+// 石头与龟共用同一块轮廓。泥线贴在石面，龟爬上来时能盖住它。
+function stone(c, mud) {
+  oval(c, 1, 5, 62, 9, '#063d4366')
+  c.beginPath()
+  c.moveTo(-55, 0)
+  c.quadraticCurveTo(-35, -34, 21, -25)
+  c.lineTo(54, -2)
+  c.quadraticCurveTo(19, 7, -55, 0)
+  fill(c, '#737a72', '#3f615c')
+  if (mud) {
+    c.save()
+    c.clip()
+    c.globalAlpha *= mud
+    line(c, '#77503b', 6, -54, -10, -37, -11, -18, -9, 6, -12, 20, -10, 52, -13)
+    line(c, '#dbad71', 2.5, -49, -13, -37, -14, -18, -12, 6, -15, 20, -13, 43, -16)
+    oval(c, -28, -6, 4, 2, '#ae794c')
+    oval(c, 14, -7, 2, 3, '#84563c')
+    c.restore()
+  }
+  oval(c, -5, -22, 30, 5, '#c2b79a')
+  oval(c, 13, 1, 42, 1.5, '#ffffdc8a')
+}
+
+// 小龟进出场时淡入淡出，已出水的空石留在原地。
+export function drawBaskingStone(c, s) {
+  const stage = stormStone(s)
+  if (!stage) return stone(c, 0)
+  c.save()
+  if (s.lifeAlpha > 0 && s.lifeAlpha < stage.alpha) {
+    c.globalAlpha = Math.min(1, c.globalAlpha * stage.alpha / s.lifeAlpha)
+  }
+  stone(c, stage.mud)
+  c.restore()
+}
+
+export function drawEmptyStone(c, s, t) {
+  if (s.life === 'turtle' && s.lifeAlpha !== 0) return
+  const stage = stormStone(s)
+  if (!stage?.alpha) return
+  const y = s.shore + (s.quiet ? (s.h > s.w ? .22 : .34) : .65) * s.dock.water
+  const depth = waterDepth(s, y)
+  const k = s.dock.pondScale
+  c.save()
+  c.globalAlpha *= airFade(s, depth) * stage.alpha
+  c.translate(s.dock.width + 96 * k, y)
+  c.scale(k, k)
+  const { rise, mud } = stage
+  if (!rise) stone(c, mud)
+  else {
+    // 石头不动，水线逐渐没过石顶，只留水下的暗影和迎流的一道亮纹。
+    const level = 14 - rise * (45 + 2 * Math.sin(t * 4))
+    c.save()
+    c.globalAlpha *= rise
+    oval(c, -3, -9, 58, 14, '#16444963')
+    c.restore()
+    c.save()
+    c.beginPath()
+    c.rect(-70, -40, 140, 40 + level)
+    c.clip()
+    stone(c, mud)
+    c.restore()
+    c.globalAlpha *= ease(rise * 6)
+    oval(c, -7 * rise, level, 57 - 19 * rise, 1.8, '#defafab3')
+    oval(c, 15 * Math.sin(t * 3), level + 5, 24, .9, '#fffccb90')
+  }
+  c.restore()
+}
 
 // 一截细梢被外侧的荷叶挂住。先画水里的鱼，再让小叶片挡住它。
 export function drawFishShelter(c, scene, t, x, y, ebb) {

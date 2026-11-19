@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { frogPadAfterStorm, stormPad } from '../src/game/environment/pond.js'
+import { frogPadAfterStorm, stormPad, stormStone } from '../src/game/environment/pond.js'
 import { drawPond } from '../src/game/draw/pond.js'
 import { dockLayout } from '../src/game/draw/dock.js'
+import { drawBaskingStone } from '../src/game/draw/stormPond.js'
 
 function scene(seconds, days = seconds / 24, after = seconds - 26) {
   return {
@@ -34,7 +35,7 @@ test('当年受损后青蛙换一片完整叶，非风暴、对局及翌春不�
   }
 })
 
-function paint(s) {
+function paint(s, turtle = false) {
   const stack = [], fills = []
   const ctx = new Proxy({
     globalAlpha: 1,
@@ -43,6 +44,7 @@ function paint(s) {
     fill() { if (this.globalAlpha > 0) fills.push(this.fillStyle) },
     createLinearGradient() { return { addColorStop() {} } },
   }, { get: (obj, key) => obj[key] ?? ((...args) => assert.ok(args.every(Number.isFinite))) })
+  if (turtle) drawBaskingStone(ctx, s)
   drawPond(ctx, s, s.stormStory.seconds, () => .7)
   assert.equal(ctx.globalAlpha, 1)
   assert.equal(stack.length, 0)
@@ -56,4 +58,27 @@ test('小橙鱼藏到细枝下，快览清晨游出，逐日无需等到数周�
   assert.ok(paint(scene(26, 33)).includes(fish))
   assert.equal(paint(scene(32, 40)).includes(fish), false)
   assert.equal(paint({ ...scene(21, .875, -900), dayIndex: 194 }).includes(fish), false)
+})
+
+test('水涨没石，水退留泥，秋天泥线渐褪', () => {
+  assert.equal(stormStone(scene(-4)), undefined)
+  const high = stormStone(scene(3))
+  assert.equal(high.rise, 1)
+  assert.equal(high.mud, 0)
+  const low = stormStone(scene(31, 41))
+  assert.equal(low.rise, 0)
+  assert.equal(low.mud, 1)
+  const autumn = stormStone({ ...scene(64, 71), season: 'autumn' })
+  assert.equal(autumn.alpha, 0)
+  assert.ok(autumn.mud > 0 && autumn.mud < low.mud)
+  assert.equal(stormStone(scene(90, 100)), undefined)
+})
+
+test('有龟和无龟共用一块石头，未出场的龟不挡空石', () => {
+  const s = { ...scene(31, 41), life: 'turtle' }
+  const rocks = (s, turtle) => paint(s, turtle).filter(fill => fill === '#737a72').length
+  assert.equal(rocks({ ...s, lifeAlpha: 0 }, false), 1)
+  assert.equal(rocks({ ...s, lifeAlpha: .5 }, true), 1)
+  assert.equal(rocks(s, true), 1)
+  assert.equal(rocks({ ...s, life: null, titleScreen: false }, false), 0)
 })

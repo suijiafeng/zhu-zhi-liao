@@ -41,6 +41,17 @@ function ebbTime(scene, { after, seconds }) {
   return scene.dayIndex == null ? after : Math.max(after, seconds - 14)
 }
 
+export function stormStone(scene) {
+  const story = pondStorm(scene)
+  if (!story || story.seconds <= -3.5 || story.days >= 86) return
+  const ebb = ebbTime(scene, story)
+  const rise = ease((story.seconds + 1) / 2.8) * (1 - ease(ebb / 3.2))
+  const mud = ease(ebb / 2) * (1 - ease((story.days - 45) / 41))
+  // 夏末空石随景淡出，初秋小龟再上石时仍有泥痕。
+  const alpha = scene.season === 'summer' ? ease((story.seconds + 3.5) / 1.8) * (1 - (scene.seasonMix ?? 0)) : 0
+  return { rise, mud, alpha }
+}
+
 export function stormPad(scene) {
   const story = pondStorm(scene)
   if (!story || story.seconds <= -1.2) return
