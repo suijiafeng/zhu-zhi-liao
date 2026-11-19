@@ -168,6 +168,24 @@ function wake(c, t, dark, pull, shoulder, rest) {
   c.globalAlpha = alpha
 }
 
+function bowMark(c, { repaired, weathered, alpha }, dark, ink) {
+  c.save()
+  c.globalAlpha *= alpha
+  c.translate(75, -12)
+  c.rotate(-.23)
+  if (repaired) {
+    const wood = mixColor('#ffdb91', '#814530', weathered)
+    line(c, ink, 9, -10, 0, 10, 0)
+    line(c, mixColor(wood, '#302133', dark * .82), 7, -10, 0, 10, 0)
+    line(c, mixColor('#fff0bc', wood, weathered), 1, -6, -1, 5, -1.4)
+    for (const x of [-9, 9]) oval(c, x, 0, 1.3, 1.3, ink)
+  } else {
+    line(c, ink, 3.7, -12, 3, -3, -.5, 1, 1, 11, -3)
+    line(c, mixColor('#ffcd82', '#946746', dark), 1.8, -12, 2, -3, -1.5, 1, 0, 11, -4)
+  }
+  c.restore()
+}
+
 export function drawBoat(c, scene, t) {
   if (!scene.boat || scene.boatAlpha === 0) return
   const { darkness: dark, boatAge: age = t, windSpeed = 0 } = scene
@@ -213,6 +231,7 @@ export function drawBoat(c, scene, t) {
     const y = -8 - Math.abs(patch) * .05
     line(c, mixColor(plank, '#382533', dark * .74), 5, patch - 14, y + patch * .025, patch + 14, y - patch * .025)
     for (const side of [-1, 1]) oval(c, patch + side * 10, y - side * patch * .02, 1, 1, ink)
+    if (crew.bow) bowMark(c, crew.bow, dark, ink)
   }
   boatman(c, { pull, lift, ink, rim, dark, rest, greeting, turn, beat, shoulder, crew })
   lantern(c, t, windSpeed, dark, ink)

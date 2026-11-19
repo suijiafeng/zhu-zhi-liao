@@ -21,7 +21,7 @@ const duckDistance = p => 1.1 * p - glide(p - .27, .09) + 1.4 * glide(p - .55, .
 const yearsAfloat = (yearIndex, worldSeed) => yearIndex + seedFor(worldSeed, 7) % 16
 
 // 船每隔几年换一块板，船夫四十年交一次桨。两者独立记年，换人时旧船不翻新。
-export function ferryAt({ titleScreen, yearIndex, worldSeed }) {
+export function ferryAt({ titleScreen, yearIndex, worldSeed, boat, stormStory }) {
   if (!titleScreen || yearIndex == null) return
   const years = yearsAfloat(yearIndex, worldSeed)
   const lastRepair = Math.floor((yearIndex + 2) / 7)
@@ -30,7 +30,15 @@ export function ferryAt({ titleScreen, yearIndex, worldSeed }) {
     grey: ease((years % 40 - 19) / 19),
     plank: seedFor(worldSeed, lastRepair) % 3,
     faded: ease((yearIndex + 2) % 7 / 6),
+    bow: boat && stormStory ? stormMark(stormStory) : null,
   }
+}
+
+// 船头这道擦伤独立于船腹的例行换板。停渡那天修好，之后换船夫也不重置木色。
+function stormMark({ seconds, after, duration, weathered, remaining }) {
+  const alpha = ease(seconds / 1.2) * remaining
+  if (!alpha || !duration) return null
+  return { repaired: after >= duration, weathered, alpha }
 }
 
 // 只有整趟船都遇得上岸边这家人，才走稍远离岸边的弧线。孩子能一边起身一边招手。
