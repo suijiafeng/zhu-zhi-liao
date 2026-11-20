@@ -61,13 +61,14 @@ function leg(c, front, near, phase, running, raised) {
   }
 }
 
-function face(c, alert, blink, night) {
+function face(c, alert, blink, night, flick = 0) {
   c.save()
   c.translate(16, -23 - alert * 5)
   c.rotate(-.1 - alert * .13)
   for (const side of [-1, 1]) {
     c.save()
     c.scale(side, 1)
+    if (flick) c.rotate(.23 * flick * side)
     c.beginPath()
     c.moveTo(4, -10)
     c.quadraticCurveTo(10, -16 - alert * 7, 15 - alert * 3, -17 - alert * 5)
@@ -124,6 +125,51 @@ function face(c, alert, blink, night) {
     stroke(c, ink, 1.2)
   }
   oval(c, 2, 4.5, 2.1, 1.3, '#df7861', 1)
+  c.restore()
+}
+
+// 猫扑在墙脚，前腿向前伸。翻掌时脚垫从爪尖后转出来。
+function inspectPaw(c, near, reach, lift) {
+  const x = (near ? 15 : 24) + reach * 14 + lift * 10
+  const y = (near ? -4 : -7) - lift * 14
+  c.beginPath()
+  c.moveTo(near ? 3 : 12, -11 + reach * 2)
+  c.quadraticCurveTo(x - 10, y + lift * 17, x, y)
+  stroke(c, ink, 11)
+  stroke(c, near ? ginger : stripe, 8)
+  oval(c, x, y, 6 + lift, 3.5 + lift * 4, cream, 1.3)
+  if (lift > .1) {
+    c.save()
+    c.globalAlpha *= lift
+    oval(c, x, y + 1.5, 3.6, 2.6, '#cb6261')
+    for (const dx of [-3, 0, 3]) oval(c, x + dx, y - 3, 1.25, 1.55, '#ef9890')
+    c.restore()
+  }
+}
+
+export function drawShadowHunter(c, pose, night) {
+  const { x, y, wiggle, watch, reach, first, second, crouch, retreat } = pose
+  c.save()
+  c.translate(x, 1)
+  oval(c, 0, 0, 32, 3.5, '#2f203473')
+  c.translate(0, y)
+  c.scale(1.12, 1.12)
+  if (retreat > .5) c.scale(-1, 1)
+  tail(c, 1.7 + wiggle * .5 + watch, .6 + .31 * wiggle - .45 * reach, false)
+  leg(c, false, false, wiggle, false, false)
+  oval(c, -6, -17 + crouch * 3, 22 + 5 * reach, 13 - 2 * crouch, ginger, 1.7, .17 * crouch)
+  oval(c, -14 + 3 * wiggle, -16, 13, 14, ginger, 1.6)
+  for (const dx of [-18, -12, -6]) oval(c, dx + 2 * wiggle, -25, 2, 4, stripe, 0, -.28)
+  leg(c, false, true, -wiggle, false, false)
+  oval(c, 9, -13, 4, 8, '#b62e24', 1, .36)
+  oval(c, 9, -8, 3.4, 3.4, '#ffcb4f', .9)
+  c.save()
+  c.translate(5 * reach - 4 * first, 2 * crouch - 10 * (first + second))
+  c.rotate(.15 * watch + .1 * reach + .2 * first + .33 * second)
+  face(c, 0, reach > .93, night, watch)
+  c.restore()
+  inspectPaw(c, false, reach, second)
+  inspectPaw(c, true, reach, first)
   c.restore()
 }
 
