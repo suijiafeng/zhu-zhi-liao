@@ -1,5 +1,7 @@
 import { ease } from '../../environment/time.js'
 import { egretVisit } from '../../environment/riverLife.js'
+import { egretLesson } from '../../environment/pondVisits.js'
+import { drawLotusLesson } from './lotusLesson.js'
 import { oval, lerp, eye, line, fill, stroke, splash } from '../ink.js'
 import { airFade, depthScale, waterDepth } from '../perspective.js'
 import { leftEave, swallowHome } from '../swallowNest.js'
@@ -170,51 +172,75 @@ export function sparrow(c, s, t, state, wind) {
   c.translate(lerp(x, -.05 * w, escape), lerp(y, -90, escape))
   const k = .76 * depthScale(s, depth)
   c.scale(escape > 0 ? (state.alarm < 2.4 ? k : -k) : b[0] > a[0] ? -k : k, k)
-  c.translate(0, -15 - Math.sin(13 * t) * air * 4)
+  sparrowBody(c, t, air, wind(x))
+}
+
+// 以脚趾为原点，石面和龟背上的麻雀也用同一身羽毛。
+export function sparrowBody(c, t, air, breeze, nap = 0, peck = 0) {
+  c.translate(0, -15 - Math.sin(13 * t) * air * 4 + 4 * nap)
   for (const side of [-1, 1]) line(c, '#64362a', 2, side * 4, 5, side * 4, 15 - 9 * air, side * 4 - 4, 15 - 9 * air)
-  line(c, '#583c30', 6, 6, -2, 25, -6 + 3 * Math.sin(t * 4) - 2 * Math.abs(wind(x)))
+  c.rotate(-.65 * peck)
+  line(c, '#583c30', 6, 6, -2, 25, -6 + 3 * Math.sin(t * 4) * (1 - nap) - 2 * Math.abs(breeze))
   oval(c, 0, 0, 15, 11, '#f5ddb2', -.16, '#633e2e')
   oval(c, 6, -3, 12, 7, '#855338', -.25)
   for (let i = 0; i < 3; i++) line(c, '#ffdba3', 1.6, 2 + 4 * i, -6, 6 + 4 * i, -2)
   if (air > .02) wings(c, t * 21, .72 * Math.sqrt(air), '#724736', '#af8555')
-  c.translate(-10, -8)
-  c.rotate(.23 * Math.sin(t * 3.4) + .5 * Math.max(0, Math.cos(t * 3)) ** 8)
+  c.translate(-10 + 7 * nap, -8 + 3 * nap)
+  c.rotate((.23 * Math.sin(t * 3.4) + .5 * Math.max(0, Math.cos(t * 3)) ** 8) * (1 - nap) - 1.6 * nap - .6 * peck)
   oval(c, 0, 0, 10, 9, '#fff2cd', 0, '#6b4233')
   oval(c, 0, -4, 10, 6, '#8c4c2f', .07)
   oval(c, 3, 2, 3, 3, '#562f27')
-  line(c, '#663026', 3, -14, 1, -8, 0)
-  eye(c, -5, -1, 2.6)
+  if (nap < .65) line(c, '#663026', 3, -14, 1, -8, 0)
+  if (nap < .45) eye(c, -5, -1, 2.6)
+  else line(c, '#522e1e', 1.6, -7, -1, -5, 0, -3, -1)
 }
 
 export function egret(c, s, t, state) {
   const visit = egretVisit(s)
-  if (visit?.child) {
+  let lesson
+  if (visit?.child && s.egretShower && s.season === 'summer') {
+    // 整片浅滩一同靠近。给幼鸟、荷梗和右边的大白鹭留出一条没有鱼线的水路。
+    const x = s.w * .6, y = s.shore + s.dock.water * (s.quiet ? .29 : .43)
+    const unit = s.dock.pondScale
+    lesson = { x, y, unit, ...egretLesson(s.lifeProgress) }
     c.save()
-    wadingBird(c, s, t, state, true, false)
+    c.globalAlpha *= airFade(s, waterDepth(s, y))
+    c.translate(x, y)
+    c.scale(unit, unit)
+    drawLotusLesson(c, t, lesson)
     c.restore()
   }
-  wadingBird(c, s, t, state, false, visit?.caught ?? true)
+  if (visit?.child) {
+    c.save()
+    wadingBird(c, s, t, state, true, false, lesson)
+    c.restore()
+  }
+  wadingBird(c, s, t, state, false, !lesson && (visit?.caught ?? true), lesson)
 }
 
-function wadingBird(c, s, t, state, child, caught) {
+function wadingBird(c, s, t, state, child, caught, lesson) {
   const { shore, w, dock } = s
-  const x = w * (child ? .69 : .79), y = shore + dock.water * (child ? .095 : .14)
+  const step = lesson ? child ? lesson.chick : lesson.adult : 0
+  const x = lesson ? lesson.x + ((child ? 0 : 76) + 15 * (1 - step)) * lesson.unit : w * (child ? .69 : .79)
+  const y = lesson?.y ?? shore + dock.water * (child ? .095 : .14)
   const away = state.alarm % 17
   const visit = s.titleScreen && s.lifeProgress != null
   const progress = child ? (s.lifeProgress - .07) / .93 : s.lifeProgress
-  const rise = visit ? 1 - ease(Math.min(progress, 1 - progress) / .24)
+  const rise = visit ? 1 - ease(Math.min(progress, 1 - progress) / (lesson ? .18 : .24))
     : ease(away / 3) * (1 - ease((away - 4) / 3))
   const fly = Math.min(1, 6 * rise)
   const age = visit ? progress * 5 - (child ? .31 : 0) : t % 5
   // 蓄势后迅速伸颈，喙尖落到水面，捉到小鱼再慢慢收回。
-  const dip = ease((age - 2.25) / .24) * (1 - ease((age - 2.54) / .57)) * (1 - fly)
-  const headX = -28 - 16 * dip + 13 * fly
-  const headY = -74 + dip * 52 + 29 * fly
+  const dip = lesson ? 0 : ease((age - 2.25) / .24) * (1 - ease((age - 2.54) / .57)) * (1 - fly)
+  const down = lesson ? child ? lesson.lookDown : lesson.adultLook * .45 : 0
+  const up = child && lesson ? lesson.lookUp : 0
+  const headX = -28 - 16 * dip + 13 * fly + 5 * down
+  const headY = -74 + dip * 52 + 29 * fly + 20 * down - 6 * up
   const depth = waterDepth(s, y)
   const size = child ? .76 : 1
-  const standing = size * depthScale(s, depth)
+  const standing = size * (lesson?.unit ?? depthScale(s, depth))
   const distance = lerp(depth, .08, rise)
-  const k = size * depthScale(s, distance)
+  const k = lesson ? lerp(standing, size * depthScale(s, .08), rise) : size * depthScale(s, distance)
   c.globalAlpha *= airFade(s, distance)
   if (rise < .05) {
     c.save()
@@ -223,8 +249,8 @@ function wadingBird(c, s, t, state, child, caught) {
     c.globalAlpha *= 1 - ease(rise / .05)
     oval(c, 0, 4, 26, 4, '#24363552')
     oval(c, 0, 13, 13, 2.5, '#d4e7e677')
-    splash(c, -45, 0, age - 2.48, .47)
-    if (visit) {
+    if (!lesson) splash(c, -45, 0, age - 2.48, .47)
+    if (visit && !lesson) {
       // 扑空时能看到鱼从喙尖下逃向深水。
       const flee = ease((age - 2.48) / .65)
       c.globalAlpha *= ease((age - 1.18) / .76) * (1 - (caught ? ease((age - 2.43) / .08) : flee))
@@ -236,9 +262,11 @@ function wadingBird(c, s, t, state, child, caught) {
   c.translate(lerp(x, w * destination, rise), lerp(y, shore * .29, rise) - Math.sin(Math.PI * rise) * 71)
   c.scale(!visit && away < 3.5 ? -k : k, k)
   for (const side of [-1, 1]) {
-    const leg = side * 5 + fly * 27
-    line(c, '#2b3842', 2.6, side * 4, -31, leg - 3, -19 - 9 * fly, leg, -29 * fly)
-    line(c, '#c39d43', 2, leg, -29 * fly, leg + 8, -28 * fly)
+    const lift = side < 0 ? Math.sin(Math.PI * step) + (child && lesson ? lesson.lift : 0) : 0
+    const leg = side * 5 + fly * 27 - 9 * lift
+    const foot = -29 * fly - 13 * lift
+    line(c, '#2b3842', 2.6, side * 4, -31, leg - 3 + 10 * lift, -19 - 9 * fly - 5 * lift, leg, foot)
+    line(c, '#c39d43', 2, leg, foot, leg + 8, foot + fly)
   }
   oval(c, 0, -33, 23, 12, '#ecf2ed', -.2, '#64869c')
   oval(c, 7, -34, 19, 9, '#bad6df', -.29)
@@ -250,14 +278,20 @@ function wadingBird(c, s, t, state, child, caught) {
   }
   c.beginPath()
   c.moveTo(-12, -33)
-  c.bezierCurveTo(-39, -34, -2, -66 + 39 * dip + 17 * fly, headX, headY)
+  c.bezierCurveTo(-39, -34, -2, -66 + 39 * dip + 17 * fly + 34 * down, headX, headY)
   stroke(c, '#53718c', 9)
   stroke(c, '#fffefa', 6.5)
   line(c, '#d2e8ed', 2.4, headX + 3, headY, headX + 21, headY + 6)
   oval(c, headX, headY, 9, 6, '#fffef6')
   eye(c, headX - 3, headY - 1, 1.8)
   c.translate(headX - 7, headY + 1)
-  c.rotate(-1.76 * dip)
+  c.rotate(-1.76 * dip + .98 * up - 1.84 * down)
+  if (up && lesson.open) {
+    c.save()
+    c.rotate(-.52 * lesson.open)
+    line(c, '#bc7527', 2.8, 1, 1, -20, 2)
+    c.restore()
+  }
   c.beginPath()
   c.moveTo(0, -2)
   c.lineTo(-22, 2)
