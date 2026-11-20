@@ -11,7 +11,7 @@ export function isLeisureSinging(S) {
 }
 
 export function newLeisure() {
-  return { steady: 0, armed: false, echo: 0, cooldown: 0, guide: GUIDE_FADE_TICKS, reducedMotion: false }
+  return { steady: 0, armed: false, echo: 0, cooldown: 0, street: 0, guide: GUIDE_FADE_TICKS, reducedMotion: false }
 }
 
 export function stepLeisure(S, onReply) {
@@ -24,6 +24,11 @@ export function stepLeisure(S, onReply) {
   }
   if (L.echo > 0) L.echo--
   if (L.cooldown > 0) L.cooldown--
+  if (S.echoStop && singing) {
+    S.echoStop()
+    S.echoStop = null
+    L.echo = 0
+  }
   if (S.broken > 0) {
     L.steady = 0
     L.armed = false
