@@ -66,7 +66,7 @@ function HomeDetails({ panel, setPanel, play, stamps, seen, practiced }) {
   )
 }
 
-export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onToggleSound }) {
+export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onToggleSound, portrait }) {
   const [panel, setPanel] = useState(null)
   const [scenic, setScenic] = useState(false)
   const [seen] = useState(readSeenMods)
@@ -83,7 +83,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   }
   return (
     <main className="home" data-scenic={scenic} onKeyDown={e => { if (e.key === 'Escape') setScenic(false) }}>
-      <Landscape quiet={!scenic}/>
+      <Landscape quiet={!scenic} portrait={portrait}/>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
         <defs>
           <filter id="silk" colorInterpolationFilters="sRGB">
@@ -95,7 +95,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
         onClick={() => setScenic(!scenic)} />
       <div className="home-layout">
         <h1 className="brand"><img draggable="false" src={title} alt="竹知了"/><span className="seal"><Icon name="cicada"/></span></h1>
-        <ToyPortrait soundOn={soundOn}/>
+        <ToyPortrait soundOn={soundOn} portrait={portrait}/>
         {!panel && <ClassicStart play={play}/>}
         <MenuButton buttonRef={menuButton} open={panel === 'menu'} onClick={() => setPanel('menu')}/>
       </div>

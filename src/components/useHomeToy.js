@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { GRIP_ANGLE, GRIP_LENGTH, homeGrip, KNOT } from '../game/grip.js'
 import { clamp } from '../game/utils.js'
 
-export function useHomeToy() {
+export function useHomeToy(portrait) {
   const stage = useRef(null)
   const swing = useRef(null)
 
@@ -18,6 +18,10 @@ export function useHomeToy() {
       const { clientWidth: w, clientHeight: h } = host
       if (!w || !h) return
       const { narrow, x, y, dx, dy } = homeGrip(w, h)
+      if (portrait.current.narrow !== narrow) {
+        portrait.current.narrow = narrow
+        portrait.current.paint?.(portrait.current.owner)
+      }
       const tilt = Math.atan2(dx, dy) - GRIP_ANGLE
       const scale = Math.hypot(dx, dy) / GRIP_LENGTH
       // 仅镜像握竿原画，竹蝉、拟声字和触控都用屏幕坐标。
@@ -73,6 +77,6 @@ export function useHomeToy() {
       window.removeEventListener('resize', resize)
       swing.current = null
     }
-  }, [])
+  }, [portrait])
   return [stage, swing]
 }

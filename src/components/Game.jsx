@@ -62,10 +62,13 @@ function keepDialogFocus(e) {
   }
 }
 
-export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete, touchDevice, motionPermission, onRequestMotion }) {
+export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, soundOn, onToggleSound, onSelectMode, onPracticeComplete, touchDevice, motionPermission, onRequestMotion, inheritance }) {
   const gameRef = useRef(null)
   const stateRef = useRef(null)
-  if (!stateRef.current) stateRef.current = createGameState(mode, lastSceneRef.current)
+  if (!stateRef.current) {
+    stateRef.current = createGameState(mode, lastSceneRef.current)
+    stateRef.current.inheritance = inheritance
+  }
   const S = stateRef.current
   const helpers = useMemo(() => createEventHelpers(S), [S])
   const [phase, setPhase] = useState(S.practice || S.leisure ? 'playing' : 'ready')

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { createCicadaVoice } from '../audio/cicadaVoice.js'
 import { clamp } from '../game/utils.js'
 import { useHomeToy } from './useHomeToy.js'
-import wand from '../assets/hand.webp'
+import { useInheritance } from './useInheritance.js'
 import cicada from '../assets/cicada.webp'
 
-// Keep the preview independent of the game clock, score and saved progress.
-export default function ToyPortrait({ soundOn }) {
-  const [stage, swing] = useHomeToy()
+export default function ToyPortrait({ soundOn, portrait }) {
+  const [stage, swing] = useHomeToy(portrait)
+  useInheritance(stage, portrait)
   const voice = useRef(null)
   const drag = useRef(null)
   const timer = useRef(null)
@@ -74,7 +74,7 @@ export default function ToyPortrait({ soundOn }) {
   }
   return (
     <div className="toy-stage" ref={stage}>
-      <img className="wand" src={wand} width="1024" height="1536" alt="" draggable="false"/>
+      <canvas className="wand" width="1024" height="1536" aria-hidden="true"/>
       <div className="pendulum">
         <span className="tether" aria-hidden="true"/>
         <button type="button" className="home-toy" aria-label="逗逗竹知了" title="点按听蝉鸣，按住拖动"
