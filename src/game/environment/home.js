@@ -38,6 +38,7 @@ export function homeEnvironment(seconds, seed = 0) {
     worldDay: dayAtPreview(seconds), worldSeed: seed, yearIndex: round,
     fishingWindow: preview.fishing[index],
     season: seasonOrder[index], nextSeason: nextSeason(seasonOrder[index]),
+    dryDay: seasonOrder[index] === 'summer' && preview.drySummer,
     seasonProgress: clock % 24 / 24,
     seasonMix: ease((clock % 24 - 22) / 2),
     ...weather, weatherTick: seconds * 60, returning, plantSeed, snowCover: snowy ? undefined : 0,

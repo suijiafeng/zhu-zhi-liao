@@ -24,7 +24,10 @@ function planDay(dayIndex, forecast) {
     const details = pickDetails({ ...scene, moonPhase, fullMoon: moonPhase === 'full' })
     return { conditions, moonPhase, ...details }
   })
-  return { dayIndex, slots, visits: dailyVisits(slots) }
+  // 以前半天的降水和午间气温定浅滩水位，不随当前来客或一朵过云改变。
+  const dryDay = slots.every(({ local: s }) => s.hour >= 16 || !(s.rain || s.hail || s.snow)) &&
+    slots.some(({ local: s }) => s.period === 'noon' && s.temperature >= 16 && s.weather === 'clear')
+  return { dayIndex, slots, dryDay, visits: dailyVisits(slots) }
 }
 
 // 一秒走一小时。按当天的天气排好来客，时段内天光和水波仍然连续变化。
@@ -48,7 +51,7 @@ export function createYear(startSeconds, seed = 0) {
     const detailAlpha = ease(Math.min(age, duration - age) / (duration * .23))
     const skyAlpha = detailAlpha * (picked.skyEvent.visibility?.(light) ?? 1)
     return {
-      ...seasonAt(day, hour), ...light, ...weather, dayOfYear: day, dayIndex, period, plantSeed, waterId,
+      ...seasonAt(day, hour), ...light, ...weather, dayOfYear: day, dayIndex, period, plantSeed, waterId, dryDay: plan.dryDay,
       worldDay: hours / 24, worldSeed: seed, yearIndex: growingYear(dayIndex),
       lunarPhase: moon.moonPhase, moonOrbit: moon.moonOrbit, moonPhase, fullMoon: moon.fullMoon,
       // 按本次雷暴的进度闪电，避免短时段错过全局八秒一轮的闪电。

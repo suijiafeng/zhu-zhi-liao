@@ -47,9 +47,23 @@ export function stormStone(scene) {
   const ebb = ebbTime(scene, story)
   const rise = ease((story.seconds + 1) / 2.8) * (1 - ease(ebb / 3.2))
   const mud = ease(ebb / 2) * (1 - ease((story.days - 45) / 41))
-  // 夏末空石随景淡出，初秋小龟再上石时仍有泥痕。
-  const alpha = scene.season === 'summer' ? ease((story.seconds + 3.5) / 1.8) * (1 - (scene.seasonMix ?? 0)) : 0
+  // 逐日只在退水那一段露石，往后水位照常起落。泥痕比这次退水留得更久。
+  const ebbWindow = scene.dayIndex == null ? 1 - (scene.seasonMix ?? 0) : 1 - ease((ebb - 10) / 4)
+  const alpha = scene.season === 'summer' ? ease((story.seconds + 3.5) / 1.8) * ebbWindow : 0
   return { rise, mud, alpha }
+}
+
+// 0 为平水，1 为浅滩退到最低处。先于动物上岸退水，黄昏后再涨回去。
+export function pondWater(scene) {
+  const { titleScreen, dayIndex, hour, solarHour, temperature, weather, afterRain } = scene
+  const quick = titleScreen && dayIndex == null
+  const dry = titleScreen ? scene.dryDay : temperature >= 16 && weather === 'clear' && !afterRain && !scene.rain
+  const time = solarHour ?? hour
+  const low = !dry ? 0 : quick ? ease((time - 8.6) / 1.05) * ease((21.5 - time) / 1.8)
+    : ease((time - 7) / 1.6) * ease((17.5 - time) / 1.8)
+  const storm = stormStone(scene)
+  const drop = storm ? Math.max(low, storm.alpha) * (1 - storm.rise) - .3 * storm.rise : low
+  return { drop, mud: storm?.mud ?? 0 }
 }
 
 export function stormPad(scene) {

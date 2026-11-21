@@ -142,6 +142,6 @@ export function previewFor(seed, round) {
   ]
   return {
     fronts, highlights, fishing, snowy, moons: [previousMoon, springNight[1], summerNight[1], autumnNight, winterNight],
-    plantSeed, crossings, visits,
+    plantSeed, crossings, visits, drySummer: !egretShower && summer[1] === 'clear',
   }
 }
