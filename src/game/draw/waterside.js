@@ -17,6 +17,7 @@ import { drawRiver } from './river.js'
 import { drawBoat } from './boat.js'
 import { dockLayout, drawDock } from './dock.js'
 import { drawPond } from './pond.js'
+import { baskingSite, drawBaskingStone } from './stormPond.js'
 import { drawWaterFeatures } from './vegetation.js'
 import { drawCanopy, drawFallingLeaves } from './canopy.js'
 import { drawShoreAir, drawWaterAir } from './atmosphere.js'
@@ -92,6 +93,8 @@ export function createWaterside(ctx, view) {
     const near = !scene.quiet || scene.titleScreen
     if (near) {
       drawStormDucks(ctx, scene, t)
+      scene.baskingSite = baskingSite(scene)
+      drawBaskingStone(ctx, scene, t)
       wildlife.water(ctx, t)
       drawNestRepair(ctx, scene, t)
     }

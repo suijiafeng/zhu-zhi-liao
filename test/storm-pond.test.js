@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { frogPadAfterStorm, stormPad, stormStone } from '../src/game/environment/pond.js'
 import { drawPond } from '../src/game/draw/pond.js'
 import { dockLayout } from '../src/game/draw/dock.js'
-import { drawBaskingStone } from '../src/game/draw/stormPond.js'
+import { baskingSite, drawBaskingStone } from '../src/game/draw/stormPond.js'
+import { turtle } from '../src/game/draw/wildlife/water.js'
 
 function scene(seconds, days = seconds / 24, after = seconds - 26) {
   return {
@@ -35,7 +36,7 @@ test('当年受损后青蛙换一片完整叶，非风暴、对局及翌春不�
   }
 })
 
-function paint(s, turtle = false) {
+function paint(s, withTurtle = false) {
   const stack = [], fills = []
   const ctx = new Proxy({
     globalAlpha: 1,
@@ -44,7 +45,14 @@ function paint(s, turtle = false) {
     fill() { if (this.globalAlpha > 0) fills.push(this.fillStyle) },
     createLinearGradient() { return { addColorStop() {} } },
   }, { get: (obj, key) => obj[key] ?? ((...args) => assert.ok(args.every(Number.isFinite))) })
-  if (turtle) drawBaskingStone(ctx, s)
+  s.baskingSite = baskingSite(s)
+  drawBaskingStone(ctx, s, s.stormStory.seconds)
+  if (withTurtle) {
+    ctx.save()
+    ctx.globalAlpha *= s.lifeAlpha ?? 1
+    turtle(ctx, s, 1, { alarm: 10 })
+    ctx.restore()
+  }
   drawPond(ctx, s, s.stormStory.seconds, () => .7)
   assert.equal(ctx.globalAlpha, 1)
   assert.equal(stack.length, 0)
@@ -80,5 +88,6 @@ test('有龟和无龟共用一块石头，未出场的龟不挡空石', () => {
   assert.equal(rocks({ ...s, lifeAlpha: 0 }, false), 1)
   assert.equal(rocks({ ...s, lifeAlpha: .5 }, true), 1)
   assert.equal(rocks(s, true), 1)
+  assert.equal(rocks({ ...s, stormStory: scene(3).stormStory }, true), 0)
   assert.equal(rocks({ ...s, life: null, titleScreen: false }, false), 0)
 })

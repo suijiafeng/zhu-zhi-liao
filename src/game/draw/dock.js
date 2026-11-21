@@ -9,11 +9,17 @@ function post(c, x, y, r, light, aspect, t) {
   c.scale(1, aspect)
   y /= aspect
   const wood = wash(c, x - r, 0, x + r, 0, darkWood, midWood, darkWood, paleWood)
-  const foot = y + r * 7 / aspect
+  const foot = y + (r * 7 + light.drop) / aspect
   oval(c, x, foot, r * 1.65, r * .28, '#05233570')
   oval(c, x, foot, r, r * .19, darkWood)
   c.fillStyle = wood
   c.fillRect(x - r, y, r * 2, foot - y)
+  if (light.drop > 0) {
+    const wet = light.drop / aspect
+    c.fillStyle = '#20373b75'
+    c.fillRect(x - r, foot - wet, 2 * r, wet)
+    oval(c, x, foot - wet, r, .9, '#e5cc9980')
+  }
   // 水线在木桩上缓慢起落，暗倒影被绕桩而过的水纹截断。
   const wave = t * 2.9 + x
   c.fillStyle = reflection
@@ -139,6 +145,7 @@ export function dockLayout(w, h, shore) {
 export function drawDock(ctx, scene, t, wind, alert) {
   const { darkness } = scene
   const light = {
+    drop: (scene.baskingSite?.waterShift ?? 0) / scene.dock.deckScale,
     darkness, winter: scene.snowCover ?? winterCover(scene),
     snow: mixColor('#fcffff', '#c1d8ee', darkness),
     darkWood: mixColor('#613e2a', '#11192d', darkness),

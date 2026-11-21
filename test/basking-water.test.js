@@ -3,8 +3,27 @@ import assert from 'node:assert/strict'
 import { homeEnvironment } from '../src/game/environment/home.js'
 import { createYear } from '../src/game/environment/year.js'
 import { pondWater } from '../src/game/environment/pond.js'
+import { dockLayout } from '../src/game/draw/dock.js'
+import { baskingSite } from '../src/game/draw/stormPond.js'
 
 const preview = t => ({ ...homeEnvironment(t, 1), titleScreen: true })
+
+test('石面最高只到水线，涨退水和来客更替不移动石头，木桩与浅滩的水线同步', () => {
+  for (const [w, h] of [[1600, 1000], [850, 1840], [1000, 1000]]) {
+    const shore = Math.round(.8 * h)
+    const dock = dockLayout(w, h, shore)
+    const at = t => baskingSite({ ...preview(t), w, h, shore, dock, quiet: true })
+    const { x, y, scale, waterline } = at(76)
+    assert.ok(waterline < 0)
+    assert.equal(at(95).waterline, 0)
+    for (let t = 76; t < 118; t += .25) {
+      const site = at(t)
+      assert.deepEqual([site.x, site.y, site.scale], [x, y, scale])
+      assert.ok(site.waterline <= 0)
+      assert.ok(Math.abs((site.waterline - waterline) * scale - site.waterShift) < 1e-8)
+    }
+  }
+})
 
 test('快览晴夏先退水后见龟，龟走后再涨水，来客本身不改变水位', () => {
   const water = t => pondWater(preview(t)).drop

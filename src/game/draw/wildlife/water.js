@@ -1,5 +1,4 @@
 import { frogPadAfterStorm } from '../../environment/pond.js'
-import { drawBaskingStone } from '../stormPond.js'
 import { clamp } from '../../utils.js'
 import { ease } from '../../environment/time.js'
 import { riverResident } from '../../environment/riverLife.js'
@@ -194,89 +193,83 @@ export function frog(c, s, t, state) {
   }
 }
 
-function drawRider(c, t, ride, x, y, tilt, size) {
+// 甲壳最高处离腹部约 30 个单位。麻雀的大小由这片浅滩的远近决定，
+// 小龟长大只改变脚趾落点的高度，不会让麻雀也跟着变大。
+function drawRider(c, t, ride, x, y, tilt, size, support, level) {
   const { hop, next, perch, nap, wake, contact, drift, wobble, depart, peck } = ride
   const leap = Math.sin(Math.PI * perch)
   const steps = Math.sin(Math.PI * hop) + Math.sin(Math.PI * next)
-  // 用甲壳的最高点落脚。小龟仰身和滑下斜坡时，两只脚跟着甲壳一起转。
-  const feetX = x + 29 * size * Math.sin(tilt)
-  const feetY = y - 29 * size * Math.cos(tilt)
+  const feetX = x + 30 * size * Math.sin(tilt)
+  const feetY = y - 30 * size * Math.cos(tilt)
   if (drift > 0) {
     c.save()
     c.globalAlpha *= ease(drift / .1)
-    c.translate(132 + 24 * (1 - drift) - 12 * wake, -2 - contact * 3)
-    for (const side of [-1, 1]) oval(c, 5 * side, 0, 7, 2.8, '#95be31', -.4 * side, '#356730')
+    const leafX = 137 + 20 * (1 - drift) - 30 * wake
+    c.translate(leafX, level + 3)
+    for (const side of [-1, 1]) oval(c, 5 * side, -2, 7, 2.8, '#95be31', -.4 * side, '#356730')
+    // 漂来的浮萍翘起，擦过麻雀垂在壳边的脚。
+    const tipX = lerp(-10, feetX - leafX, contact)
+    const tipY = lerp(-5, feetY - level - 2, contact)
+    line(c, '#55762d', 1.6, 0, -2, -5, -4, tipX, tipY)
+    oval(c, tipX, tipY, 4.8, 2.1, '#add046', .46, '#43682e')
     c.restore()
   }
+  // 平水时从空中掠来，水退至石面才有地方跳两步。
+  const edgeX = -8 + 24 * hop + 26 * next
+  const approach = (1 - support) * (1 - perch)
+  const fromX = edgeX + (84 - 46 * next) * (1 - support)
+  const ground = -2 - 1.5 * next
+  const fromY = ground - 11 * steps * support - (1 - support) * (60 - 22 * next)
+  const birdX = lerp(fromX, feetX, perch) - 185 * depart
+  const birdY = lerp(fromY, feetY, perch) - 29 * leap - 92 * depart
+  const air = Math.max(approach, leap, depart)
+  if (air < 1) oval(c, birdX, lerp(ground, feetY, perch), 6 * (1 - air), 1.3, '#192d3063')
   c.save()
-  c.translate(lerp(-10 + 24 * hop + 29 * next, feetX, perch) - 185 * depart,
-    lerp(-21 + 11 * next, feetY, perch) - 14 * steps - 35 * leap - 92 * depart)
-  c.rotate(tilt * perch * (1 - depart) + .07 * wobble)
-  const k = .77 + .15 * size
+  c.translate(birdX, birdY)
+  c.rotate(tilt * perch * (1 - depart) + .04 * wobble)
+  const k = .54 * (1 - .23 * depart)
   c.scale(perch > .45 && wake < .5 ? -k : k, k)
-  sparrowBody(c, t, Math.max(leap, depart), 0, nap, peck)
+  sparrowBody(c, t, air, 0, nap, peck * support)
   c.restore()
 }
 
 export function turtle(c, s, t, state) {
-  const lane = s.titleScreen && s.quiet ? (s.h > s.w ? .22 : .34) : .65
-  const y = s.shore + lane * s.dock.water
-  const depth = waterDepth(s, y)
+  const { x, y, depth, scale, drop, waterline } = s.baskingSite
   const resident = riverResident(s)
   const visit = resident && s.lifeDuration ? turtleVisit(t, s.lifeDuration, s.season === 'summer') : null
   const rider = visit?.rider
-  const k = rider ? s.dock.pondScale : .82 * Math.min(s.dock.pondScale, depthScale(s, depth))
+  const size = resident ? .78 + .34 * resident.grown : 1
   c.globalAlpha *= airFade(s, depth)
-  c.translate(s.dock.width + 96 * k, y)
-  c.scale(k, k)
-  drawBaskingStone(c, s)
-  const size = resident ? .61 + .39 * resident.grown : 1
-  const { climb = 0, slide = 0, shift = 0, tuck = 0 } = visit ?? {}
-  const swim = rider?.drift ?? 0
-  const shellX = -46 * climb + 84 * slide * (1.35 - .35 * slide) + 5 * shift + 58 * swim
-  // 滑到石沿时腹部贴住斜面，入水后留出一截甲壳。麻雀飞起之后小龟才潜下去。
-  const sink = rider ? (4 + 16 * size) * slide ** 2 + 8 * Math.sin(Math.PI * slide)
-    + size * (9 * rider.contact + 19 * rider.dive) : (6 + 34 * size) * slide ** 2
-  const shellY = -24 + (26 + 34 * size) * climb + 20 * slide - 2 * shift + sink
-  const tilt = -.58 * ease(climb / .38) + .52 * Math.sin(Math.PI * slide) - .09 * shift
-  let stretch = visit?.stretch
+  c.translate(x, y)
+  c.scale(scale, scale)
+  const support = ease((drop - .87) / .13)
+  const { climb = 0, shift = 0, tuck = 0 } = visit ?? {}
+  const slide = visit?.slide ?? (state.home ? ease((t - 1.4) / .66) : 0)
+  const drift = rider?.drift ?? 0
+  const dive = rider?.dive ?? ease((slide - .65) / .35)
+  const swim = 1 - support * (1 - ease(climb / .68)) * (1 - ease((slide - .45) / .55))
+  const entry = ease((climb - .72) / .28)
+  const path = -8 - 55 * climb + 91 * slide + 4 * shift + 58 * drift
+  const shellX = visit ? path : lerp(54 * Math.sin(t * .38), path, support)
+  // 水线、石面和龟足共用原点。游动时水盖住腹甲，额头与背甲仍露在外面。
+  const level = waterline + .8 * swim * Math.sin(t * 3.3)
+  const sink = 14 * swim + 21 * (entry + dive) + 3 * (rider?.contact ?? 0)
+  const shellY = level + size * (sink - 1.5 + 4 * tuck * (1 - swim))
+  const tilt = support * (-.27 * Math.sin(Math.PI * climb) + .21 * Math.sin(Math.PI * slide)) - .07 * shift
+  const stretch = visit ? lerp(visit.stretch, .95 * (1 - dive), swim * (1 - entry))
+    : ((.9 + .1 * Math.sin(t * 2.2)) * ease((state.alarm - 1.5) / 1.4) + 1 - ease(state.alarm / .16)) * (1 - dive)
+  const visible = (1 - entry) * (1 - dive)
+  const back = ease(climb / .55) * support
+  const lip = lerp(5 - 4 * swim, -5, back)
+  oval(c, shellX, level + .5 - 6 * back, 27 * size * visible, (4 - 2 * swim) * size, '#132f335f')
+  if (support && (visit || slide)) splash(c, 57, waterline, visit?.splashAge ?? t - 1.88, .52 * size * support)
   c.save()
-  if (visit) {
-    if (rider) {
-      // 石沿遮住龟身时，先后露出两只前爪。
-      for (const [i, grip] of [rider.hop, rider.next].entries()) {
-        const reach = grip * ease(climb / .3)
-        oval(c, -26 + 16 * i, -16 - 5 * i, 7 * reach, 5 * reach, '#728243')
-        for (const dx of [-2, 2]) oval(c, -26 + 16 * i + dx, -13 - 5 * i, 1.5 * reach, 2 * reach, '#d7db89')
-      }
-      stretch += .96 * swim * (1 - rider.dive)
-    }
-    // 甲壳由石沿后面升起，滑下时被水面一点点淹没，水花留在触水的位置。
-    splash(c, 60, 1, visit.splashAge, .56 * size)
-    const lip = ease(climb / .3)
-    c.beginPath()
-    c.moveTo(-110, 2)
-    c.lineTo(-55, 2)
-    c.quadraticCurveTo(-37, 2 - 31 * lip, 18, 2 - 26 * lip)
-    c.lineTo(54, 2)
-    c.lineTo(200, 2)
-    c.lineTo(200, -100)
-    c.lineTo(-110, -100)
-    c.clip()
-    c.translate(shellX, shellY)
-    c.rotate(tilt)
-  } else {
-    const dive = state.home ? ease((t - 1.4) / .66) : 0
-    if (dive > 0) {
-      splash(c, 81, 1, t - 1.88, .52)
-      c.translate(dive * 84, dive * 31)
-      c.rotate(.45 * dive)
-      c.globalAlpha *= 1 - ease((dive - .7) / .3)
-    }
-    c.translate(-6, -24)
-    stretch = ((.9 + .1 * Math.sin(t * 2.2)) * ease((state.alarm - 1.5) / 1.4) +
-      (1 - ease(state.alarm / .16))) * (1 - dive)
-  }
+  // 从靠后的水路探头，石沿先遮住腹部，前爪搭上来后露出整只龟。
+  c.beginPath()
+  c.rect(-120, -120, 360, 120 + level + lip)
+  c.clip()
+  c.translate(shellX, shellY)
+  c.rotate(tilt)
   c.scale(size, size)
   const step = 7 * Math.sin(t * 7) * Math.sin(climb * Math.PI)
   for (const side of [-1, 1]) {
@@ -288,7 +281,7 @@ export function turtle(c, s, t, state) {
     if (visit) line(c, '#aebb66', 1.5, x + 2, y + 1, x + 6, y + 3)
   }
   c.save()
-  c.translate(12 + 22 * stretch, -8 - 7 * stretch - 4 * shift - 7 * swim)
+  c.translate(13 + 7 * (1 - tuck) + 16 * stretch, -8 - 7 * stretch - 4 * shift - 7 * swim)
   c.rotate(-.26 * shift)
   oval(c, -7, 4, 16, 5, '#708342', -.32)
   oval(c, 0, 0, 9, 7, '#9eac57', 0, '#35432a')
@@ -315,5 +308,12 @@ export function turtle(c, s, t, state) {
   }
   line(c, '#e4d578', 2, -29, -7, 0, -4, 26, -7)
   c.restore()
-  if (rider) drawRider(c, t, rider, shellX, shellY, tilt, size)
+  if (swim * visible > 0) {
+    c.save()
+    c.globalAlpha *= swim * visible
+    oval(c, shellX - 5, level + lip, 27 * size, 1.1, '#c6f5e5a3')
+    oval(c, shellX - 30 - 4 * Math.sin(t * 5), level + lip + 3, 15 * size, .8, '#fffbdfa6')
+    c.restore()
+  }
+  if (rider) drawRider(c, t, rider, shellX, shellY, tilt, size, support, level)
 }

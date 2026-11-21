@@ -1,5 +1,5 @@
 import { padGrowth, pondGrowth, reedGrowth, stormPad, wetPadIndex } from '../environment/pond.js'
-import { drawEmptyStone, drawFishShelter } from './stormPond.js'
+import { drawFishShelter } from './stormPond.js'
 import { pondScale } from './perspective.js'
 import { mixColor, mixPalette } from './color.js'
 import { drawSeasonLayers, winterCover } from './foliage.js'
@@ -249,7 +249,6 @@ export function drawPond(ctx, scene, t, wind) {
   scene.perch = scene.titleScreen && scene.life === 'dragonfly' ? { scale } : null
   ctx.save()
   ctx.lineJoin = ctx.lineCap = 'round'
-  drawEmptyStone(ctx, scene, t)
   ctx.translate(scene.w, scene.h)
   ctx.scale(scale, scale)
   drawSeasonLayers(ctx, scene, (season, progress) => {

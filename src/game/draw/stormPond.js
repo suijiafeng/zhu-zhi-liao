@@ -1,74 +1,115 @@
-import { stormStone } from '../environment/pond.js'
+import { pondWater } from '../environment/pond.js'
 import { ease } from '../environment/time.js'
 import { mixColor } from './color.js'
-import { fill, line, oval, stroke } from './ink.js'
-import { airFade, waterDepth } from './perspective.js'
+import { fill, line, oval, stroke, wash } from './ink.js'
+import { airFade, depthScale, waterDepth } from './perspective.js'
 
-// 石头与龟共用同一块轮廓。泥线贴在石面，龟爬上来时能盖住它。
-function stone(c, mud) {
-  oval(c, 1, 5, 62, 9, '#063d4366')
-  c.beginPath()
-  c.moveTo(-55, 0)
-  c.quadraticCurveTo(-35, -34, 21, -25)
-  c.lineTo(54, -2)
-  c.quadraticCurveTo(19, 7, -55, 0)
-  fill(c, '#737a72', '#3f615c')
-  if (mud) {
-    c.save()
-    c.clip()
-    c.globalAlpha *= mud
-    line(c, '#77503b', 6, -54, -10, -37, -11, -18, -9, 6, -12, 20, -10, 52, -13)
-    line(c, '#dbad71', 2.5, -49, -13, -37, -14, -18, -12, 6, -15, 20, -13, 43, -16)
-    oval(c, -28, -6, 4, 2, '#ae794c')
-    oval(c, 14, -7, 2, 3, '#84563c')
-    c.restore()
-  }
-  oval(c, -5, -22, 30, 5, '#c2b79a')
-  oval(c, 13, 1, 42, 1.5, '#ffffdc8a')
-}
-
-// 小龟进出场时淡入淡出，已出水的空石留在原地。
-export function drawBaskingStone(c, s) {
-  const stage = stormStone(s)
-  if (!stage) return stone(c, 0)
-  c.save()
-  if (s.lifeAlpha > 0 && s.lifeAlpha < stage.alpha) {
-    c.globalAlpha = Math.min(1, c.globalAlpha * stage.alpha / s.lifeAlpha)
-  }
-  stone(c, stage.mud)
-  c.restore()
-}
-
-export function drawEmptyStone(c, s, t) {
-  if (s.life === 'turtle' && s.lifeAlpha !== 0) return
-  const stage = stormStone(s)
-  if (!stage?.alpha) return
-  const y = s.shore + (s.quiet ? (s.h > s.w ? .22 : .34) : .65) * s.dock.water
+// 岩面固定在最低水位。水涨时只有水线往上移，石头、木桩都不动。
+export function baskingSite(s) {
+  const { drop, mud } = pondWater(s)
+  const lane = s.titleScreen && s.quiet ? (s.h > s.w ? .34 : .43) : .63
+  const y = s.shore + lane * s.dock.water
   const depth = waterDepth(s, y)
-  const k = s.dock.pondScale
-  c.save()
-  c.globalAlpha *= airFade(s, depth) * stage.alpha
-  c.translate(s.dock.width + 96 * k, y)
-  c.scale(k, k)
-  const { rise, mud } = stage
-  if (!rise) stone(c, mud)
-  else {
-    // 石头不动，水线逐渐没过石顶，只留水下的暗影和迎流的一道亮纹。
-    const level = 14 - rise * (45 + 2 * Math.sin(t * 4))
-    c.save()
-    c.globalAlpha *= rise
-    oval(c, -3, -9, 58, 14, '#16444963')
-    c.restore()
-    c.save()
-    c.beginPath()
-    c.rect(-70, -40, 140, 40 + level)
-    c.clip()
-    stone(c, mud)
-    c.restore()
-    c.globalAlpha *= ease(rise * 6)
-    oval(c, -7 * rise, level, 57 - 19 * rise, 1.8, '#defafab3')
-    oval(c, 15 * Math.sin(t * 3), level + 5, 24, .9, '#fffccb90')
+  const scale = Math.min(1.1 * s.dock.pondScale, depthScale(s, depth))
+  const fall = 14
+  return { x: s.dock.width + 96 * scale, y, depth, scale, drop, mud,
+    waterline: (drop - 1) * fall, waterShift: drop * fall * scale }
+}
+
+// 横向的岩层被水磨出缺口。只画与水面齐平的顶面，右端留在薄水下。
+function slab(c, mud, dark, exposed, wave) {
+  c.beginPath()
+  c.moveTo(-67, 1)
+  c.quadraticCurveTo(-63, -4, -55, -5)
+  c.lineTo(-40, -6)
+  c.lineTo(-32, -4)
+  c.lineTo(-21, -7)
+  c.bezierCurveTo(-12, -8, -12, -5, 7, -8)
+  c.lineTo(16, -10)
+  c.lineTo(43, -9)
+  c.quadraticCurveTo(48, -6, 62, -6)
+  c.lineTo(66, -3)
+  c.lineTo(57, 0)
+  c.lineTo(37, 1)
+  c.lineTo(47, 3)
+  c.quadraticCurveTo(41, 6, 17, 5)
+  c.lineTo(6, 8)
+  c.lineTo(-13, 7)
+  c.lineTo(-28, 10)
+  c.quadraticCurveTo(-39, 11, -50, 8)
+  c.lineTo(-44, 6)
+  c.lineTo(-59, 6)
+  c.closePath()
+  fill(c, '#174c4d68')
+  if (!exposed) return
+  c.clip()
+  const edge = 19 * exposed - 9
+  c.beginPath()
+  c.moveTo(-70, -12)
+  c.lineTo(70, -12)
+  c.lineTo(70, edge - 10)
+  c.lineTo(36, edge - 6 + wave)
+  c.quadraticCurveTo(10, edge + 1, -13, edge - 2)
+  c.lineTo(-39, edge + wave)
+  c.lineTo(-70, edge - 7)
+  c.closePath()
+  fill(c, '#737a72')
+  c.clip()
+  const shade = mixColor('#717470', '#273852', dark)
+  const warm = mixColor('#b4a78f', '#5f6374', dark)
+  c.globalAlpha *= .88
+  fill(c, wash(c, -35, -15, -30, 15, warm, mixColor('#968f7e', '#454654', dark), shade))
+  c.beginPath()
+  c.moveTo(-61, -2)
+  c.lineTo(-14, -8)
+  c.lineTo(47, -9)
+  c.lineTo(21, -3)
+  c.lineTo(6, -4)
+  c.lineTo(-34, 3)
+  fill(c, '#fae5ba52')
+  // 裂隙、浅色矿脉和一小片青苔沿岩层延伸。
+  line(c, '#f2dfb478', 1.2, -20, -3, -12, -4, -6, -4, 10, -7, 26, -7)
+  line(c, '#403c356b', 1.2, -36, 9, -22, 5, -27, 3, -11, 1)
+  line(c, '#5d554362', 1.4, 25, 7, 39, 2, 31, 1, 49, -4)
+  line(c, '#ffedb970', 1, 35, 3, 26, 2, 14, 4)
+  for (const [x, y] of [[-7, 4], [1, 3], [-48, 5], [25, -1], [36, -6], [31, -5]]) {
+    oval(c, x, y, 2, .7, '#46483861', -.16)
   }
+  for (const [x, y, r] of [[-52, 0, 9], [-42, 2, 6], [-34, 1, 3], [49, -3, 5]]) {
+    oval(c, x, y, r, 1.8, '#586541aa', -.09)
+    oval(c, x - 2, y - .9, r * .6, .8, '#b7bf69aa')
+  }
+  if (mud) {
+    c.globalAlpha *= mud
+    line(c, '#80563cc9', 3.5, -58, 4, -40, 5, -24, 7, -4, 4, 10, 5, 44, 1)
+    line(c, '#dbad71', 1.3, -54, 2, -40, 3, -24, 5, -4, 2, 8, 3, 40, 0)
+  }
+}
+
+export function drawBaskingStone(c, s, t) {
+  const { x, y, scale, depth, drop, mud } = s.baskingSite
+  if (drop <= .35) return
+  const skim = ease((drop - .35) / .65)
+  const exposed = ease((drop - .68) / .32)
+  const wave = Math.sin(t * 2.4)
+  c.save()
+  c.translate(x, y)
+  c.scale(scale, scale)
+  c.globalAlpha *= airFade(s, depth) * skim
+  c.lineJoin = c.lineCap = 'round'
+  // 浅水下先透出暗色，退到石顶才有岩纹。涨水时水膜从边缘漫回去。
+  c.save()
+  slab(c, mud, s.darkness, exposed, wave)
+  c.restore()
+  oval(c, -62, 9, 7, 1.8, '#354e4399', -.1)
+  oval(c, -56, 12, 3.5, 1, '#7a7564ac')
+  oval(c, 44, 8, 10, 1.7, '#40535580', -.14)
+  c.globalAlpha *= 1 - .5 * s.darkness
+  oval(c, 49 + 5 * wave, 1, 16, 1, '#7db8ad86', -.05)
+  line(c, '#edf5dacf', 1.2, 36 + 6 * wave, 2, 52, 1, 66 + 2 * wave, 1)
+  line(c, '#fff4ccad', 1.2, -75, 4, -61 + 3 * wave, 5, -48 + 6 * wave, 5)
+  oval(c, -18 + 7 * wave, 9, 18, 1, '#eef9d891')
+  oval(c, 9 + 6 * wave, -7, 12, .8, '#ecf9df93')
   c.restore()
 }
 
