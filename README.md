@@ -16,6 +16,8 @@
 
 沿着河岸找找[跨年的故事](docs/stories.md#四条可以隔年认出的故事)。左岸屋檐下有燕子补过的旧巢，码头上的白额小猫会长成独坐看鱼的胖猫。乌篷船经过右岸时，船夫有时会收桨招手，钓鱼的老人抬一抬帽檐。过了许多年，谁会再提着[那只旧竹篓](docs/stories.md#老爷爷在右岸钓鱼)回来？
 
+[河湾里的六件小事](docs/stories.md#河湾里的六件小事)里，有两件要亲手甩响竹知了。天气平稳时进入「闲甩」，等竹知了转过三圈，看左边的猫爪。打开声音，看到「停一停，听树梢」就松手。第一次回应过去八秒，再甩响、松手，这次多听七秒，等巷子里最后两下掌声。
+
 <p align="center">
   <a href="docs/screenshots/spring.jpg"><img src="docs/screenshots/spring.jpg" width="49%" alt="春日桃花落入水中，两只小鸭跟着白鸭游过石桥"></a>
   <a href="docs/screenshots/thunder.jpg"><img src="docs/screenshots/thunder.jpg" width="49%" alt="夏日雷暴，荷塘上空的闪电照亮了云层"></a>
