@@ -53,6 +53,18 @@ test('仅折枝的夏末多一次晨昏，天光接续到秋初，离线跨年�
   assert.equal(game.stormStory, null)
 })
 
+test('夏夜的流星、流星雨和月晕等补巢后再出现，秋雾前淡出', () => {
+  for (const [seed, year, event] of [[1, 20, 'meteorShower'], [3, 24, 'moonHalo'], [4, 18, 'meteor']]) {
+    const at = t => watch(homeEnvironment(t, seed))
+    const t = previewAtDay(peachStorm(seed, year))
+    const { after, duration, sunset } = at(t).stormStory
+    assert.equal(at(t - after + duration / 2).detailAlpha, 0)
+    const night = at(t - after + duration + 2.65)
+    assert.equal(night.skyEvent, event)
+    assert.ok(night.night && night.detailAlpha === 1 && Math.abs(night.skyAge - 1) < 1e-7)
+    assert.ok(at(t + sunset - .01).detailAlpha < .001)
+  }
+})
 
 test('船夫手掌握住同一截桃枝，重逢那年枝叉正好托住鱼竿，提竿后叉口留在原处', () => {
   const seed = 4, t = previewAtDay(peachStorm(seed, 18))

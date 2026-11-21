@@ -1,3 +1,4 @@
+import { homeEnvironment } from './home.js'
 import { peachStorm } from './peachStorm.js'
 import { dayAtPreview, daysPerYear, growingYear, previewAtDay, previewSeconds, seasons } from './seasons.js'
 import { daylight, ease } from './time.js'
@@ -37,10 +38,11 @@ function planFor(day, seed) {
     // 快览只占雨歇后、秋雾前的时段，保留原先的雷暴、蛙鸣和星夜。
     const autumn = previewAtDay(growingYear(day) * daysPerYear + seasons.autumn.start - 1)
     const show = autumn - 15.5
+    const midnight = homeEnvironment(autumn - 4 * previewSeconds / 24, seed)
     // 两种速度在雨后都用一秒看一小时，余下的夏日仍在入秋前走完。
     const fast = [day, dayAtPreview(show), dayAtPreview(show + plan.duration), dayAtPreview(autumn)]
     const real = [day, plan.start, plan.start + plan.duration / 24, fast[3]]
-    windows.set(key, { ...plan, autumn, show, fast, real })
+    windows.set(key, { ...plan, autumn, show, fast, real, nightSky: midnight.skyEvent })
   }
   return windows.get(key)
 }
@@ -70,14 +72,14 @@ export function stormStory(s) {
   const days = s.worldDay - day
   if (days < -45 || days >= 6 * daysPerYear) return null
   const quick = s.dayIndex == null
-  const { start, duration, show, date, autumn } = planFor(day, s.worldSeed)
+  const { start, duration, show, date, autumn, nightSky } = planFor(day, s.worldSeed)
   const now = previewAtDay(s.previewDay ?? s.worldDay)
   const seconds = quick ? now - previewAtDay(day) : days * 24
   const before = quick ? now - (autumn - 15 * previewSeconds / 24) : seconds + 1.6
   const after = quick ? now - show : (s.worldDay - start) * 24
   const weathered = ease(days / (3 * daysPerYear))
   const remaining = 1 - ease((days / daysPerYear - 5.75) * 4)
-  return { day, days, seconds, before, after, duration, date, weathered, remaining, sunset: autumn - now }
+  return { day, days, seconds, before, after, duration, date, weathered, remaining, nightSky, sunset: autumn - now }
 }
 
 // 快览只在折枝当年加一轮日出日落。新一天从夜色里渐亮，秋初仍衔接原来的凌晨四点。
@@ -108,4 +110,12 @@ export function prepareStormStory(s) {
   const light = normal + (hour - normal) * rise + (normal + 24 - hour) * set
   Object.assign(s, daylight(light % 24))
   s.detailAlpha *= 1 - rise
+  // 原先午夜的天象等第二次入夜再出现。沿用流星划过天空的速度，秋雾前收尾。
+  const age = after - duration - 1.65
+  if (age >= 0) {
+    s.skyEvent = story.nightSky
+    s.skyAge = age
+    s.skyProgress = age / (age + sunset)
+    s.detailAlpha = ease(age / .7) * ease(sunset / .9)
+  }
 }
