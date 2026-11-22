@@ -1,4 +1,5 @@
 import { getCtx, isMuted } from './context.js'
+import { streetBuffer } from './street.js'
 import { visualRand } from '../game/utils.js'
 
 const audioState = { visualSeed: 0x5124 }
@@ -18,6 +19,32 @@ export function stopEffects() {
   pending.forEach(timer => clearTimeout(timer))
   pending.clear()
   playing.forEach(stop => stop())
+}
+
+export function sndStreetReply(second, onComplete) {
+  if (isMuted() || globalThis.document?.hidden) return
+  try {
+    const ctx = getCtx()
+    if (!ctx?.createBufferSource) return
+    const source = ctx.createBufferSource()
+    source.buffer = streetBuffer(ctx, second)
+    source.connect(ctx.destination)
+    const stop = () => {
+      playing.delete(stop)
+      source.onended = null
+      try { source.disconnect(); source.stop() } catch {}
+    }
+    source.onended = () => {
+      playing.delete(stop)
+      onComplete()
+    }
+    source.start()
+    playing.add(stop)
+    return stop
+  } catch {
+    // 只有振荡器可用的设备仍能听到原来的短回应。
+    return undefined
+  }
 }
 
 export const beep = (f, d = 0.12, type = 'sine', v = 0.15, slide = 0) => {

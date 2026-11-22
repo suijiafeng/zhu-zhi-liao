@@ -4,6 +4,7 @@ import { guideTurn } from '../physics.js'
 import { clamp, visualRand } from '../utils.js'
 import { drawBackground, drawScenery, stepScenery } from './scenery.js'
 import { drawEventNPC, drawLeisureEcho } from './visitors.js'
+import { drawShadowWall } from './shadowWall.js'
 import { drawSpeedGauge, drawLeisureGauge } from './gauge.js'
 import { drawToy, drawFlight, flightPosition } from './toy.js'
 import { drawOrbit, drawFeedback, drawFireworks } from './effects.js'
@@ -19,6 +20,7 @@ export function drawFrame(ctx, S, illustrated = false) {
 
   drawBackground(ctx, S, W, H, illustrated)
   drawScenery(ctx, S, illustrated)
+  if (S.leisure) drawShadowWall(ctx, S)
   drawFireworks(ctx, S)
   S.waves.forEach((wave) => {
     ctx.strokeStyle = `rgba(157,255,219,${clamp(wave.life / 40, 0, 1) * 0.16})`

@@ -1,6 +1,7 @@
 import { ease } from './time.js'
 import { homeGrip } from '../grip.js'
 import { seedFor } from './random.js'
+import { fishingSpot } from './fishing.js'
 
 // 先让鸭群游到河心，再让乌篷船从画外驶入。船到半程时，最后一只鸭子已进桥洞。
 export function duckPassage(start, end) {
@@ -15,16 +16,67 @@ function glide(t, half) {
   return (t + half) ** 2 / (4 * half)
 }
 
+const duckDistance = p => 1.1 * p - glide(p - .27, .09) + 1.4 * glide(p - .55, .1)
+
+const yearsAfloat = (yearIndex, worldSeed) => yearIndex + seedFor(worldSeed, 7) % 16
+
 // 船每隔几年换一块板，船夫四十年交一次桨。两者独立记年，换人时旧船不翻新。
 export function ferryAt({ titleScreen, yearIndex, worldSeed }) {
   if (!titleScreen || yearIndex == null) return
-  const years = yearIndex + seedFor(worldSeed, 7) % 16
+  const years = yearsAfloat(yearIndex, worldSeed)
   const lastRepair = Math.floor((yearIndex + 2) / 7)
   return {
     successor: Math.floor(years / 40) % 2 === 1,
     grey: ease((years % 40 - 19) / 19),
     plank: seedFor(worldSeed, lastRepair) % 3,
     faded: ease((yearIndex + 2) % 7 / 6),
+  }
+}
+
+// 只有整趟船都遇得上岸边这家人，才走稍远离岸边的弧线。孩子能一边起身一边招手。
+function twoWaves({ fishing, yearIndex, worldSeed, season, boatAge, boatDuration, duckCrossing }) {
+  if (!fishing || !boatDuration) return false
+  // 第五年至第二十一年相隔十六年。两家各自换代，接桨的人未必见过当年的孩子。
+  const familiar = fishing.year === 20 && season === 'spring' && yearsAfloat(yearIndex, worldSeed) % 40 >= 16
+  if (!fishing.child && !familiar) return false
+  const duration = fishing.age + fishing.left
+  const start = fishing.age - boatAge
+  return start >= -1e-6 && start + boatDuration <= duration + 1e-6 &&
+    start + (duckCrossing ? .615 : .33) * boatDuration >= .23 * duration &&
+    start + (duckCrossing ? .885 : .87) * boatDuration <= (fishing.child ? .9 : .81) * duration
+}
+
+function secondGreeting(scene, { scale, bow, span, lead, bank, ferryX, ferryY, wait }) {
+  const { w, shore, boatProgress, fishing, duckCrossing } = scene
+  // 夏天前半程仍照常让鸭，队尾离开后再接上问候。第一个转弯处两条航线平滑相接。
+  const p = duckCrossing ? (boatProgress - .45) * 2 : boatProgress
+  const blend = duckCrossing ? ease(p / .18) : 1
+  const from = duckCrossing ? duckDistance(.45) * span - bow : -bow
+  // 转到河心，篷顶从孩子膝盖下方经过。竖屏在握竿的手前面就转身。
+  const first = bank - lead
+  const nearHand = bank < .8 * w
+  const second = bank + (nearHand ? 92 * scale : .088 * w + 52 * scale)
+  const arrive = (first - from) / .4
+  const pass = (second - first) / .29
+  const drift = 24 * scale / .17
+  const leave = (span - bow - second - 24 * scale) / (duckCrossing ? .24 : .14)
+  const x = from + arrive * p + (pass - arrive) * glide(p - .4, .07) +
+    (drift - pass) * glide(p - .69, .05) + (leave - drift) * glide(p - .86, .045)
+  const y = shore + scale * (20 + (nearHand ? 73 : 60) * ease((p - .26) / .31))
+  const motion = (from, to, rise = .038) => ease((p - from) / rise) * ease((to - p) / rise)
+  const turn = motion(.646, .91, .055)
+  return {
+    x: ferryX + (x - ferryX) * blend, y: ferryY + (y - ferryY) * blend,
+    maxScale: scale, turn,
+    rest: Math.max(wait, motion(.288, .49), turn),
+    greeting: Math.max(motion(.33, .462), motion(.723, .87)),
+    reply: motion(.362, .501),
+    // 孩子先捏空，再举高手。年轻人先摘帽，隔了十六年又捏了同样的一下。
+    lap: motion(.337, .891, .064),
+    pinch: fishing.child ? motion(.417, .557) : motion(.63, .78),
+    raise: fishing.child ? motion(.57, .86, .062) : 0,
+    hat: fishing.child ? 0 : motion(.512, .9, .097),
+    hold: fishing.child ? 0 : motion(.473, .654) + motion(.76, .938),
   }
 }
 
@@ -45,19 +97,20 @@ export function boatPass(scene, t = 0) {
   const bow = 136 * maxScale
   const span = w + bow + stern
   const passage = scene.duckCrossing
-  const distance = passage
-    ? 1.1 * p - glide(p - .27, .09) + 1.4 * glide(p - .55, .1)
-    : p + .11 * (p - ease((p - .45) / .32))
+  const distance = passage ? duckDistance(p) : p + .11 * (p - ease((p - .45) / .32))
   const x = distance * span - bow
   const wait = passage ? ease((p - .15) / .14) * ease((.55 - p) / .1) : 0
   const seated = scene.boat && Number.isFinite(fishing?.x) ? (fishing.seated ?? 0) * (scene.boatAlpha ?? 1) : 0
+  const twice = scene.boat && twoWaves(scene)
+  const bank = twice ? fishingSpot(scene) : fishing?.x
   // 船篷尚未挡到视线时先收桨、再挥手。老人稍后答礼，船夫先放下手。
   let lead = Math.max(w * .115, 179 * maxScale)
-  if (seated && scene.quiet) {
+  if ((twice || seated) && scene.quiet) {
     const grip = homeGrip(w, h)
     const shaft = grip.x + grip.dx * (shore - 40 * maxScale - grip.y) / grip.dy
-    lead = Math.max(lead, fishing.x - shaft + .044 * w)
+    lead = Math.max(lead, bank - shaft + .044 * w)
   }
+  if (twice) return secondGreeting(scene, { scale: maxScale, bow, span, lead, bank, ferryX: x, ferryY: lane(x), wait })
   const u = seated ? (x + lead - fishing.x) / span : 1
   const gesture = (start, end) => seated * ease((u - start) / .023) * ease((end - u) / .023)
   return {

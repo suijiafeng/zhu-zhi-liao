@@ -2,6 +2,7 @@ import { clamp } from '../utils.js'
 import { ease } from '../environment/time.js'
 import { mixColor } from './color.js'
 import { dockCats } from '../environment/cats.js'
+import { washPose } from '../environment/koiVisit.js'
 import { daysPerYear, seasons } from '../environment/seasons.js'
 import { lerp, oval, stroke } from './ink.js'
 
@@ -23,7 +24,7 @@ function pose(scene, t, alert, x, y, size, cat, together) {
   // 放飞和惊吓会打断休息。身体先缩后弹，前爪比头部晚半拍跟上。
   const phase = (idle + offset) % 39
   const quiet = (1 - wake) * (1 - hunt) * (1 - fish)
-  const sleep = ease((phase - 20 + 7 * old) / 2) * ease((39 - phase) / 2) * (1 - wake) * (1 - hunt)
+  const sleep = ease((phase - 20 + 7 * old) / 2) * ease((39 - phase) / 2) * quiet
   const bask = scene.weather === 'clear' && !scene.night
     ? quiet * ease(phase / 2) * ease((6 - phase) / 1.4) * (1 - sleep) : 0
   const lick = quiet * ease(phase - 6) * ease(11 - phase) * (1 - sleep)
@@ -77,7 +78,7 @@ function face(c, t, breeze, { dark, white, coat, fur, blaze }, pose) {
   oval(c, 14, 11, 14, 9, white, -.4)
   oval(c, 27, 5, 3, 2, '#873923')
   const blink = Math.max(0, Math.cos(t * 1.43 - 2)) ** 110
-  const eye = 1 - Math.max(blink, bask, sleep, lick * .9)
+  const eye = 1 - Math.max(blink, bask, sleep, lick * .9, pose.wash?.close ?? 0)
   oval(c, 16, -2, 3.7, 1 + eye * (4 + wake + spring), '#361c20')
   if (eye > .15) oval(c, 17.4, -3.5, 1.25, 1.4 * eye, '#fff')
   if (lick > .7) oval(c, 21, 15, 3.4, 3.8 + 3.2 * Math.sin(8 * t), '#ce5952', -.15)
@@ -135,7 +136,33 @@ function body(c, t, colors, pose) {
 
   const pawX = dx + 17 + 27 * pounce + 9 * stretch - 6 * lick - pose.flinch * 13
   const pawY = -5 - 66 * pounce - 31 * lick - pose.flinch * 25
-  paw(c, dx + 4, dy * .53, pawX, pawY, colors)
+  if (!pose.wash?.lift) paw(c, dx + 4, dy * .53, pawX, pawY, colors)
+}
+
+// 水珠从鱼尾落水处飞过木桩。小猫躲在大猫背后，只有耳尖沾上一点。
+function spray(c, pass, x, y, size, small) {
+  if (pass.dry || pass.hit <= 0 || pass.hit > pass.flight * 1.16) return
+  const endX = x + size * (small ? 19 : 29)
+  const endY = y - size * (small ? 92 : 23)
+  const arc = 60 * size + .18 * Math.abs(pass.x - endX)
+  for (let i = 0; i < 7; i++) {
+    const p = pass.hit / (pass.flight * (.86 + .05 * i))
+    if (p >= 1) continue
+    const u = lerp(pass.x, endX + (i - 3) * 8 * size, p)
+    const v = lerp(pass.y, endY, p) - (arc + 13 * size * Math.cos(i * 3)) * 4 * p * (1 - p)
+    oval(c, u, v, 2.3 * size, 4.3 * size, '#dcfcff', .93 - 2 * p, '#418fa7')
+  }
+}
+
+function wash(c, state, colors, pass) {
+  const { lift, rub, stroke: sweep } = state.wash
+  const x = state.dx + 17 + 13 * lift - 20 * sweep
+  const y = lerp(-5, state.dy + 32, lift) - 19 * rub - 19 * sweep
+  paw(c, state.dx + 4, state.dy * .53, x, y, colors)
+  if (!pass.dry && pass.time >= 0 && pass.time < .72) {
+    oval(c, x + 3, y - 4, 3, 3.7, '#b9f5ff', .35, '#4889a1')
+    oval(c, x + 4, y - 5, 1, 1, '#fff')
+  }
 }
 
 // 四爪交替落在木板上。步相按走过的距离计算，慢慢走回来时步幅也会缩短。
@@ -175,7 +202,7 @@ function trot(c, colors, distance, returning, state) {
 function drawCat(c, scene, t, breeze, alert, cat, together) {
   const { darkness, dock, shelter } = scene
   const { offset = 0, round = 0, arrival = 0, departure = 0, delay = 0, old = 0 } = cat
-  const x = dock.cat.x + (cat.x ?? 0) * dock.cat.size
+  let x = dock.cat.x + (cat.x ?? 0) * dock.cat.size
   const y = dock.cat.y + (cat.y ?? 0) * dock.cat.size
   const size = dock.cat.size * cat.size
   // 上了年纪的猫走到半途歇脚。风暴来时仍要赶在雨前离岸。
@@ -188,6 +215,19 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   const travel = away * (emerging ? 38 * dock.cat.size : x + size * 100)
   t += offset
   const state = pose(scene, t, Math.max(alert, ease(shelter / .11)), x, y, size, cat, together)
+  const pass = scene.prey?.splash
+  if (pass && !travel && !shelter && cat.id !== 'silver') {
+    const action = washPose(pass, cat)
+    state.wash = action
+    x -= 46 * dock.cat.size * action.hide
+    state.dx += 12 * action.lookDown - 11 * action.flinch
+    state.dy += 15 * action.lick + 10 * action.lookDown
+    state.tilt += .55 * action.lick + .66 * action.lookDown
+    state.lick = Math.max(state.lick, action.lick)
+    state.spring = Math.max(state.spring, action.flinch)
+    state.flinch = Math.max(state.flinch, action.flinch)
+    if (cat.id === 'ginger' || !action.small || !together) spray(c, pass, x, y, size, action.small)
+  }
   c.save()
   if (emerging) c.globalAlpha *= ease((1 - arrival) / .65)
   c.translate(x - travel, y + Math.min(x, travel) / dock.width * 44 * dock.deckScale)
@@ -207,7 +247,13 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   c.translate(0, -9 * state.spring)
   if (travel) trot(c, colors, (returning ? -travel : travel) / size, returning, state)
   else body(c, t, colors, state)
+  c.save()
   face(c, t, breeze, colors, state)
+  c.restore()
+  if (state.wash?.lift) wash(c, state, colors, pass)
+  if (state.wash?.small && !pass.dry && pass.time >= 0 && pass.time < .45) {
+    oval(c, state.dx + 17, state.dy - 25 + 17 * pass.time, 3, 5, '#ccf8ff', 0, '#4889a1')
+  }
   c.restore()
 }
 

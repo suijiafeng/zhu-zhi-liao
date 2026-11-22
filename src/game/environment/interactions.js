@@ -1,4 +1,5 @@
 import { clamp } from '../utils.js'
+import { followShadow } from './shadowCat.js'
 
 // 所有反应跟随游戏的固定步长。渲染只读这些值，暂停或缩放时不用重新触发。
 export function newReactions() {
@@ -16,6 +17,7 @@ export function stepReactions(S) {
   const audible = !S.pinched && !flying && !broken
   // 用两个阈值区分起转与停转，防止在阈值附近频繁惊动动物。
   const spinning = audible && S.speed >= (r.spinning ? .065 : .11)
+  followShadow(S, spinning)
   const fast = spinning && S.speed >= (r.fast ? .26 : .34)
   const startled = (fast && !r.fast) || (flying && !r.flying) || (broken && !r.broken)
   const stopped = r.spinning && !spinning && !flying && !broken

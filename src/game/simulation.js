@@ -1,6 +1,7 @@
 import { stepPractice } from './modes/practice.js'
 import { stepLeisure, softenLeisureSpeed } from './modes/leisure.js'
-import { sndThunder, sndWildWa } from '../audio/sfx.js'
+import { sndStreetReply, sndThunder, sndWildWa } from '../audio/sfx.js'
+import { STREET_LAST_CALL_SECONDS } from '../audio/street.js'
 import { stepPhysics } from './physics.js'
 import { stepScoring } from './scoring.js'
 import { updateEvent } from './events.js'
@@ -10,6 +11,25 @@ import { stepScene } from './draw/scene.js'
 import { consumeSpin } from './clock.js'
 import { stepReactions } from './environment/interactions.js'
 import { isSevereWeather, thunderPhase } from './environment/weather.js'
+
+function leisureReply(S) {
+  S.echoStop?.()
+  const L = S.leisure
+  const severe = isSevereWeather(S.environment.weather)
+  // 散场只演一次。静音、暂停、重新起甩打断时，下次仍从这一段开始。
+  if (!severe && L.street < 2) {
+    const second = L.street === 1
+    S.echoStop = sndStreetReply(second, () => {
+      L.street++
+      S.echoStop = null
+    })
+    if (S.echoStop) {
+      if (second) L.lastCallAt = S.tick + Math.round(STREET_LAST_CALL_SECONDS * 60)
+      return
+    }
+  }
+  S.echoStop = severe ? sndWildWa(.045) : sndWildWa()
+}
 
 export function stepGame(S, helpers, timestamp, playing) {
   S.tick++
@@ -21,10 +41,8 @@ export function stepGame(S, helpers, timestamp, playing) {
     if (S.mode === 'practice') {
       end.practiceComplete = stepPractice(S)
     } else if (S.mode === 'leisure') {
-      stepLeisure(S, () => {
-        S.echoStop?.()
-        S.echoStop = isSevereWeather(S.environment.weather) ? sndWildWa(.045) : sndWildWa()
-      })
+      stepLeisure(S, () => leisureReply(S))
+      if (S.echoStop && S.tick === S.leisure.lastCallAt) S.leisure.echo = 60
     } else {
       stepScoring(S, helpers)
       updateEvent(S, helpers)
