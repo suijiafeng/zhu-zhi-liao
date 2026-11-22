@@ -30,29 +30,30 @@ function wristCord(c) {
 
 export function drawAge(c, { grown, old, bracelet }) {
   c.save()
+  const opacity = c.globalAlpha
   c.globalCompositeOperation = 'source-atop'
   c.lineCap = 'round'
   // 布袖由浅青变成深靛，止于米色的滚边。
   c.beginPath()
-  c.moveTo(0, 1160)
+  c.moveTo(-340, 1160)
   c.lineTo(182, 1146)
   c.bezierCurveTo(237, 1153, 319, 1223, 289, 1323)
   c.lineTo(331, 1536)
-  c.lineTo(0, 1536)
+  c.lineTo(-340, 1880)
   c.fillStyle = old ? `rgba(32,58,86,${old * .48})` : `rgba(96,192,178,${(1 - grown) * .32})`
   c.fill()
   if (bracelet) {
-    c.globalAlpha = bracelet
+    c.globalAlpha = opacity * bracelet
     wristCord(c)
   }
   if (old) {
     const shade = c.createRadialGradient(442, 965, 46, 442, 965, 225)
     shade.addColorStop(0, '#994218')
     shade.addColorStop(1, '#99421800')
-    c.globalAlpha = old * .18
+    c.globalAlpha = opacity * old * .18
     c.fillStyle = shade
     c.fillRect(220, 810, 380, 380)
-    c.globalAlpha = old
+    c.globalAlpha = opacity * old
     for (const [x, y, mx, my, ex, ey] of folds) {
       c.beginPath()
       c.moveTo(x, y + 3)
@@ -82,29 +83,68 @@ function atGrip(c) {
 function original(c, image, owner) {
   c.rotate(-GRIP_ANGLE)
   c.translate(-GRIP.x, -GRIP.y)
+  if (owner?.bracelet) {
+    // 小手伸到前面时，横屏会多露出一截衣袖，顺着袖口原有的褶子接到画外。
+    c.save()
+    c.transform(1, -.84, 0, 1, 0, 0)
+    c.drawImage(image, 0, 1294, 3, 242, -310, 1294, 311, 242)
+    c.restore()
+  }
   c.drawImage(image, 0, 0)
   if (owner) drawAge(c, owner)
 }
 
-// 孩子靠前握竹竿，长大后手慢慢移到柄端。线头一直固定在竿梢。
-export function paintGrip(c, image, owner, narrow) {
-  const k = owner.size
-  const reach = narrow ? -98 * (1 - owner.grown) : 0
-  const cut = reach - 205 * k
-  c.save()
-  atGrip(c)
+function shaft(c, image, width, end) {
   c.save()
   c.beginPath()
-  c.rect(-45, -970, 90, 970 + cut + 2)
+  c.rect(-45, -970, 90, 970 + Math.min(-155, end) + 2)
   c.clip()
-  c.scale(k, 1)
+  c.scale(width, 1)
   original(c, image)
   c.restore()
+  // 两人同握时，竿梢仍在原处。把拇指以上的一小段直竹留给孩子。
+  if (end <= -155) return
+  c.save()
   c.beginPath()
-  c.rect(-850, cut, 1200, 1100)
+  c.rect(-32, -155, 64, end + 157)
   c.clip()
-  c.translate(0, reach)
-  c.scale(k, k)
+  c.translate(0, -155)
+  c.scale(width, (end + 160) / 40)
+  c.translate(0, 196)
+  original(c, image)
+  c.restore()
+}
+
+function grip(c, image, owner, reach, alpha = 1, joined = 0) {
+  if (!alpha) return
+  c.save()
+  c.globalAlpha = alpha
+  // 原画的竹柄在掌心以下略弯。两手交叠时，把下方拇指贴到这条弧线上。
+  c.translate(13 * joined, reach)
+  c.scale(owner.size, owner.size)
+  c.beginPath()
+  c.rect(-850, -205 + 47 * joined, 1200, 1250)
+  c.clip()
   original(c, image, owner)
+  c.restore()
+}
+
+// 孩子靠前握竹竿，长大后手慢慢移到柄端。线头一直固定在竿梢。
+export function paintGrip(c, image, owner, narrow) {
+  const reach = narrow ? -98 * (1 - owner.grown) : 0
+  c.save()
+  atGrip(c)
+  if (owner.handover) {
+    const { elder, child, offer, take, release, settle } = owner.handover
+    const below = 100 * offer + 87 * release
+    const above = -175 + (narrow ? 77 : 175) * settle
+    const width = elder.size + (child.size - elder.size) * take
+    shaft(c, image, width, take < 1 ? below - 205 * elder.size : above - 205 * child.size)
+    grip(c, image, child, above, take)
+    grip(c, image, elder, below, 1 - release, take)
+  } else {
+    shaft(c, image, owner.size, reach - 205 * owner.size)
+    grip(c, image, owner, reach)
+  }
   c.restore()
 }

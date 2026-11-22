@@ -42,8 +42,8 @@ export function useInheritance(stage, portrait) {
       if (!hand || !image.naturalWidth) return
       // 几个月才相差一像素，静止时只用已经画好的纹理。
       const step = Math.round(owner.grown * 140) + Math.round(owner.old * 80) + (current.narrow ? 300 : 0)
-      if (last === step) return
-      last = step
+      if (last === step && !owner.handover) return
+      last = owner.handover ? null : step
       hand.clearRect(0, 0, hand.canvas.width, hand.canvas.height)
       paintGrip(hand, image, owner, current.narrow)
     }
