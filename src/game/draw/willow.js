@@ -5,6 +5,7 @@ import { oval, stroke } from './ink.js'
 import { driftTufts } from './vegetation.js'
 import { foliageBySeason, villageScale } from './village.js'
 import { drawEaves } from './waterDrops.js'
+import { drawRockingChair } from './rockingChair.js'
 
 // 枝条的根部扎在主枝上，越往末端越容易受风，细叶更晚转向。
 function willow(ctx, { bark, foliage, leaves, cover, snow, fluff, rime, growth, shed }, t, breeze) {
@@ -113,7 +114,9 @@ export function drawWillows(ctx, scene, t, wind) {
     ctx.save()
     ctx.translate(x, shore)
     ctx.scale(unit * size, unit * size)
-    willow(ctx, style, t, wind(x))
+    const breeze = wind(x)
+    willow(ctx, style, t, breeze)
+    if (size === 1) drawRockingChair(ctx, scene, t, breeze, style.cover)
     ctx.restore()
   }
 }
