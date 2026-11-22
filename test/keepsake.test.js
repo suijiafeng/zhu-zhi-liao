@@ -19,3 +19,13 @@ test('bamboo and paper keep their scars across changes of hands', () => {
     assert.equal(toy.upperPatch, 1)
   }
 })
+
+test('the cord fades, the first repair leaves a knot and later renewals keep it', () => {
+  assert.equal(keepsakeAt(3.5).knot, 0)
+  for (const renewal of [4, 29, 54, 79, 104]) {
+    assert.ok(keepsakeAt(renewal - .5).faded > .95)
+    assert.ok(keepsakeAt(renewal + .5).faded < .06)
+    assert.equal(keepsakeAt(renewal + .5).knot, 1)
+  }
+  assert.equal(keepsakeAt(60).knot, 1)
+})

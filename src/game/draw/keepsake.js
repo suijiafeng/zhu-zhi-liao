@@ -83,3 +83,35 @@ export function paintKeepsake(ctx, image, years = 0) {
   }
   ctx.restore()
 }
+
+// 局部正 Y 沿棉线。两股短线一长一短，三道缠线里压着一匝金线。
+export function drawKnot(ctx, amount) {
+  if (!amount) return
+  ctx.save()
+  ctx.globalAlpha *= amount
+  ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-6.6, 4.8)
+  ctx.quadraticCurveTo(-4.6, 1.6, 0, .3)
+  ctx.quadraticCurveTo(5, 1, 6.6, 7.2)
+  ctx.lineWidth = 3.4
+  ctx.strokeStyle = '#63200f'
+  ctx.stroke()
+  ctx.lineWidth = 1.9
+  ctx.strokeStyle = '#df5029'
+  ctx.stroke()
+  for (let i = -1; i <= 1; i++) {
+    const y = i * 2.6
+    ctx.beginPath()
+    ctx.moveTo(-3.3, y + .6)
+    ctx.quadraticCurveTo(.3, y + 1, 3.3, y - .6)
+    ctx.lineWidth = 3.8
+    ctx.strokeStyle = '#6c210c'
+    ctx.stroke()
+    ctx.lineWidth = 2.2
+    ctx.strokeStyle = i ? '#c53718' : '#ffcc77'
+    ctx.stroke()
+    line(ctx, i ? '#ff9263' : '#ffefc9', .95, -2.1, y, -.5, y - .2)
+  }
+  ctx.restore()
+}

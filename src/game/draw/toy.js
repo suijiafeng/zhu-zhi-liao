@@ -2,10 +2,32 @@ import { rodPose } from '../rod.js'
 import { drawCicada } from './cicada.js'
 import { drawBamboo } from './bamboo.js'
 import { ropePoints, ropeBead, toyPose, flightPosition } from './rope.js'
+import { keepsakeAt } from '../environment/keepsake.js'
+import { drawKnot } from './keepsake.js'
 
 export { flightPosition }
 
 const TAU = Math.PI * 2
+
+let knotAge = 0, knot = 0
+function drawRepair(ctx, points, years = 0) {
+  if (knotAge !== years) {
+    knotAge = years
+    knot = keepsakeAt(years).knot
+  }
+  if (!knot) return
+  const at = points.at(-1).length * .52
+  const end = points.findIndex(p => p.length >= at)
+  if (end <= 0) return
+  const a = points[end - 1], b = points[end]
+  const u = (at - a.length) / (b.length - a.length)
+  const dx = b.x - a.x, dy = b.y - a.y
+  ctx.save()
+  ctx.translate(a.x + u * dx, a.y + u * dy)
+  ctx.rotate(Math.atan2(-dx, dy))
+  drawKnot(ctx, knot)
+  ctx.restore()
+}
 
 function drawString(ctx, S, pose) {
   const points = ropePoints(S, pose)
@@ -51,6 +73,7 @@ function drawString(ctx, S, pose) {
   ctx.stroke()
 
   if (!snapped) {
+    drawRepair(ctx, points, S.inheritance?.years)
     for (const u of [.35, .71]) {
       const p = ropeBead(points, u)
       const r = (6.7 - u) * (1 + p.z * .12)
