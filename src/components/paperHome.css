@@ -95,6 +95,13 @@
   background: radial-gradient(circle at 36% 22%, #fff6bc, #fc672e 38%, #972912 76%);
 }
 .tether::after { top: 69%; width: 5px; }
+.tether canvas {
+  position: absolute;
+  width: 17px;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+}
 .home-toy {
   position: absolute;
   top: 100%;
@@ -108,9 +115,10 @@
   transform: translate(-60%, -38%) rotate(24deg);
 }
 .home-toy[data-held] { cursor: grabbing; }
-.home-toy img {
+.home-toy canvas {
   display: block;
   width: 100%;
+  height: auto;
   pointer-events: none;
   filter: drop-shadow(0 0 8px #ffecb85e) brightness(calc(1 - var(--shade, 0) * .065));
 }
