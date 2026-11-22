@@ -2,6 +2,7 @@ import { STORAGE } from '../constants.js'
 import { homeEnvironment } from './home.js'
 import { previewStartSeconds } from './preview.js'
 import { dayAtPreview, daysPerYear, previewAtDay, seasons } from './seasons.js'
+import { stormCalendar } from './stormStory.js'
 import { createYear } from './year.js'
 
 // 离开水乡后，现实的 24 小时对应完整的 365 天。系统时钟回拨时不倒退。
@@ -37,14 +38,14 @@ function writeWorld(saved) {
 // 离开期间只移动年历，水波和枝叶不用一次补算一整夜的运动。
 export function createWorldClock(preview, startTime, now = Date.now()) {
   const { seed, day } = readWorld(now)
-  const start = previewAtDay(day)
+  const start = previewAtDay(preview ? stormCalendar(day, seed, true) : day)
   const year = preview ? null : createYear(start, seed)
   let offset = start - startTime
   let stoppedAt = null
   let nextSave = startTime + 5
 
   function dayAt(t) {
-    return preview ? dayAtPreview(t + offset) : day + (t + offset - start) / 24
+    return preview ? stormCalendar(dayAtPreview(t + offset), seed) : day + (t + offset - start) / 24
   }
 
   function save(t, savedAt) {
@@ -57,7 +58,11 @@ export function createWorldClock(preview, startTime, now = Date.now()) {
     at(t) {
       // 意外退出没有 pagehide，定期保存最近看过的进度。
       if (stoppedAt === null && t >= nextSave) save(t, Date.now())
-      return preview ? homeEnvironment(t + offset, seed) : year(t + offset)
+      if (!preview) return year(t + offset)
+      const frame = homeEnvironment(t + offset, seed)
+      frame.previewDay = frame.worldDay
+      frame.worldDay = stormCalendar(frame.previewDay, seed)
+      return frame
     },
     stop(t, now = Date.now()) {
       if (stoppedAt !== null) return
@@ -67,7 +72,7 @@ export function createWorldClock(preview, startTime, now = Date.now()) {
     resume(t, now = Date.now()) {
       if (stoppedAt === null) return false
       const days = daysAway(stoppedAt, now)
-      if (preview) offset = previewAtDay(dayAt(t) + days) - t
+      if (preview) offset = previewAtDay(stormCalendar(dayAt(t) + days, seed, true)) - t
       else offset += days * 24
       stoppedAt = null
       save(t, now)

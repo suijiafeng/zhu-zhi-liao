@@ -2,13 +2,17 @@ import { clamp } from '../utils.js'
 import { mixColor } from './color.js'
 import { homeEnvironment } from '../environment/home.js'
 import { windField } from '../environment/wind.js'
+import { prepareStormStory } from '../environment/stormStory.js'
 import { nestAt } from '../environment/nest.js'
 import { createSky, celestialPosition } from './sky.js'
 import { drawHaze, drawWeather } from './weather.js'
 import { villagePainter } from './villageLayer.js'
 import { drawWillows } from './willow.js'
+import { drawNestRepair } from './nestRepair.js'
+import { drawStormDucks } from './wildlife/ducks.js'
 import { drawSwallowNest } from './swallowNest.js'
 import { prepareFisher, drawFisher, drawFishingLine } from './bankAngler.js'
+import { drawBranchRest } from './branchRest.js'
 import { drawRiver } from './river.js'
 import { drawBoat } from './boat.js'
 import { dockLayout, drawDock } from './dock.js'
@@ -36,10 +40,12 @@ export function createWaterside(ctx, view) {
   return (t, game) => {
     const mod = game?.mod
     const environment = game?.environment ?? view?.year?.(t) ?? homeEnvironment(t, view?.seed)
+    scene.previewDay = environment.previewDay
     Object.assign(scene, environment)
     scene.quiet = view?.quiet ?? (!!game && game.mode !== 'leisure')
     scene.titleScreen = !game
     scene.weatherTick = game?.tick ?? environment.weatherTick ?? t * 60
+    prepareStormStory(scene)
     if (!game) view?.light?.(scene.darkness)
     if (!game && scene.quiet && scene.skyEvent === 'rainbow') scene.detailAlpha *= .25
     scene.sun = celestialPosition(scene)
@@ -64,6 +70,7 @@ export function createWaterside(ctx, view) {
     drawSwallowNest(ctx, scene, t)
     scene.fishing = prepareFisher(scene)
     drawFisher(ctx, scene, t, wind)
+    drawBranchRest(ctx, scene, t)
     if (scene.quiet) {
       // 让薄雾进入倒影，夜间只保留一层很淡的蓝灰色。
       ctx.save()
@@ -83,7 +90,11 @@ export function createWaterside(ctx, view) {
     drawWaterAir(ctx, scene, t)
     // 首页保留栈桥和猫一家，收起两边的竹枝给题字留白。
     const near = !scene.quiet || scene.titleScreen
-    if (near) wildlife.water(ctx, t)
+    if (near) {
+      drawStormDucks(ctx, scene, t)
+      wildlife.water(ctx, t)
+      drawNestRepair(ctx, scene, t)
+    }
     drawWaterFeatures(ctx, scene, t)
     if (near) {
       drawFallingLeaves(ctx, scene, t, wind)

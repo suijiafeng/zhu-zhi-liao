@@ -82,7 +82,7 @@ export function villagePainter(ctx, scene) {
     const summer = frames.find(frame => frame.season === 'summer' && frame.peach?.stormDay != null)
     if (!summer) return
     const speed = scene.dayOfYear == null ? previewSeconds / seasonLength('summer') : 24
-    const age = (scene.worldDay - summer.peach.stormDay) * speed
+    const age = ((scene.previewDay ?? scene.worldDay) - summer.peach.stormDay) * speed
     const mix = scene.seasonMix ?? 0
     const weight = scene.season === 'summer' ? 1 - mix : mix
     const { day, night } = foliageBySeason.summer

@@ -3,6 +3,7 @@ import { ease } from '../../environment/time.js'
 import { mixColor } from '../color.js'
 import { tau, eye, fill, lerp, line, oval } from '../ink.js'
 import { airFade, depthScale, waterDepth } from '../perspective.js'
+import { stormDucks } from './stormDucks.js'
 
 function duck(c, growth, marked, beat, alert, look = 0, yellow = false) {
   const feathers = mixColor('#ffe573', marked ? '#fff1c9' : '#fffbed', growth)
@@ -47,6 +48,13 @@ function duck(c, growth, marked, beat, alert, look = 0, yellow = false) {
   if (facing < .5) eye(c, -4, -2, radius * ease(1 - 2 * facing))
 }
 
+function plumage(t, i, { key, marked, growth: feathers }) {
+  const yellow = key?.startsWith('yellow-')
+  const beat = t * (i ? 5.6 - 1.4 * feathers : 3.8) - i * 1.7
+  const size = i ? lerp(marked ? .49 : .56, marked ? .79 : .86, feathers) : yellow ? .86 : 1
+  return { beat, size, marked, yellow, feathers }
+}
+
 export function ducks(c, s, t, state) {
   const { w, shore, dock, titleScreen } = s
   const { growth, gap, passing, members } = duckFamily(s)
@@ -63,27 +71,28 @@ export function ducks(c, s, t, state) {
   // 过桩时走远侧水道。超越时先划出弧线，再回到妈妈的航线上。
   const group = [0, -80, gap].map((offset, i) => {
     const member = members?.[i]
-    const marked = member?.marked ?? (titleScreen && i === 2)
-    const yellow = member?.key.startsWith('yellow-')
-    const feathers = member?.growth ?? (i ? growth : 1)
-    const beat = t * (i ? 5.6 - 1.4 * feathers : 3.8) - i * 1.7
+    const bird = plumage(t, i, member ?? { marked: titleScreen && i === 2, growth: i ? growth : 1 })
     const distance = (member?.offset ?? offset) - guide
     const leave = p == null ? 0 : ease((p - .723 + distance * .00045) / .19)
-    const x = lerp(center + (distance + 2.5 * Math.sin(beat * .5)) * unit, .6 * w, leave)
+    const x = lerp(center + (distance + 2.5 * Math.sin(bird.beat * .5)) * unit, .6 * w, leave)
     const channel = ease((x - dock.width) / (w * .12)) * ease((w - 320 * dock.pondScale - x) / (w * .12))
     const lane = .17 + channel * (.07 + .026 * Math.sin(2 * tau * x / w))
-    const turn = marked ? .018 + .132 * passing : .022 * i + .16 * (member?.passing ?? 0)
+    const turn = bird.marked ? .018 + .132 * passing : .022 * i + .16 * (member?.passing ?? 0)
     const y = shore + height * (lane + turn) * (1 - leave)
     const depth = waterDepth(s, y)
-    const size = i ? lerp(marked ? .49 : .56, marked ? .79 : .86, feathers) : yellow ? .86 : 1
-    return { x, y, depth, beat, marked, yellow, leave, look: member?.look,
-      scale: size * 1.16 * depthScale(s, depth), feathers }
+    return { ...bird, x, y, depth, alpha: ease((1 - leave) / .12), look: member?.look }
   })
-  for (const { x, y, depth, beat, scale, marked, yellow, feathers, look, leave } of group.sort((a, b) => a.y - b.y)) {
+  drawFamily(c, s, group, alert)
+}
+
+function drawFamily(c, s, group, alert, direction = 1) {
+  for (const { x, y, depth, beat, size, marked, yellow, feathers, look, alpha } of group.sort((a, b) => a.y - b.y)) {
+    if (!alpha) continue
+    const scale = size * 1.16 * depthScale(s, depth)
     c.save()
-    c.globalAlpha *= airFade(s, depth) * ease((1 - leave) / .12)
+    c.globalAlpha *= airFade(s, depth) * alpha
     c.translate(x, y)
-    c.scale(scale, scale)
+    c.scale(direction * scale, scale)
     oval(c, 1, 4, 32, 5, '#094d5780')
     oval(c, 17, 11 + Math.sin(beat), 11, 2.6, marked ? '#c0784591' : '#ffffe991')
     for (const side of [-1, 1]) {
@@ -94,4 +103,26 @@ export function ducks(c, s, t, state) {
     duck(c, feathers, marked, beat, alert, look, yellow)
     c.restore()
   }
+}
+
+export function drawStormDucks(c, s, t) {
+  const pass = stormDucks(s)
+  if (!pass) return
+  const { hiding, feather } = pass
+  const group = pass.group.map(({ member, index, ...position }) => ({ ...position, ...plumage(t, index, member) }))
+  c.save()
+  c.lineJoin = c.lineCap = 'round'
+  drawFamily(c, s, group, hiding ? .7 : 0, hiding ? 1 : -1)
+  if (feather) {
+    const { x, y, scale, alpha, lift } = feather
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+    c.scale(scale, scale)
+    oval(c, 0, 2, 10, 2, '#224d5f73')
+    c.translate(0, -lift)
+    c.rotate(.42 + .24 * Math.sin(t * 4))
+    oval(c, 0, 0, 6.1, 2.5, '#fff2ce', 0, '#a37c57')
+    line(c, '#e9bd78', 1, -8, 0, -2, .5, 5, 0)
+  }
+  c.restore()
 }

@@ -1,3 +1,5 @@
+import { frogPadAfterStorm } from '../../environment/pond.js'
+import { drawBaskingStone } from '../stormPond.js'
 import { clamp } from '../../utils.js'
 import { ease } from '../../environment/time.js'
 import { riverResident } from '../../environment/riverLife.js'
@@ -156,7 +158,7 @@ export function frog(c, s, t, state) {
   // 蛙栖的叶片与右岸荷塘使用同一缩放，首页收拢时一起让出按钮的位置。
   const k = pondScale(s)
   const resident = riverResident(s)
-  const pad = resident?.pad ?? 0
+  const pad = frogPadAfterStorm(s, resident?.pad ?? 0)
   const x = s.w - (188 + pad * 54) * k, y = s.h - (69 - pad * 14) * k
   const pose = resident && s.lifeDuration ? frogVisit(t, s.lifeDuration) : startledFrog(s.motion, state)
   const { u, sink = 0, hidden, splashAge } = pose
@@ -227,15 +229,7 @@ export function turtle(c, s, t, state) {
   c.globalAlpha *= airFade(s, depth)
   c.translate(s.dock.width + 96 * k, y)
   c.scale(k, k)
-  oval(c, 1, 5, 62, 9, '#063d4366')
-  c.beginPath()
-  c.moveTo(-55, 0)
-  c.quadraticCurveTo(-35, -34, 21, -25)
-  c.lineTo(54, -2)
-  c.quadraticCurveTo(19, 7, -55, 0)
-  fill(c, '#737a72', '#3f615c')
-  oval(c, -5, -22, 30, 5, '#c2b79a')
-  oval(c, 13, 1, 42, 1.5, '#ffffdc8a')
+  drawBaskingStone(c, s)
   const size = resident ? .61 + .39 * resident.grown : 1
   const { climb = 0, slide = 0, shift = 0, tuck = 0 } = visit ?? {}
   const swim = rider?.drift ?? 0
