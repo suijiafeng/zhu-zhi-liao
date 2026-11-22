@@ -1,8 +1,27 @@
 import { roundRect } from './paths.js'
+import { paintKeepsake } from './keepsake.js'
 
 // Keep a vector fallback for offline cache misses and decoding errors.
 const mascot = typeof Image === 'function' ? new Image() : null
 if (mascot) mascot.src = new URL('../../assets/cicada.webp', import.meta.url).href
+
+// 对局复用一张贴图，转动、放飞和缩放时不重新描画修补处。
+let texture, paintedAge
+function keepsake(years) {
+  if (!years) return mascot
+  if (texture && years === paintedAge) return texture
+  if (!texture) {
+    texture = document.createElement('canvas')
+    texture.width = mascot.naturalWidth
+    texture.height = mascot.naturalHeight
+  }
+  const ctx = texture.getContext('2d')
+  if (!ctx) return mascot
+  ctx.clearRect(0, 0, texture.width, texture.height)
+  paintKeepsake(ctx, mascot, years)
+  paintedAge = years
+  return texture
+}
 
 export function drawCicada(c, S, x, y, rot, alpha, opts = {}) {
   const scale = opts.scale ?? 1
@@ -18,7 +37,7 @@ export function drawCicada(c, S, x, y, rot, alpha, opts = {}) {
   if (mascot?.complete && mascot.naturalWidth) {
     c.shadowColor = S.pinched ? '#abd5f0' : '#ffad48'
     c.shadowBlur = (S.fever || S.flight ? 16 : 8) * scale
-    c.drawImage(mascot, -32, -64 / 3, 64, 128 / 3)
+    c.drawImage(keepsake(S.inheritance?.years), -32, -64 / 3, 64, 128 / 3)
     c.restore()
     return
   }
