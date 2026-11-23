@@ -5,6 +5,7 @@ import { dockCats } from '../environment/cats.js'
 import { washPose } from '../environment/koiVisit.js'
 import { daysPerYear, seasons } from '../environment/seasons.js'
 import { lerp, oval, stroke } from './ink.js'
+import { depthScale, waterDepth } from './perspective.js'
 
 function pose(scene, t, alert, x, y, size, cat, together) {
   const { young = 0, old = 0, offset = 0 } = cat
@@ -123,7 +124,8 @@ function body(c, t, colors, pose) {
   const flick = Math.max(0, Math.sin(t * 1.65 - .7)) ** 4
   // 下小雨时灰猫把尾巴从身后绕到前爪旁，围住还没长大的白额。
   const lift = lerp(-6 - (21 * flick + 13 * wake) * (1 - sleep) - 32 * stretch, 11, curl)
-  const tip = lerp(together ? -60 : 40 - 102 * stretch, 76, curl) + Math.sin(2.3 * t) * 6
+  const restingTip = colors.blaze ? -42 : -60
+  const tip = lerp(together ? restingTip : 40 - 102 * stretch, 76, curl) + Math.sin(2.3 * t) * 6
   c.beginPath()
   c.moveTo(-22, haunch * .36)
   c.bezierCurveTo(-11 - 30 * stretch, 4 + 14 * curl, tip + 7, 6 + 16 * curl, tip, lift)
@@ -199,12 +201,13 @@ function trot(c, colors, distance, returning, state) {
   state.tilt = .07 + .08 * Math.sin(2 * phase)
 }
 
-function drawCat(c, scene, t, breeze, alert, cat, together) {
-  const { darkness, dock, shelter } = scene
-  const { offset = 0, round = 0, arrival = 0, departure = 0, delay = 0, old = 0 } = cat
-  let x = dock.cat.x + (cat.x ?? 0) * dock.cat.size
-  let y = dock.cat.y + (cat.y ?? 0) * dock.cat.size
-  const size = dock.cat.size * cat.size
+function onDeck(scene, cat, held) {
+  const { dock, shelter } = scene
+  const { cat: anchor, width, base, deckScale } = dock
+  const { x: across = 0, arrival = 0, departure = 0, delay = 0, old = 0 } = cat
+  // 白额长大后，橘猫往岸边让出一段尾巴的距离。
+  const room = cat.id === 'ginger' ? 1.2 : 1
+  const home = Math.max(68 * anchor.size, anchor.x + across * room * anchor.size)
   // 上了年纪的猫走到半途歇脚。风暴来时仍要赶在雨前离岸。
   const step = Math.max(arrival, departure)
   const rest = .5 * (ease(step / .4) + ease((step - .6) / .4))
@@ -212,8 +215,42 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   const returning = arrival > 0 || (!departure && scene.returning)
   // 初见白额时，它从橘猫前爪后探出头。长大后才和大猫一样沿栈桥来去。
   const emerging = cat.id === 'blaze' && cat.age < .1 && arrival > 0 && !shelter
-  const { carry, held } = cat
-  const travel = held ? 0 : away * (emerging ? 38 * dock.cat.size : x + size * 100)
+  const travel = held ? 0 : away * (emerging ? 38 * anchor.size : home + cat.size * anchor.size * 112)
+  const pass = scene.prey?.splash
+  const action = pass && !travel && !held && !shelter && cat.id !== 'silver' ? washPose(pass, cat) : null
+  // 栈桥向左下倾斜。灰猫在外侧，叼幼猫前先探到近侧。小猫躲水花时钻到橘猫身后。
+  const hide = action?.hide ?? 0
+  const x = home - travel - 66 * anchor.size * hide
+  const lane = (cat.y ?? 0) + clamp(-.14 * across, -4, 8) + 14 * (cat.carry?.bend ?? 0) - 24 * hide
+  const walk = Math.min(home, travel) / width * 44 * deckScale
+  const farEdge = base + (6 - 97 * (1 - x / width)) * deckScale
+  const y = Math.max(farEdge + 6 * anchor.size, anchor.y + lane * anchor.size + walk)
+  const size = cat.size * depthScale(scene, waterDepth(scene, base + (y - anchor.y)))
+  const alpha = emerging ? ease((1 - arrival) / .65) : 1
+  return { cat, x, y, size, travel, returning, action, alpha }
+}
+
+export function dockCatPlaces(scene) {
+  const cats = dockCats(scene)
+  const carrier = cats.find(cat => cat.carry?.lift)
+  const places = cats.map(cat => onDeck(scene, cat, carrier?.carry.kitten === cat))
+  if (carrier) {
+    // 白额离开木板后，随灰猫一起从橘猫面前走过。嘴部起伏不改变景深。
+    const { kitten, lift } = carrier.carry
+    const mother = places.find(p => p.cat === carrier)
+    const child = places.find(p => p.cat === kitten)
+    child.size = lerp(child.size, mother.size * kitten.size / mother.cat.size, lift)
+    child.y = lerp(child.y, mother.y, lift)
+    child.lift = lift
+  }
+  return places.sort((a, b) => a.y - b.y)
+}
+
+function drawCat(c, scene, t, breeze, alert, place, together) {
+  const { darkness, shelter } = scene
+  const { cat, size, travel, returning, action } = place
+  const { offset = 0, round = 0, old = 0, carry, held } = cat
+  let { x, y } = place
   t += offset
   const state = pose(scene, t, Math.max(alert, ease(shelter / .11), cat.watch ?? 0), x, y, size, cat, together)
   if (carry) {
@@ -227,10 +264,8 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
     y = lerp(y, held.y + 67 * size, held.lift)
   }
   const pass = scene.prey?.splash
-  if (pass && !travel && !shelter && !held && cat.id !== 'silver') {
-    const action = washPose(pass, cat)
+  if (action) {
     state.wash = action
-    x -= 46 * dock.cat.size * action.hide
     state.dx += 12 * action.lookDown - 11 * action.flinch
     state.dy += 15 * action.lick + 10 * action.lookDown
     state.tilt += .55 * action.lick + .66 * action.lookDown
@@ -240,9 +275,7 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
     if (cat.id === 'ginger' || !action.small || !together) spray(c, pass, x, y, size, action.small)
   }
   c.save()
-  if (emerging) c.globalAlpha *= ease((1 - arrival) / .65)
-  y += Math.min(x, travel) / dock.width * 44 * dock.deckScale
-  x -= travel
+  c.globalAlpha *= place.alpha
   c.translate(x, y)
   c.scale(size, size)
   if (travel ? !returning : cat.faceLeft) c.scale(-1, 1)
@@ -256,7 +289,6 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
   coat.addColorStop(.67, fur)
   coat.addColorStop(1, white)
   const colors = { dark, white, coat, fur, round, together, old, curl: cat.curl ?? 0, blaze: cat.id === 'blaze' || cat.blaze }
-  oval(c, -8, 0, 53 + state.stretch * 23, 8, held ? '#38192628' : '#38192657')
   if (held) {
     c.translate(-16, -67)
     c.rotate(held.lift * (.16 + .13 * Math.sin(7 * t)))
@@ -285,7 +317,7 @@ function drawCat(c, scene, t, breeze, alert, cat, together) {
 }
 
 export function drawTabby(c, scene, t, breeze, alert) {
-  const cats = dockCats(scene)
+  const places = dockCatPlaces(scene)
   const story = scene.stormStory
   if (story?.duration > 0 && story.after > -2 && story.after < story.duration) {
     const { width, base, deckScale } = scene.dock
@@ -312,5 +344,13 @@ export function drawTabby(c, scene, t, breeze, alert) {
     }
     c.restore()
   }
-  for (const cat of cats) drawCat(c, scene, t, breeze, alert, cat, cats.length > 1)
+  // 影子只落在木板上，不能盖住另一只猫的脚。
+  for (const { x, y, size, travel, alpha, lift = 0 } of places) {
+    c.save()
+    c.globalAlpha *= alpha * (1 - lift)
+    oval(c, x, y, (travel ? 47 : 36) * size, 7 * size, '#38192638')
+    oval(c, x, y, (travel ? 34 : 24) * size, 3 * size, '#38192660')
+    c.restore()
+  }
+  for (const place of places) drawCat(c, scene, t, breeze, alert, place, places.length > 1)
 }
