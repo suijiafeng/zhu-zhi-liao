@@ -1,12 +1,12 @@
 import { drawFlock } from './wildlife/flock.js'
-import { ducks } from './wildlife/ducks.js'
+import { ducks, prepareStormDucks } from './wildlife/ducks.js'
 import { koi, frog, turtle } from './wildlife/water.js'
 import { butterfly, dragonfly, traceInsect } from './wildlife/insects.js'
 import { egret, geese, bat, sparrow, swallow } from './wildlife/birds.js'
 
-// water 在码头后，near 在码头前。会飞过天空的来客会替代远处的燕群。
+// crossing 与渡船按水线交错，water 在码头后，near 在码头前。
 const visitors = {
-  ducks: { water: ducks },
+  ducks: { crossing: ducks },
   koi: { water: koi },
   turtle: { water: turtle },
   frog: { near: frog },
@@ -36,7 +36,7 @@ export function createWildlife(scene) {
       const flock = visitors[scene.life]?.sky ? 1 - (scene.lifeAlpha ?? 1) : 1
       drawFlock(ctx, scene, t, flock)
     },
-    water(ctx, t) {
+    prepare(t) {
       scene.prey = null
       const { life, motion } = scene
       if (visitor !== visitors[life]) {
@@ -44,12 +44,17 @@ export function createWildlife(scene) {
         state = { alarm: 10, scare: 0, approach: 0, dt: 0, home: motion.tipX == null }
         lastTime = t
       }
-      if (!visitor) return
+      if (!visitor) return prepareStormDucks(scene, t)
       state.dt = Math.max(0, t - lastTime)
       // 每次惊动只触发一次。换季轮到同一来客时，从它自己的登场动作开始。
       state.alarm = motion.scare > state.scare ? (1 - motion.scare) * 1.6 : state.alarm + state.dt
       state.scare = motion.scare
       lastTime = t
+      if (visitor.crossing && scene.lifeAlpha !== 0) return visitor.crossing(scene, scene.lifeAge ?? t, state)
+      return prepareStormDucks(scene, t)
+    },
+    water(ctx, t) {
+      if (!visitor) return
       // 首页按出场时段计时，对局沿用场景时间。全屏或旋转重绘时不从头起步。
       const age = scene.lifeAge ?? t
       visitor.prepare?.(scene, age, state)
