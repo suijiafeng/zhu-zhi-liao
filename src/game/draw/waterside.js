@@ -9,12 +9,11 @@ import { drawHaze, drawWeather } from './weather.js'
 import { villagePainter } from './villageLayer.js'
 import { drawWillows } from './willow.js'
 import { drawNestRepair } from './nestRepair.js'
-import { drawStormDucks } from './wildlife/ducks.js'
 import { drawSwallowNest } from './swallowNest.js'
 import { prepareFisher, drawFisher, drawFishingLine } from './bankAngler.js'
 import { drawBranchRest } from './branchRest.js'
 import { drawRiver } from './river.js'
-import { drawBoat } from './boat.js'
+import { drawBoat, prepareBoat } from './boat.js'
 import { dockLayout, drawDock } from './dock.js'
 import { drawPond } from './pond.js'
 import { baskingSite, drawBaskingStone } from './stormPond.js'
@@ -23,6 +22,22 @@ import { drawCanopy, drawFallingLeaves } from './canopy.js'
 import { drawShoreAir, drawWaterAir } from './atmosphere.js'
 import { createWildlife } from './wildlife.js'
 import { projectReactions } from './reactions.js'
+
+function drawBoatAndMist(ctx, scene, t, boat) {
+  drawBoat(ctx, scene, t, boat)
+  drawWaterAir(ctx, scene, t)
+}
+
+export function drawCrossing(ctx, scene, t, group) {
+  const boat = prepareBoat(scene, t)
+  const site = scene.baskingSite
+  const actors = group ?? []
+  if (site?.drop > 0) actors.push({ y: site.y, draw: drawBaskingStone })
+  // 游向桥洞的鸭子会依次经过船后。升起的水雾仍在船前，收桨和抬头不改变遮挡。
+  if (boat) actors.push({ ...boat, draw: drawBoatAndMist })
+  else drawWaterAir(ctx, scene, t)
+  for (const actor of actors.sort((a, b) => a.y - b.y)) actor.draw(ctx, scene, t, actor)
+}
 
 export function createWaterside(ctx, view) {
   const { width, height } = ctx.canvas
@@ -87,14 +102,11 @@ export function createWaterside(ctx, view) {
     }
     drawRiver(ctx, scene, t, wind, air.current ??= {})
     drawFishingLine(ctx, scene, t, wind)
-    drawBoat(ctx, scene, t)
-    drawWaterAir(ctx, scene, t)
     // 首页保留栈桥和猫一家，收起两边的竹枝给题字留白。
     const near = !scene.quiet || scene.titleScreen
+    scene.baskingSite = near ? baskingSite(scene) : null
+    drawCrossing(ctx, scene, t, near ? wildlife.prepare(t) : null)
     if (near) {
-      drawStormDucks(ctx, scene, t)
-      scene.baskingSite = baskingSite(scene)
-      drawBaskingStone(ctx, scene, t)
       wildlife.water(ctx, t)
       drawNestRepair(ctx, scene, t)
     }

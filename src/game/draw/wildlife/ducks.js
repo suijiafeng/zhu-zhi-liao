@@ -3,6 +3,7 @@ import { ease } from '../../environment/time.js'
 import { mixColor } from '../color.js'
 import { tau, eye, fill, lerp, line, oval } from '../ink.js'
 import { airFade, depthScale, waterDepth } from '../perspective.js'
+import { villageScale } from '../village.js'
 import { stormDucks } from './stormDucks.js'
 
 function duck(c, growth, marked, beat, alert, look = 0, yellow = false) {
@@ -55,7 +56,7 @@ function plumage(t, i, { key, marked, growth: feathers }) {
   return { beat, size, marked, yellow, feathers }
 }
 
-export function ducks(c, s, t, state) {
+export function ducks(s, t, state) {
   const { w, shore, dock, titleScreen } = s
   const { growth, gap, passing, members } = duckFamily(s)
   const p = titleScreen ? s.lifeProgress : undefined
@@ -69,7 +70,7 @@ export function ducks(c, s, t, state) {
   const unit = 1.16 * depthScale(s, waterDepth(s, shore + height * .24))
   const alert = 1 - ease(state.alarm / 1.2)
   // 过桩时走远侧水道。超越时先划出弧线，再回到妈妈的航线上。
-  const group = [0, -80, gap].map((offset, i) => {
+  return [0, -80, gap].map((offset, i) => {
     const member = members?.[i]
     const bird = plumage(t, i, member ?? { marked: titleScreen && i === 2, growth: i ? growth : 1 })
     const distance = (member?.offset ?? offset) - guide
@@ -80,49 +81,53 @@ export function ducks(c, s, t, state) {
     const turn = bird.marked ? .018 + .132 * passing : .022 * i + .16 * (member?.passing ?? 0)
     const y = shore + height * (lane + turn) * (1 - leave)
     const depth = waterDepth(s, y)
-    return { ...bird, x, y, depth, alpha: ease((1 - leave) / .12), look: member?.look }
+    const alpha = ease((1 - leave) / .12) * (s.lifeAlpha ?? 1)
+    return { ...bird, x, y, depth, alpha, look: member?.look, alert, direction: 1, draw: drawDuck }
   })
-  drawFamily(c, s, group, alert)
 }
 
-function drawFamily(c, s, group, alert, direction = 1) {
-  for (const { x, y, depth, beat, size, marked, yellow, feathers, look, alpha } of group.sort((a, b) => a.y - b.y)) {
-    if (!alpha) continue
-    const scale = size * 1.16 * depthScale(s, depth)
-    c.save()
-    c.globalAlpha *= airFade(s, depth) * alpha
-    c.translate(x, y)
-    c.scale(direction * scale, scale)
-    oval(c, 1, 4, 32, 5, '#094d5780')
-    oval(c, 17, 11 + Math.sin(beat), 11, 2.6, marked ? '#c0784591' : '#ffffe991')
-    for (const side of [-1, 1]) {
-      const glide = 1 - .55 * (look ?? 0)
-      const width = (9 + 2 * Math.cos(beat) + 6 * alert) * glide
-      line(c, '#edfff9af', 1.7, 26, 1, -5, 1 + side * 4, -46, side * width, -31 - 37 * glide, side * (width + 1))
-    }
-    duck(c, feathers, marked, beat, alert, look, yellow)
-    c.restore()
+function drawDuck(c, s, t, bird) {
+  const { x, y, depth, beat, size, marked, yellow, feathers, look, alpha, alert, direction } = bird
+  if (!alpha) return
+  // 对岸的成鸭约到人膝，靠近码头时参照猫的体型。幼鸭在同一水线再按月龄缩小。
+  const scale = size * lerp(.32 * villageScale(s), .76 * depthScale(s, 1), depth)
+  c.save()
+  c.lineJoin = c.lineCap = 'round'
+  c.globalAlpha *= airFade(s, depth) * alpha
+  c.translate(x, y)
+  c.scale(direction * scale, scale)
+  oval(c, 1, 4, 32, 5, '#094d5780')
+  oval(c, 17, 11 + Math.sin(beat), 11, 2.6, marked ? '#c0784591' : '#ffffe991')
+  for (const side of [-1, 1]) {
+    const glide = 1 - .55 * (look ?? 0)
+    const width = (9 + 2 * Math.cos(beat) + 6 * alert) * glide
+    line(c, '#edfff9af', 1.7, 26, 1, -5, 1 + side * 4, -46, side * width, -31 - 37 * glide, side * (width + 1))
   }
+  duck(c, feathers, marked, beat, alert, look, yellow)
+  c.restore()
 }
 
-export function drawStormDucks(c, s, t) {
+export function prepareStormDucks(s, t) {
   const pass = stormDucks(s)
   if (!pass) return
   const { hiding, feather } = pass
-  const group = pass.group.map(({ member, index, ...position }) => ({ ...position, ...plumage(t, index, member) }))
+  const group = pass.group.map(({ member, index, ...position }) => ({
+    ...position, ...plumage(t, index, member), alert: hiding ? .7 : 0, direction: hiding ? 1 : -1, draw: drawDuck,
+  }))
+  if (feather) group.push({ ...feather, draw: drawFeather })
+  return group
+}
+
+function drawFeather(c, s, t, { x, y, scale, alpha, lift }) {
   c.save()
   c.lineJoin = c.lineCap = 'round'
-  drawFamily(c, s, group, hiding ? .7 : 0, hiding ? 1 : -1)
-  if (feather) {
-    const { x, y, scale, alpha, lift } = feather
-    c.globalAlpha *= alpha
-    c.translate(x, y)
-    c.scale(scale, scale)
-    oval(c, 0, 2, 10, 2, '#224d5f73')
-    c.translate(0, -lift)
-    c.rotate(.42 + .24 * Math.sin(t * 4))
-    oval(c, 0, 0, 6.1, 2.5, '#fff2ce', 0, '#a37c57')
-    line(c, '#e9bd78', 1, -8, 0, -2, .5, 5, 0)
-  }
+  c.globalAlpha *= alpha
+  c.translate(x, y)
+  c.scale(scale, scale)
+  oval(c, 0, 2, 10, 2, '#224d5f73')
+  c.translate(0, -lift)
+  c.rotate(.42 + .24 * Math.sin(t * 4))
+  oval(c, 0, 0, 6.1, 2.5, '#fff2ce', 0, '#a37c57')
+  line(c, '#e9bd78', 1, -8, 0, -2, .5, 5, 0)
   c.restore()
 }

@@ -1,6 +1,7 @@
 import { boatPass, ferryAt } from '../environment/boatPass.js'
 import { mixColor } from './color.js'
-import { airFade, depthScale, waterDepth } from './perspective.js'
+import { airFade, waterDepth } from './perspective.js'
+import { villageScale } from './village.js'
 import { fill, lerp, line, oval, stroke, tau } from './ink.js'
 
 // 乌篷的竹肋顺着弧顶向外弯，船头一侧露出半圆的舱口。
@@ -186,18 +187,25 @@ function bowMark(c, { repaired, weathered, alpha }, dark, ink) {
   c.restore()
 }
 
-export function drawBoat(c, scene, t) {
+export function prepareBoat(scene, t) {
   if (!scene.boat || scene.boatAlpha === 0) return
+  const pass = boatPass(scene, t)
+  if (pass.x < -135 * pass.maxScale) return
+  // 船夫上岸时与钓客同高。向河心驶近时，船、船夫和尾浪一起放大到航线预留的尺寸。
+  const depth = waterDepth(scene, pass.y)
+  const scale = lerp(villageScale(scene), pass.maxScale, Math.min(1, depth))
+  return { ...pass, depth, scale }
+}
+
+export function drawBoat(c, scene, t, pass = prepareBoat(scene, t)) {
+  if (!pass) return
+  const { x, y, depth, scale, rest, greeting, turn = 0 } = pass
   const { darkness: dark, boatAge: age = t, windSpeed = 0 } = scene
-  const { x, y, maxScale, rest, greeting, turn = 0 } = boatPass(scene, t)
-  if (x < -135 * maxScale) return
   const crew = ferryAt(scene)
   const beat = age * tau / 2.6
   const pull = lerp(Math.cos(beat), -.56, rest)
   const lift = lerp(Math.max(0, -Math.sin(beat)), 1 - .69 * turn, rest)
   const shoulder = -67 - pull * 5 - 8 * turn
-  const depth = waterDepth(scene, y)
-  const scale = Math.min(maxScale, 2.7 * depthScale(scene, depth))
   const ink = mixColor('#24323b', '#090f21', dark)
   const rim = mixColor('#ffdf9e', '#c5925b', dark)
   c.save()
