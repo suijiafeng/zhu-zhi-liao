@@ -315,5 +315,16 @@ export function turtle(c, s, t, state) {
     oval(c, shellX - 30 - 4 * Math.sin(t * 5), level + lip + 3, 15 * size, .8, '#fffbdfa6')
     c.restore()
   }
+  // 腹甲还在石后时，两只前爪依次搭上湿边，麻雀才往旁边让。
+  if (rider && back > 0) {
+    for (const [i, grip] of [rider.hop, rider.next].entries()) {
+      const reach = grip * size * support * ease((climb - .24) / .18)
+      if (!reach) continue
+      const x = -32 + 19 * i
+      const y = level + lip + reach
+      oval(c, x, y, 5.8 * reach, 3.6 * reach, '#657841', -.16, '#344a2a')
+      for (const dx of [-1.6, 1.6]) oval(c, x + dx * reach, y + 2 * reach, reach, 1.6 * reach, '#e4df9b')
+    }
+  }
   if (rider) drawRider(c, t, rider, shellX, shellY, tilt, size, support, level)
 }
