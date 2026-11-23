@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { createCicadaVoice } from '../audio/cicadaVoice.js'
 import { clamp } from '../game/utils.js'
 import { useHomeToy } from './useHomeToy.js'
-import wand from '../assets/hand.webp'
-import cicada from '../assets/cicada.webp'
+import { useInheritance } from './useInheritance.js'
 
-// Keep the preview independent of the game clock, score and saved progress.
-export default function ToyPortrait({ soundOn }) {
-  const [stage, swing] = useHomeToy()
+export default function ToyPortrait({ soundOn, portrait }) {
+  const [stage, swing] = useHomeToy(portrait)
+  useInheritance(stage, portrait)
   const voice = useRef(null)
   const drag = useRef(null)
   const timer = useRef(null)
@@ -74,14 +73,14 @@ export default function ToyPortrait({ soundOn }) {
   }
   return (
     <div className="toy-stage" ref={stage}>
-      <img className="wand" src={wand} width="1024" height="1536" alt="" draggable="false"/>
+      <canvas className="wand" width="1024" height="1536" aria-hidden="true"/>
       <div className="pendulum">
-        <span className="tether" aria-hidden="true"/>
+        <span className="tether" aria-hidden="true"><canvas width="60" height="60"/></span>
         <button type="button" className="home-toy" aria-label="逗逗竹知了" title="点按听蝉鸣，按住拖动"
           onPointerDown={press} onPointerMove={move} onPointerUp={release}
           onLostPointerCapture={release} onPointerCancel={release}
           onClick={e => { if (!e.detail) { setChirps(n => n + 1); sing(.48); swing.current.release() } }}>
-          <img src={cicada} alt="" draggable="false" fetchpriority="high" />
+          <canvas width="720" height="480" aria-hidden="true"/>
           {chirps > 0 && <span key={chirps} className="chirp" aria-hidden="true">{['哇哇', '哇～', '嘎哇'][chirps % 3]}</span>}
         </button>
       </div>

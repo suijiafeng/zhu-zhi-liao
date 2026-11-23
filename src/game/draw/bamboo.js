@@ -3,6 +3,7 @@ import { inZone } from '../physics.js'
 import { rodPose } from '../rod.js'
 import { GRIP, GRIP_ANGLE } from '../grip.js'
 import { roundRect } from './paths.js'
+import { drawAge } from './gripPortrait.js'
 
 const TAU = Math.PI * 2
 const hand = typeof Image === 'function' ? new Image() : null
@@ -11,11 +12,11 @@ if (hand) hand.src = new URL('../../assets/hand.webp', import.meta.url).href
 // 将原画沿竿轴转正一次，掌心在 (104, 952)，竿顶和拇指上方的直段分别距掌心 944、176 像素。
 const palm = { x: 104, y: 952 }
 const tip = 944, handle = 176
-let texture, shade
+let texture, shade, lastOwner
 
-function rodTexture(darkness) {
+function rodTexture(darkness, owner) {
   if (!hand?.complete || !hand.naturalWidth) return null
-  if (texture && shade === darkness) return texture
+  if (texture && shade === darkness && lastOwner === owner) return texture
   const canvas = texture ?? document.createElement('canvas')
   canvas.width = 432
   canvas.height = 1704
@@ -25,8 +26,11 @@ function rodTexture(darkness) {
   ink.scale(-1, 1)
   ink.rotate(-GRIP_ANGLE)
   if (darkness > 0) ink.filter = `brightness(${1 - .22 * darkness}) saturate(${1 - .16 * darkness})`
-  ink.drawImage(hand, -GRIP.x, -GRIP.y)
+  ink.translate(-GRIP.x, -GRIP.y)
+  ink.drawImage(hand, 0, 0)
+  if (owner) drawAge(ink, owner)
   texture = canvas
+  lastOwner = owner
   shade = darkness
   return texture
 }
@@ -157,10 +161,11 @@ function shaft(ctx, end, restEnd, flex) {
 export function drawBamboo(ctx, S) {
   ctx.save()
   const { length, restLength, baseX, baseY, angle, flex, gripScale } = rodPose(S)
-  const image = rodTexture(S.environment.darkness)
+  const image = rodTexture(S.environment.darkness, S.inheritance)
+  const scale = gripScale * (S.inheritance?.size ?? 1)
   ctx.translate(baseX, baseY)
   ctx.rotate(angle)
-  if (image) paintedRod(ctx, image, gripScale, length, flex)
+  if (image) paintedRod(ctx, image, scale, length, flex)
   ctx.translate(0, -length)
   if (!image) {
     // 原画加载中或画布不可用时保留矢量竿。
@@ -176,7 +181,7 @@ export function drawBamboo(ctx, S) {
   }
   // 杆梢缠线和节拍光圈跟着铜环一起走。
   ctx.translate(flex, -8)
-  const span = image ? length + 3 - handle * gripScale : length - 11
+  const span = image ? length + 3 - handle * scale : length - 11
   ctx.rotate(Math.atan(2 * flex / span))
   ctx.translate(0, 8)
   if (!image) for (let i = 0; i < 6; i++) {

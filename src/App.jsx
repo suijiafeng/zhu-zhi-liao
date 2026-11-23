@@ -29,6 +29,7 @@ export default function App() {
   const [motionPermission, setMotionPermission] = useState('idle')
   const lastSceneRef = useRef(null)
   const landscapeFrame = useRef(null)
+  const portrait = useRef({})
   const motionRequestRef = useRef(null)
   if (!motionRequestRef.current) motionRequestRef.current = createMotionPermissionRequest(setMotionPermission)
 
@@ -68,6 +69,7 @@ export default function App() {
     <div className="app-root">
       {screen === 'select' ? (
         <ModeSelect
+          portrait={portrait}
           stamps={stamps}
           onSelect={handleSelect}
           practiced={practiced}
@@ -76,6 +78,7 @@ export default function App() {
         />
       ) : (
         <Game
+          inheritance={portrait.current.owner}
           key={mode}
           mode={mode}
           lastSceneRef={lastSceneRef}

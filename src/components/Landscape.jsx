@@ -2,10 +2,11 @@ import { useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { captureLandscape, dissolveLandscape, LandscapeFrame } from './landscapeBlend.js'
 import { createWaterside } from '../game/draw/waterside.js'
 import { createWorldClock } from '../game/environment/worldClock.js'
+import { inheritanceAt } from '../game/environment/inheritance.js'
 
 const FRAME_MS = 1000 / 24
 
-export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && game.mode !== 'leisure', active = true }) {
+export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = !!game && game.mode !== 'leisure', active = true }) {
   const layer = useRef(null)
   const cover = useRef(null)
   const sharedFrame = useContext(LandscapeFrame)
@@ -22,7 +23,16 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
     const view = { top: 0, height: 1, quiet, air: air.current }
     if (!game) {
       world.current = createWorldClock(quiet, time.current)
-      view.year = world.current.at
+      // 首页原画和岸景读取同一帧年历。开局后留住这一刻，不启动第二个时钟。
+      view.year = t => {
+        const scene = world.current.at(t)
+        if (portrait) {
+          const owner = inheritanceAt(scene.worldDay)
+          portrait.current.owner = owner
+          if (quiet) portrait.current.paint?.(owner)
+        }
+        return scene
+      }
       if (document.hidden) world.current.stop(time.current)
       let last, night
       view.light = darkness => {
@@ -73,7 +83,7 @@ export default function Landscape({ readyRef, fieldRef, game, quiet = !!game && 
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [game, game?.environment, readyRef, fieldRef, quiet, sharedFrame])
+  }, [game, game?.environment, readyRef, fieldRef, quiet, sharedFrame, portrait])
 
   useEffect(() => {
     if (!active) return
