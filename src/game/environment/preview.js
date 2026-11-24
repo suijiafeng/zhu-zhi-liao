@@ -130,6 +130,12 @@ export function previewFor(seed, round) {
   // 来客的行程可以跨过天象的切换。晴夏里小龟从热浪初起一直晒到晚霞散去。
   const visits = highlights.flatMap(([start, end, { life }]) =>
     life ? [{ start, end: life === 'turtle' ? summer[4][1] : end, life }] : [])
+  // 晴夏等麻雀睡熟，秋天等鸭群入桥。浅滩这一趟在龟下水、秋渡开船前结束。
+  const drySummer = !egretShower && summer[1] === 'clear'
+  const dryAutumn = autumn === 'cloudy'
+  const shallows = []
+  if (drySummer) shallows.push({ start: 33.2, end: 36.4 })
+  if (dryAutumn) shallows.push({ start: 55.6, end: 58.3 })
   // 从清晨四点起算。阵雨前留够收竿的时间，秋风很大的那天让石头空着。
   const family = riverFamily(round)
   const waitForStern = family?.child || family?.year === 20
@@ -142,6 +148,6 @@ export function previewFor(seed, round) {
   ]
   return {
     fronts, highlights, fishing, snowy, moons: [previousMoon, springNight[1], summerNight[1], autumnNight, winterNight],
-    plantSeed, crossings, visits, drySummer: !egretShower && summer[1] === 'clear',
+    plantSeed, crossings, visits, drySummer, dryAutumn, shallows,
   }
 }

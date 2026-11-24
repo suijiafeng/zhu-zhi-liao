@@ -4,6 +4,7 @@ import { astronomy, moonOptions } from './astronomy.js'
 import { boatOptions } from './water.js'
 import { vegetation } from './vegetation.js'
 import { wildlife } from './wildlife.js'
+import { pondWater } from './pond.js'
 import { climateOptions, localClimate } from './climate.js'
 
 export const skyEvents = [...atmosphere, ...astronomy]
@@ -51,7 +52,12 @@ function sample(scene, mod, layers) {
   const local = { ...scene }
   const picked = {}
   for (const layer of layers) {
-    const item = pickWeighted(layer.options(local, mod), seed)
+    let choices = layer.options(local, mod)
+    // 对局的水位整局固定。低水只提高适宜栖息时的捕鱼机会，不额外消耗随机数。
+    if (layer.key === 'life' && local.dayIndex == null && pondWater(local).drop > .8) {
+      choices = choices.map(v => v.id === 'egret' ? { ...v, weight: v.weight * 3 } : v)
+    }
+    const item = pickWeighted(choices, seed)
     if (layer.key) picked[layer.key] = item
     Object.assign(local, layer.values(item, local))
   }

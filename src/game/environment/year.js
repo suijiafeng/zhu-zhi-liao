@@ -27,7 +27,7 @@ function planDay(dayIndex, forecast) {
   // 以前半天的降水和午间气温定浅滩水位，不随当前来客或一朵过云改变。
   const dryDay = slots.every(({ local: s }) => s.hour >= 16 || !(s.rain || s.hail || s.snow)) &&
     slots.some(({ local: s }) => s.period === 'noon' && s.temperature >= 16 && s.weather === 'clear')
-  return { dayIndex, slots, dryDay, visits: dailyVisits(slots) }
+  return { dayIndex, slots, dryDay, visits: dailyVisits(slots, dryDay) }
 }
 
 // 一秒走一小时。按当天的天气排好来客，时段内天光和水波仍然连续变化。

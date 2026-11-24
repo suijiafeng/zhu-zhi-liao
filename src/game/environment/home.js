@@ -32,13 +32,15 @@ export function homeEnvironment(seconds, seed = 0) {
   const active = ({ start, end }) => clock >= start && clock < end
   const crossing = preview.crossings.find(active)
   const visit = preview.visits.find(active)
+  const hunt = preview.shallows.find(active)
   const fade = visit?.life === 'ducks' ? .33 : .6
   return {
     ...daylight((clock + 4) % 24),
     worldDay: dayAtPreview(seconds), worldSeed: seed, yearIndex: round,
     fishingWindow: preview.fishing[index],
     season: seasonOrder[index], nextSeason: nextSeason(seasonOrder[index]),
-    dryDay: seasonOrder[index] === 'summer' && preview.drySummer,
+    dryDay: seasonOrder[index] === 'summer' && preview.drySummer || seasonOrder[index] === 'autumn' && preview.dryAutumn,
+    shallowEgret: hunt ? (clock - hunt.start) / (hunt.end - hunt.start) : null,
     seasonProgress: clock % 24 / 24,
     seasonMix: ease((clock % 24 - 22) / 2),
     ...weather, weatherTick: seconds * 60, returning, plantSeed, snowCover: snowy ? undefined : 0,

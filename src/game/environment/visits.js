@@ -5,6 +5,7 @@ import { growingYear } from './seasons.js'
 import { boatOptions } from './water.js'
 import { ease } from './time.js'
 import { isSevereWeather } from './weather.js'
+import { wildlife } from './wildlife.js'
 
 // 按太阳时找到连续适合停留的时段。风暴有一段渐强和渐弱，提前留出避雨的时间。
 function visit(slots, index, allowed, minHours) {
@@ -54,8 +55,20 @@ function springFerry(slots, fishing, canPass) {
   }
 }
 
-// 每天只排一次。白天、入夜和黎明前各留一位来客，天气和岸边细节仍按十个时段变化。
-export function dailyVisits(slots) {
+// 白鹭可以在天上的雁或岸边的麻雀旁觅食。原有的水面来客和渡船优先。
+const egret = wildlife.find(v => v.id === 'egret')
+function shallowWindow(slots, daytime, crossing) {
+  if (daytime && !['geese', 'sparrow', 'butterfly', 'dragonfly'].includes(daytime.life.id)) return
+  const allowed = s => s.hour >= 8.6 && s.hour < 15.7 && egret.when(s)
+  for (const [i, { local }] of slots.entries()) {
+    if (!allowed(local)) continue
+    const window = visit(slots, i, allowed, 4)
+    if (window && (!crossing || crossing.end <= window.start || crossing.start >= window.end)) return window
+  }
+}
+
+// 每天只排一次。白天、入夜和黎明前各留一位主要来客。
+export function dailyVisits(slots, dryDay = false) {
   const visitors = new Map()
   let fishing
   for (const [i, { local, picked }] of slots.entries()) {
@@ -91,6 +104,7 @@ export function dailyVisits(slots) {
     if (!crossing && picked.boat.id && canPass(local)) crossing = visit(slots, i, canPass, 6)
   }
 
+  const hunt = dryDay && shallowWindow(slots, daytime, crossing)
   return (light, weather) => {
     const hour = light.solarHour
     const visitor = cast.find(v => active(v, hour))
@@ -104,6 +118,7 @@ export function dailyVisits(slots) {
       life: lifeAlpha ? life.id : null, lifeAlpha, lifeProgress, lifeAge: visitor ? hour - visitor.start : 0,
       lifeDuration: visitor ? visitor.end - visitor.start : 0, changeLead: visitor?.changeLead ?? false,
       egretShower: egretShower && visitor === daytime,
+      shallowEgret: active(hunt, hour) && !weather.shelter ? progress(hunt, hour) : null,
       boat: boatAlpha ? 'sampan' : null, boatAlpha, boatProgress, boatAge: boatProgress ? hour - crossing.start : 0,
       boatDuration: boatProgress ? crossing.end - crossing.start : 0,
       duckCrossing: !!boatAlpha && crossing.duckEnd != null,

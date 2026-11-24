@@ -53,14 +53,19 @@ export function stormStone(scene) {
   return { rise, mud, alpha }
 }
 
-// 0 为平水，1 为浅滩退到最低处。先于动物上岸退水，黄昏后再涨回去。
+// 0 为平水，1 为浅滩退到最低处。无风少雨的秋日，雾散后水先退，午后又涨。
+function dryWater(time, quick, season) {
+  if (!quick) return ease((time - 7) / 1.6) * ease((17.5 - time) / 1.8)
+  if (season === 'autumn') return ease((time - 6.5) / 1.5) * ease((15.5 - time) / 1.8)
+  return ease((time - 8.6) / 1.05) * ease((21.5 - time) / 1.8)
+}
+
 export function pondWater(scene) {
   const { titleScreen, dayIndex, hour, solarHour, temperature, weather, afterRain } = scene
   const quick = titleScreen && dayIndex == null
   const dry = titleScreen ? scene.dryDay : temperature >= 16 && weather === 'clear' && !afterRain && !scene.rain
   const time = solarHour ?? hour
-  const low = !dry ? 0 : quick ? ease((time - 8.6) / 1.05) * ease((21.5 - time) / 1.8)
-    : ease((time - 7) / 1.6) * ease((17.5 - time) / 1.8)
+  const low = dry ? dryWater(time, quick, scene.season) : 0
   const storm = stormStone(scene)
   const drop = storm ? Math.max(low, storm.alpha) * (1 - storm.rise) - .3 * storm.rise : low
   return { drop, mud: storm?.mud ?? 0 }
