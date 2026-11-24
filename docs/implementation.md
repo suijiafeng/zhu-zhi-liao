@@ -145,6 +145,10 @@ flowchart TD
 4. [竹叶和枫枝](../src/game/draw/canopy.js)与[荷花和芦苇](../src/game/draw/pond.js)、[柳枝](../src/game/draw/willow.js)共用[风力函数](../src/game/environment/wind.js)。秋天右侧伸入一枝红枫，左侧竹叶仍是绿色。落叶入水后，水圈留在落点，叶子继续漂走。
 5. [天气](../src/game/draw/weather.js) 把薄雾放在村落与柳枝之间，雨雪放在近景。冰雹打在木板上会弹起，入水时溅起水花和波圈。雷暴时，[闪电](../src/game/draw/atmosphere.js)和[雷声](../src/game/simulation.js)共用对局时钟，雷声比闪电约晚三分之二秒。打开菜单或暂停时，两者一起停下。
 
+[渡船和游鸭](../src/game/draw/waterside.js)按各自的水线从远到近绘制。[码头猫](../src/game/draw/tabby.js)按脚下的板面位置确定大小与遮挡，叼起的幼猫跟随母猫。抬头、振翅和举桨不改变物体的远近。
+
+[浅滩水位](../src/game/environment/pond.js)由晴暖时段和风雨涨退决定，不参与来客抽取。木桩湿痕与[晒背石](../src/game/draw/stormPond.js)共用一条水线。最低水位刚好齐平石面，平水时整块石头在水下。[小龟和麻雀](../src/game/draw/wildlife/water.js)共用浅滩的透视比例，龟甲高度随年龄变化。逐日观景以第 0 秒为起点，种子 8 的 2359 秒能看到水中搭背，种子 22 的 2308 秒能看到退水后的石面。
+
 ### 跨年的角色与痕迹
 
 快览和逐日观景使用同一份日期与种子。角色按各自的年限求出代次，再计算年龄、亲缘和外观。即使离开多年，也只需要算眼前这一代和仍能看见的痕迹。具体角色见[水乡角色名册](characters.md)。
