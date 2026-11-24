@@ -4,6 +4,10 @@ import { homeEnvironment } from '../src/game/environment/home.js'
 import { createYear } from '../src/game/environment/year.js'
 import { pondWater } from '../src/game/environment/pond.js'
 import { egretVisit } from '../src/game/environment/riverLife.js'
+import { dockLayout } from '../src/game/draw/dock.js'
+import { baskingSite } from '../src/game/draw/stormPond.js'
+import { createWildlife } from '../src/game/draw/wildlife.js'
+import { shallowStalk } from '../src/game/draw/wildlife/shallowEgret.js'
 
 const low = s => pondWater({ ...s, titleScreen: true }).drop
 
@@ -51,4 +55,50 @@ test('同一片退水的浅滩，有时捉到鱼，有时扑空', () => {
   assert.equal(hunt(13).caught, true)
   assert.equal(hunt(5).caught, false)
   assert.equal(hunt(8).child, true)
+})
+
+function autumn(w, h) {
+  const shore = Math.round(h * (h > w ? .809 : .761))
+  const scene = { ...homeEnvironment(165.46875, 13), w, h, shore, dock: dockLayout(w, h, shore),
+    quiet: true, titleScreen: true, motion: { scare: 0 } }
+  return { ...scene, baskingSite: baskingSite(scene) }
+}
+
+test('鹭喙落在石头右边的薄水里，前脚落地后不滑步，对局第二次探喙不退回起点', () => {
+  for (const [w, h] of [[1600, 1000], [850, 1840], [1000, 1000]]) {
+    const site = autumn(w, h).baskingSite
+    const bird = shallowStalk(site, 2.5, false)
+    const tip = (bird.x - site.x) / site.scale - 45
+    assert.ok(tip > 66 && tip < 82)
+    assert.ok(Math.abs(bird.y - site.y) < 3 * site.scale)
+    const chick = shallowStalk(site, 2, true)
+    assert.ok(chick.x > bird.x + 55 * site.scale && chick.y < bird.y)
+    for (const age of [1.47, 1.8, 1.96]) {
+      const step = shallowStalk(site, age, false)
+      assert.ok(Math.abs(step.x - step.spread * site.scale - bird.x) < 1e-8)
+    }
+    assert.equal(shallowStalk(site, 0, false, 5).x, bird.x)
+  }
+})
+
+test('浅滩单独计时，涨水、开船或避雨时不再加画一只白鹭', () => {
+  const s = { ...autumn(1600, 1000), life: null, lifeAlpha: 0 }
+  function painted(scene) {
+    const wildlife = createWildlife(scene)
+    const colors = []
+    const ctx = new Proxy({ globalAlpha: 1, fill() { if (this.globalAlpha > 0) colors.push(this.fillStyle) } },
+      { get: (target, key) => target[key] ?? (() => {}) })
+    wildlife.prepare(0)
+    wildlife.water(ctx, 0)
+    return colors
+  }
+  for (const p of [.499, .501, .61]) {
+    const colors = painted({ ...s, shallowEgret: p })
+    assert.equal(colors.filter(c => c === '#ff902c').length, 1)
+    assert.equal(colors.filter(c => c === '#f3b42d').length, 1)
+  }
+  for (const change of [{ dryDay: false }, { boat: 'sampan' }, { shelter: .4 }]) {
+    const scene = { ...s, ...change }
+    assert.deepEqual(painted({ ...scene, baskingSite: baskingSite(scene) }), [])
+  }
 })

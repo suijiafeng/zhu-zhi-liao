@@ -1,9 +1,12 @@
 import { ease } from '../../environment/time.js'
+import { fishingSpot } from '../../environment/fishing.js'
 import { egretVisit } from '../../environment/riverLife.js'
 import { egretLesson } from '../../environment/pondVisits.js'
 import { drawLotusLesson } from './lotusLesson.js'
+import { drawShallowWater, minnow, shallowStalk } from './shallowEgret.js'
 import { oval, lerp, eye, line, fill, stroke, splash } from '../ink.js'
 import { airFade, depthScale, waterDepth } from '../perspective.js'
+import { villageScale } from '../village.js'
 import { leftEave, swallowHome } from '../swallowNest.js'
 
 // 近翼幅度稍大，翼尖的反向动作滞后于腕部。
@@ -218,29 +221,45 @@ export function egret(c, s, t, state) {
   wadingBird(c, s, t, state, false, !lesson && (visit?.caught ?? true), lesson)
 }
 
+// 按岸上的钓位选落脚处，收竿和提漂都不改变站位。
+function egretBank(s) {
+  if (!s.titleScreen || !s.fishingWindow) return s.w * .79
+  const spot = fishingSpot(s)
+  return spot < .8 * s.w ? .86 * s.w : Math.min(.79 * s.w, spot - 137 * villageScale(s))
+}
+
 function wadingBird(c, s, t, state, child, caught, lesson) {
   const { shore, w, dock } = s
   const step = lesson ? child ? lesson.chick : lesson.adult : 0
-  const x = lesson ? lesson.x + ((child ? 0 : 76) + 15 * (1 - step)) * lesson.unit : w * (child ? .69 : .79)
-  const y = lesson?.y ?? shore + dock.water * (child ? .095 : .14)
-  const away = state.alarm % 17
+  const away = (state?.alarm ?? 10) % 17
   const visit = s.titleScreen && s.lifeProgress != null
   const progress = child ? (s.lifeProgress - .07) / .93 : s.lifeProgress
   const rise = visit ? 1 - ease(Math.min(progress, 1 - progress) / (lesson ? .18 : .24))
     : ease(away / 3) * (1 - ease((away - 4) / 3))
   const fly = Math.min(1, 6 * rise)
   const age = visit ? progress * 5 - (child ? .31 : 0) : t % 5
+  const elapsed = visit ? age : t
+  const stalk = !lesson && s.baskingSite?.drop > .48 ? shallowStalk(s.baskingSite, age, child, elapsed) : null
+  const low = stalk?.low ?? 0
+  let x = lesson ? lesson.x + ((child ? 0 : 76) + 15 * (1 - step)) * lesson.unit : egretBank(s) - (child ? w * .1 : 0)
+  let y = lesson?.y ?? shore + dock.water * (child ? .095 : .14)
+  if (stalk) {
+    x = lerp(x, stalk.x, low)
+    y = lerp(y, stalk.y, low)
+  }
   // 蓄势后迅速伸颈，喙尖落到水面，捉到小鱼再慢慢收回。
-  const dip = lesson ? 0 : ease((age - 2.25) / .24) * (1 - ease((age - 2.54) / .57)) * (1 - fly)
-  const down = lesson ? child ? lesson.lookDown : lesson.adultLook * .45 : 0
+  const strike = ease((age - 2.25) / .24) * (1 - ease((age - 2.54) / .57)) * (1 - fly)
+  const dip = lesson ? 0 : strike * (child ? 1 - low : 1)
+  const watch = stalk ? (.32 * stalk.wait + (child ? .44 * strike : 0)) * low : 0
+  const down = lesson ? child ? lesson.lookDown : lesson.adultLook * .45 : watch
   const up = child && lesson ? lesson.lookUp : 0
   const headX = -28 - 16 * dip + 13 * fly + 5 * down
   const headY = -74 + dip * 52 + 29 * fly + 20 * down - 6 * up
   const depth = waterDepth(s, y)
   const size = child ? .76 : 1
-  const standing = size * (lesson?.unit ?? depthScale(s, depth))
+  const standing = size * (lesson?.unit ?? lerp(depthScale(s, depth), s.baskingSite?.scale ?? 1, low))
   const distance = lerp(depth, .08, rise)
-  const k = lesson ? lerp(standing, size * depthScale(s, .08), rise) : size * depthScale(s, distance)
+  const k = lerp(standing, size * depthScale(s, .08), rise)
   c.globalAlpha *= airFade(s, distance)
   if (rise < .05) {
     c.save()
@@ -249,8 +268,9 @@ function wadingBird(c, s, t, state, child, caught, lesson) {
     c.globalAlpha *= 1 - ease(rise / .05)
     oval(c, 0, 4, 26, 4, '#24363552')
     oval(c, 0, 13, 13, 2.5, '#d4e7e677')
-    if (!lesson) splash(c, -45, 0, age - 2.48, .47)
-    if (visit && !lesson) {
+    if (!lesson && !(stalk && child)) splash(c, -45, 0, age - 2.48, .47)
+    if (stalk) drawShallowWater(c, t, stalk, caught)
+    else if (visit && !lesson) {
       // 扑空时能看到鱼从喙尖下逃向深水。
       const flee = ease((age - 2.48) / .65)
       c.globalAlpha *= ease((age - 1.18) / .76) * (1 - (caught ? ease((age - 2.43) / .08) : flee))
@@ -262,8 +282,9 @@ function wadingBird(c, s, t, state, child, caught, lesson) {
   c.translate(lerp(x, w * destination, rise), lerp(y, shore * .29, rise) - Math.sin(Math.PI * rise) * 71)
   c.scale(!visit && away < 3.5 ? -k : k, k)
   for (const side of [-1, 1]) {
-    const lift = side < 0 ? Math.sin(Math.PI * step) + (child && lesson ? lesson.lift : 0) : 0
-    const leg = side * 5 + fly * 27 - 9 * lift
+    const stride = stalk ? Math.sin(Math.PI * (side < 0 ? stalk.front : stalk.rear)) * low * (1 - fly) : 0
+    const lift = stride + (side < 0 ? Math.sin(Math.PI * step) + (child && lesson ? lesson.lift : 0) : 0)
+    const leg = side * (5 + (stalk?.spread ?? 0)) + fly * 27 - 9 * lift
     const foot = -29 * fly - 13 * lift
     line(c, '#2b3842', 2.6, side * 4, -31, leg - 3 + 10 * lift, -19 - 9 * fly - 5 * lift, leg, foot)
     line(c, '#c39d43', 2, leg, foot, leg + 8, foot + fly)
@@ -299,6 +320,11 @@ function wadingBird(c, s, t, state, child, caught, lesson) {
   fill(c, '#f3b42d', '#a26927')
   if (caught && age >= 2.5 && age < 3.7 && !fly) {
     const u = ease((age - 3.3) / .4)
-    oval(c, -18 + u * 16, 2, 6, 2.3, '#efa04a', 1.3 + .5 * Math.sin(28 * t))
+    if (stalk) {
+      c.translate(-20 + u * 18, 2)
+      c.rotate(1.76 + .18 * Math.sin(28 * t))
+      c.scale(1 - u, 1 - u)
+      minnow(c, t)
+    } else oval(c, -18 + u * 16, 2, 6, 2.3, '#efa04a', 1.3 + .5 * Math.sin(28 * t))
   }
 }

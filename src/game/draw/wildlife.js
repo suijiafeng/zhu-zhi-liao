@@ -1,4 +1,5 @@
 import { drawFlock } from './wildlife/flock.js'
+import { ease } from '../environment/time.js'
 import { ducks, prepareStormDucks } from './wildlife/ducks.js'
 import { koi, frog, turtle } from './wildlife/water.js'
 import { butterfly, dragonfly, traceInsect } from './wildlife/insects.js'
@@ -22,12 +23,12 @@ const visitors = {
 // 只跟踪当前来客。状态随画布创建，与物理模拟、音频和事件抽取隔离。
 export function createWildlife(scene) {
   let lastTime = 0, visitor, state
-  function draw(paint, ctx, t, wind) {
-    if (!paint || scene.lifeAlpha === 0) return
+  function draw(paint, ctx, t, wind, frame = scene) {
+    if (!paint || frame.lifeAlpha === 0) return
     ctx.save()
-    ctx.globalAlpha *= scene.lifeAlpha ?? 1
+    ctx.globalAlpha *= frame.lifeAlpha ?? 1
     ctx.lineJoin = ctx.lineCap = 'round'
-    paint(ctx, scene, t, state, wind)
+    paint(ctx, frame, t, state, wind)
     ctx.restore()
   }
 
@@ -54,6 +55,14 @@ export function createWildlife(scene) {
       return prepareStormDucks(scene, t)
     },
     water(ctx, t) {
+      // 额外来访只借用浅滩。小龟仍按自己的时钟晒背，天上的雁继续飞。
+      const p = scene.shallowEgret
+      if (scene.titleScreen && p != null && scene.baskingSite?.drop > .55 &&
+          !scene.boat && !scene.shelter && scene.life !== 'egret') {
+        draw(egret, ctx, t, undefined, {
+          ...scene, life: 'egret', lifeProgress: p, lifeAlpha: ease(Math.min(p, 1 - p) / .12),
+        })
+      }
       if (!visitor) return
       // 首页按出场时段计时，对局沿用场景时间。全屏或旋转重绘时不从头起步。
       const age = scene.lifeAge ?? t
