@@ -56,6 +56,15 @@ function plumage(t, i, { key, marked, growth: feathers }) {
   return { beat, size, marked, yellow, feathers }
 }
 
+// 石影透出来时，贴近浅滩的鸭子依次往河心绕。横向按石宽留余地，纵向按水面进深判断远近。
+function shoalDetour({ baskingSite: site, dock }, x, y) {
+  if (!site || site.drop <= .35) return 0
+  const low = ease((site.drop - .35) / .65)
+  const beside = ease((180 - Math.abs(x - site.x) / site.scale) / 155)
+  const near = ease((.3 - Math.abs(y - site.y) / dock.water) / .1)
+  return Math.min(.08 * dock.water, 18 * site.scale) * low * beside * near
+}
+
 export function ducks(s, t, state) {
   const { w, shore, dock, titleScreen } = s
   const { growth, gap, passing, members } = duckFamily(s)
@@ -79,7 +88,8 @@ export function ducks(s, t, state) {
     const channel = ease((x - dock.width) / (w * .12)) * ease((w - 320 * dock.pondScale - x) / (w * .12))
     const lane = .17 + channel * (.07 + .026 * Math.sin(2 * tau * x / w))
     const turn = bird.marked ? .018 + .132 * passing : .022 * i + .16 * (member?.passing ?? 0)
-    const y = shore + height * (lane + turn) * (1 - leave)
+    const route = shore + height * (lane + turn) * (1 - leave)
+    const y = route - shoalDetour(s, x, route) * (1 - leave)
     const depth = waterDepth(s, y)
     const alpha = ease((1 - leave) / .12) * (s.lifeAlpha ?? 1)
     return { ...bird, x, y, depth, alpha, look: member?.look, alert, direction: 1, draw: drawDuck }
