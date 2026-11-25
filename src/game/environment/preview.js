@@ -1,5 +1,5 @@
 import { seedFor } from './random.js'
-import { daysPerYear, previewYear, seasons } from './seasons.js'
+import { daysPerYear, previewClock, previewYear, seasons } from './seasons.js'
 import { egretVisit } from './riverLife.js'
 import { riverFamily } from './fishing.js'
 import { isSevereWeather } from './weather.js'
@@ -7,7 +7,9 @@ import { duckPassage } from './boatPass.js'
 
 // 编排和开场时刻分别抽取，整段快览里的每一刻都有同样的机会。
 export function previewStartSeconds(seed) {
-  return seedFor(seed, 1) / 2 ** 32 * previewYear
+  const start = seedFor(seed, 1) / 2 ** 32 * previewYear
+  // 快览零点已是早八点。抽到次年春初的凌晨时，回到首年同一时刻。
+  return start - previewClock(start).round * previewYear
 }
 
 const distantStorm = [33, 34.5, { skyEvent: 'distantStorm' }]
