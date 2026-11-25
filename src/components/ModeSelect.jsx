@@ -73,6 +73,15 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   const menuButton = useRef(null)
   const wasOpen = useRef(false)
   useLayoutEffect(() => {
+    if (!scenic) return
+    // WebKit 触屏点击后焦点可能仍在 body，按键不会经过首页按钮。
+    const exit = e => {
+      if (e.key === 'Escape') setScenic(false)
+    }
+    document.addEventListener('keydown', exit)
+    return () => document.removeEventListener('keydown', exit)
+  }, [scenic])
+  useLayoutEffect(() => {
     // 从挂签切换到图鉴或说明时，原来的触发按钮已被卸载。
     if (!panel && wasOpen.current) menuButton.current.focus({ preventScroll: true })
     wasOpen.current = !!panel
@@ -82,7 +91,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
     onSelect(mode)
   }
   return (
-    <main className="home" data-scenic={scenic} onKeyDown={e => { if (e.key === 'Escape') setScenic(false) }}>
+    <main className="home" data-scenic={scenic}>
       <Landscape quiet={!scenic} portrait={portrait}/>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
         <defs>
