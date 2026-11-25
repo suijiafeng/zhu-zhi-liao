@@ -126,6 +126,39 @@ test('daily viewing, background time and the return to preview use distinct rate
   close(saved().day, dayAtPreview(20) + 1 + 2 * 365)
 })
 
+test('resuming either view keeps the other tab’s progress and counts only the remaining absence', t => {
+  const saved = storage(t, 0)
+  const daily = createWorldClock(false, 0, 0)
+  daily.stop(0, 0)
+  const preview = createWorldClock(true, 0, 0)
+  preview.stop(75, 75_000)
+  const now = 75_000 + 6 * hour
+  const autumn = dayAtPreview(75) + 365 / 4
+  daily.resume(0, now)
+  close(saved().day, autumn)
+  close(daily.at(0).worldDay, autumn)
+  daily.stop(24, now + 24_000)
+  preview.resume(75, now + 24_000)
+  close(preview.at(75).worldDay, autumn + 1)
+  close(saved().day, autumn + 1)
+})
+
+test('autosaving or closing a slower tab never rewinds the world or adds idle time while visible', t => {
+  const saved = storage(t, 0)
+  const daily = createWorldClock(false, 0, 0)
+  const preview = createWorldClock(true, 0, 0)
+  t.mock.method(Date, 'now', () => 5000)
+  preview.at(5)
+  close(daily.at(5).worldDay, dayAtPreview(5))
+  close(saved().day, dayAtPreview(5))
+  preview.stop(75, 75_000)
+  daily.stop(75, 75_000)
+  close(saved().day, dayAtPreview(75))
+  const still = createWorldClock(false, 0, 75_000)
+  still.stop(0, 75_000 + hour)
+  close(saved().day, dayAtPreview(75))
+})
+
 test('invalid data and denied storage still allow switching between landscape modes', t => {
   const saved = storage(t, 10)
   localStorage.setItem(STORAGE.world, 'broken')
