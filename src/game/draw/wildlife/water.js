@@ -49,8 +49,16 @@ export function koi(c, s, t, state) {
   const right = Math.min(width * 2.04, s.w - 535 * pondScale - margin)
   const route = (right - left) / 2
   const home = s.titleScreen && s.quiet
-  const lane = home ? (s.h > s.w ? .19 : .29) : .41
-  const span = home ? lane * .32 : .18
+  let lane = home ? (s.h > s.w ? .19 : .29) : .41
+  let span = home ? lane * .32 : .18
+  // 浅石透出时给石沿和摆尾留空。只收窄临石一侧，河心一侧的转弯点不动。
+  const site = s.baskingSite
+  if (site?.drop > .35) {
+    const edge = (site.y - s.shore - 40 * site.scale) / water
+    const shift = ease((site.drop - .35) / .45) * Math.max(0, lane + span - edge) / 2
+    lane -= shift
+    span -= shift
+  }
   // 抛物线的起点和终点取自同一条椭圆游线，波纹留在各自的落点。
   const cycle = 12
   const resident = riverResident(s)
