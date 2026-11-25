@@ -108,7 +108,7 @@ export function previewFor(seed, round) {
   const crossings = [{ start: 11.25, end: 16.55 }, { start: 58.3, end: 63.7 }]
   const summerPass = duckPassage(25, 32.5)
   if (noon !== 'egret' && plantSeed % 2 === 0) crossings.push(summerPass)
-  const highlights = [
+  const scenes = [
     [3, 5.8, morning[2]],
     [5.8, 11.2, { waterside: 'petalEddy', life: 'ducks' }],
     [11.2, 14, spring[1]],
@@ -129,9 +129,16 @@ export function previewFor(seed, round) {
     [80, 86, { waterside: winter[3] }],
     [89, 93.5, { waterside: 'shoreIce' }],
   ]
-  // 来客的行程可以跨过天象的切换。晴夏里小龟从热浪初起一直晒到晚霞散去。
-  const visits = highlights.flatMap(([start, end, { life }]) =>
-    life ? [{ start, end: life === 'turtle' ? summer[4][1] : end, life }] : [])
+  // 来客和景物分别计时。小龟能从午后晒到晚霞，鸭群和春燕交接时花瓣也继续漂。
+  const highlights = [], visits = []
+  for (const [start, end, { life, ...detail }] of scenes) {
+    if (life) visits.push({ start, end: life === 'turtle' ? summer[4][1] : end, life })
+    const previous = highlights.at(-1)
+    if (detail.waterside && previous?.[1] === start && previous[2].waterside === detail.waterside &&
+        !previous[2].skyEvent && !detail.skyEvent) {
+      previous[1] = end
+    } else highlights.push([start, end, detail])
+  }
   // 晴夏等麻雀睡熟，秋天等鸭群入桥。浅滩这一趟在龟下水、秋渡开船前结束。
   const drySummer = !egretShower && summer[1] === 'clear'
   const dryAutumn = autumn === 'cloudy'
