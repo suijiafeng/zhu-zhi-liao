@@ -93,7 +93,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
       </svg>
       <button type="button" className="panorama" aria-label={scenic ? '返回首页菜单' : '只看风景'}
         onClick={() => setScenic(!scenic)} />
-      <div className="home-layout">
+      <div className="home-layout" inert={scenic ? '' : undefined}>
         <h1 className="brand"><img draggable="false" src={title} alt="竹知了"/><span className="seal"><Icon name="cicada"/></span></h1>
         <ToyPortrait soundOn={soundOn} portrait={portrait}/>
         {!panel && <ClassicStart play={play}/>}

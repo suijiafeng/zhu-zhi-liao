@@ -35,7 +35,7 @@
   height: 100%;
   pointer-events: none;
 }
-.home-layout button { pointer-events: auto; }
+.home[data-scenic=false] .home-layout button { pointer-events: auto; }
 
 .brand {
   position: absolute;
