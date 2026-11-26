@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { previewFor } from '../src/game/environment/preview.js'
+import { homeEnvironment } from '../src/game/environment/home.js'
+import { fishingAt } from '../src/game/environment/fishing.js'
+import { chairVisit } from '../src/game/environment/rockingChair.js'
 
 test('一轮里的普通来客只来一次，浅滩和龟背也算出场', () => {
   for (let seed = 0; seed < 16; seed++) {
@@ -32,6 +35,24 @@ test('鸭群只为成长和让船再过河，普通年份渡船只选一班', ()
         default: assert.equal(seasons.length, 1)
       }
       if (year !== 0 && (year < 16 || year > 20) && year !== 4) assert.equal(crossings.length, 1)
+    }
+  }
+})
+
+test('快览优先留给与船夫相遇的钓期，同一年最多坐一次摇椅', () => {
+  for (const seed of [0, 1, 8, 13]) {
+    for (let year = 0; year < 60; year++) {
+      const scenes = [15, 79, 175, 232].map(t => ({
+        ...homeEnvironment(year * 300 + t, seed), titleScreen: true,
+      }))
+      assert.ok(scenes.filter(chairVisit).length <= 1)
+      const fishing = scenes.filter(fishingAt)
+      if (fishing.length > 1) {
+        const { crossings } = previewFor(seed, year)
+        for (const scene of fishing) {
+          assert.ok(crossings.some(c => Math.floor(c.start / 24) === scenes.indexOf(scene)))
+        }
+      }
     }
   }
 })

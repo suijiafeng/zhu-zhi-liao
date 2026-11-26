@@ -37,7 +37,7 @@ export function homeEnvironment(seconds, seed = 0) {
   return {
     ...daylight((clock + 4) % 24),
     worldDay: dayAtPreview(seconds), worldSeed: seed, yearIndex: round,
-    fishingWindow: preview.fishing[index],
+    fishingWindow: preview.fishing[index], chairDay: preview.rest === seasonOrder[index],
     season: seasonOrder[index], nextSeason: nextSeason(seasonOrder[index]),
     dryDay: seasonOrder[index] === 'summer' && preview.drySummer || seasonOrder[index] === 'autumn' && preview.dryAutumn,
     shallowEgret: hunt ? (clock - hunt.start) / (hunt.end - hunt.start) : null,

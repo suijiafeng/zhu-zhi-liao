@@ -23,20 +23,43 @@ export function fishingSpot({ w, h, quiet }) {
   return w * (narrow || shaft > .778 * w ? .73 : .854)
 }
 
+function tripSeed(family, worldSeed, yearIndex, season, dayIndex) {
+  if (!family) return null
+  const daily = dayIndex != null
+  const seed = seedFor(worldSeed ^ 0x423a, daily ? dayIndex : yearIndex * 4 + seasonOrder.indexOf(season))
+  // 第五年的春渡，老人一定带着孩子来。出门时就决定同行，不让孩子在船到时才出现。
+  const firstWave = family.year === 4 && season === 'spring'
+  const chance = season === 'winter' ? .24 : daily ? .51 : season === 'spring' ? 1 : .78
+  if (!firstWave && family.year !== 20 && seed / 2 ** 32 >= chance * (1 - .69 * family.slow)) return null
+  return seed
+}
+
+// 快览优先留下能与渡船相遇的钓期。赶不上船时只挑一季独钓，另选一次柳下小憩。
+export function previewOutings(worldSeed, yearIndex, windows, crossings) {
+  const family = riverFamily(yearIndex)
+  const trips = seasonOrder.filter((season, i) =>
+    windows[i] && tripSeed(family, worldSeed, yearIndex, season) != null)
+  const visits = crossings.map(({ start }) => seasonOrder[Math.floor(start / 24)])
+    .filter(season => trips.includes(season))
+  if (!visits.length && trips.length) visits.push(trips[seedFor(worldSeed, yearIndex) % trips.length])
+  const rest = ['summer', 'autumn', 'spring'].find(season =>
+    !trips.includes(season) && (season !== 'spring' || windows[0].dry))
+  // 摇椅还要用原来的干湿时段决定老人几点出门。
+  const fishing = windows.map((window, i) =>
+    visits.includes(seasonOrder[i]) || rest === seasonOrder[i] ? window : null)
+  return { fishing, rest }
+}
+
 export function fishingAt(scene) {
   const { fishingWindow: window, worldSeed, yearIndex, dayIndex, season } = scene
   if (!window || !scene.titleScreen || scene.shelter >= 1) return null
-  const family = riverFamily(yearIndex)
-  if (!family) return null
   const daily = dayIndex != null
   const hour = daily ? scene.solarHour : scene.seasonProgress * 24
   if (hour < window.start || hour >= window.end) return null
-  const seed = seedFor(worldSeed ^ 0x423a, daily ? dayIndex : yearIndex * 4 + seasonOrder.indexOf(season))
+  const family = riverFamily(yearIndex)
+  const seed = tripSeed(family, worldSeed, yearIndex, season, dayIndex)
+  if (seed == null) return null
   const winter = season === 'winter'
-  // 第五年的春渡，老人一定带着孩子来。出门时就决定同行，不让孩子在船到时才出现。
-  const firstWave = family.year === 4 && season === 'spring'
-  const chance = winter ? .24 : daily ? .51 : season === 'spring' ? 1 : .78
-  if (!firstWave && family.year !== 20 && seed / 2 ** 32 >= chance * (1 - .69 * family.slow)) return null
   const duration = (window.end - window.start) * (daily ? 1 : previewSeconds / 24)
   const progress = (hour - window.start) / (window.end - window.start)
   const age = duration * progress
@@ -66,6 +89,6 @@ export function fishingAt(scene) {
     summer: season === 'summer',
     nap: seed % 3 === 0 || winter ? ease((progress - .48) / .08) * ease((.73 - progress) / .06) : 0,
     petal: season === 'spring' && !daily && seed % 3 !== 1,
-    child: family.child && (firstWave || !daily || seed % 2 === 0),
+    child: family.child && (!daily || (family.year === 4 && season === 'spring') || seed % 2 === 0),
   }
 }

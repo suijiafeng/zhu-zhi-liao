@@ -17,7 +17,7 @@ function shadeHours(scene) {
 }
 
 export function chairVisit(scene) {
-  if (!scene.titleScreen || scene.worldDay == null || scene.season === 'winter') return null
+  if (!scene.titleScreen || scene.worldDay == null || scene.season === 'winter' || scene.chairDay === false) return null
   const family = riverFamily(scene.yearIndex ?? growingYear(scene.worldDay))
   // 提旧篓回来的年轻人，要到第五十年才开始坐这把椅子。
   if (!family || (!family.elder && family.year < 49)) return null
