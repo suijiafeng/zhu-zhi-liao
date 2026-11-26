@@ -1,4 +1,6 @@
 import { ease } from '../environment/time.js'
+import { previewSeconds } from '../environment/seasons.js'
+import { snowFall, snowLoad } from './branchSnow.js'
 import { mixColor, mixPalette } from './color.js'
 import { winterCover } from './foliage.js'
 import { oval, stroke } from './ink.js'
@@ -8,7 +10,8 @@ import { drawEaves } from './waterDrops.js'
 import { drawRockingChair } from './rockingChair.js'
 
 // 枝条的根部扎在主枝上，越往末端越容易受风，细叶更晚转向。
-function willow(ctx, { bark, foliage, leaves, cover, snow, fluff, rime, growth, shed }, t, breeze) {
+function willow(ctx, style, t, breeze) {
+  const { bark, foliage, leaves, cover, snow, fluff, rime, growth, shed } = style
   ctx.beginPath()
   ctx.moveTo(-13, -14)
   ctx.bezierCurveTo(-25, -96, 27, -95, -6, -223)
@@ -17,7 +20,11 @@ function willow(ctx, { bark, foliage, leaves, cover, snow, fluff, rime, growth, 
   ctx.fill()
   const crown = growth * (1 - shed)
   for (const root of [-52, 45, 0]) {
-    const top = -241 + Math.abs(root) * .72
+    // 两侧柳枝承雪后压低，卸雪时枝梢先弹起，中央主枝不跟着晃。
+    const load = root && style.shedding && snowLoad(style.winterTime, root < 0 ? 1 : 2, style)
+    const rest = -241 + Math.abs(root) * .72
+    const top = rest + (load?.lift ?? 0) * .6
+    const depth = load ? cover * (1 - .85 * style.shedding * (1 - load.weight)) : cover
     ctx.beginPath()
     ctx.moveTo(8, -113)
     ctx.quadraticCurveTo(2, -146, root, top)
@@ -40,11 +47,11 @@ function willow(ctx, { bark, foliage, leaves, cover, snow, fluff, rime, growth, 
         stroke(ctx, snow, 2.9)
         ctx.restore()
       }
-      if (cover && i % 3 === 0) {
+      if (depth && i % 3 === 0) {
         ctx.beginPath()
         ctx.moveTo(root + span * .325, top - 7)
         ctx.quadraticCurveTo(root + span * .625, top - 27, root + span * .825, top - 5)
-        stroke(ctx, snow, 3.8 * cover)
+        stroke(ctx, snow, 3.8 * depth)
       }
       if (crown < .01) continue
       ctx.beginPath()
@@ -70,6 +77,17 @@ function willow(ctx, { bark, foliage, leaves, cover, snow, fluff, rime, growth, 
         driftTufts(ctx, t, breeze, phase * .243 + 20, false, fluff)
         ctx.restore()
       }
+    }
+    if (load) {
+      // 柳冠的积雪集中在枝头。雪从松脱处落下，石岸挡住落到树脚的雪团。
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(-300, -300, 600, 284)
+      ctx.clip()
+      ctx.translate(root - 56, rest - 16)
+      ctx.scale(.6, .6)
+      snowFall(ctx, 116, load.lift, 0, load, style, breeze)
+      ctx.restore()
     }
   }
 }
@@ -100,12 +118,18 @@ export function drawWillows(ctx, scene, t, wind) {
   } else if (seasonMix && scene.nextSeason && scene.nextSeason !== 'autumn') {
     foliage = mixPalette(foliage, palette(scene.nextSeason), seasonMix)
   }
+  // 首页收起近景竹枝，冬日的两段落雪改由岸边柳树接住。按季内进度续播。
+  const sunlit = scene.waterside === 'sunlitSnow'
+  const cover = scene.snowCover ?? winter
   const style = {
+    sunlit, winterTime: seasonProgress * previewSeconds,
+    shedding: scene.titleScreen && scene.quiet && season === 'winter' && (sunlit || scene.waterside === 'bambooSnow')
+      ? cover * (scene.detailAlpha ?? 1) : 0,
     fluff: scene.waterside === 'willowFluff' ? scene.detailAlpha ?? 1 : 0,
     rime: scene.waterside === 'rime' ? scene.detailAlpha ?? 1 : 0,
     bark: mixColor('#584628', '#121d27', darkness),
     snow: mixColor('#f5fcff', '#b6ccea', darkness),
-    cover: scene.snowCover ?? winter, growth: growth * (1 - winter),
+    cover, growth: growth * (1 - winter),
     shed: autumn ? ease((seasonProgress - .27) / .66) : 0,
     foliage, leaves: growth < 1 ? mixPalette(foliage.slice(1), foliage, growth) : foliage,
   }
@@ -115,6 +139,7 @@ export function drawWillows(ctx, scene, t, wind) {
     ctx.translate(x, shore)
     ctx.scale(unit * size, unit * size)
     const breeze = wind(x)
+    style.side = size === 1 ? 1 : -1
     willow(ctx, style, t, breeze)
     if (size === 1) drawRockingChair(ctx, scene, t, breeze, style.cover)
     ctx.restore()
