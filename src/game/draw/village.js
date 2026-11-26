@@ -229,14 +229,13 @@ function house(ctx, x, y, size, { night, snow }, random) {
   ctx.restore()
 }
 
-function bank(ctx, width, side, style, random) {
+function bank(ctx, width, side, end, style, random) {
   const { night, snow } = style
   ctx.save()
   if (side === -1) {
     ctx.translate(width, 0)
     ctx.scale(-1, 1)
   }
-  const end = width * (side === 1 ? .54 : .34)
   for (let x = end; x >= -60; x -= 52) {
     const size = 1.6 - x / end
     thicket(ctx, x, -72 * size, 58 * size, style, random)
@@ -267,16 +266,18 @@ function bank(ctx, width, side, style, random) {
   ctx.restore()
 }
 
+const bridgeHalf = 137
+
 function bridge(ctx, style) {
   const { night, snow } = style
   const stone = night ? '#3d5068' : '#d3c6ab'
   const edge = night ? '#18243c' : '#767877'
   const light = snow || (night ? '#ffcf6d' : '#fff5d6')
-  const crest = x => -11 - 36 * (1 + Math.cos(x * Math.PI / 137)) / 2
+  const crest = x => -11 - 36 * (1 + Math.cos(x * Math.PI / bridgeHalf)) / 2
   ctx.beginPath()
-  ctx.moveTo(-137, 0)
-  for (let x = -137; x <= 137; x += 2) ctx.lineTo(x, crest(x))
-  ctx.lineTo(137, 0)
+  ctx.moveTo(-bridgeHalf, 0)
+  for (let x = -bridgeHalf; x <= bridgeHalf; x += 2) ctx.lineTo(x, crest(x))
+  ctx.lineTo(bridgeHalf, 0)
   ctx.ellipse(0, 0, 39, 31, 0, 0, Math.PI, true)
   ctx.closePath()
   ctx.fillStyle = wash(ctx, 0, -33, 0, 0, stone, edge)
@@ -295,12 +296,12 @@ function bridge(ctx, style) {
   stroke(ctx, edge, 2)
   for (const y of [0, -9]) {
     ctx.beginPath()
-    for (let x = -137; x <= 137; x += 2) ctx.lineTo(x, crest(x) + y)
+    for (let x = -bridgeHalf; x <= bridgeHalf; x += 2) ctx.lineTo(x, crest(x) + y)
     stroke(ctx, edge, 5)
     stroke(ctx, stone, 2.8)
     if (snow) {
       ctx.beginPath()
-      for (let x = -137; x <= 137; x += 2) ctx.lineTo(x, crest(x) + y - 2.5)
+      for (let x = -bridgeHalf; x <= bridgeHalf; x += 2) ctx.lineTo(x, crest(x) + y - 2.5)
       stroke(ctx, snow, y ? 3 : 4.5)
     }
   }
@@ -348,10 +349,13 @@ export function drawVillage(ctx, scene) {
   hills(ctx, width, style, random)
   // 竖屏让远塔靠近桥头，避开右侧的握竿手。
   pagoda(ctx, width * (w < scene.h * .85 ? .67 : .82), style)
-  bank(ctx, width, 1, style, random)
-  bank(ctx, width, -1, style, random)
-  ctx.translate(width * .6, 0)
+  // 超宽屏保持桥洞原有比例，两岸石墙各伸入桥头少许，倒影也随之接合。
+  const center = width * .6
   const size = Math.min(1.28, width / 1360)
+  const gap = Math.min(width * .06, (bridgeHalf - 2) * size)
+  bank(ctx, width, 1, center - gap, style, random)
+  bank(ctx, width, -1, width - center - gap, style, random)
+  ctx.translate(center, 0)
   ctx.scale(size, size)
   bridge(ctx, style)
   ctx.restore()
