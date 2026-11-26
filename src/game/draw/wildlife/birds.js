@@ -3,6 +3,7 @@ import { fishingSpot } from '../../environment/fishing.js'
 import { egretVisit } from '../../environment/riverLife.js'
 import { egretLesson } from '../../environment/pondVisits.js'
 import { drawLotusLesson } from './lotusLesson.js'
+import { featherPickup } from './stormDucks.js'
 import { drawShallowWater, minnow, shallowStalk } from './shallowEgret.js'
 import { oval, lerp, eye, line, fill, stroke, splash } from '../ink.js'
 import { airFade, depthScale, waterDepth } from '../perspective.js'
@@ -10,10 +11,11 @@ import { villageScale } from '../village.js'
 import { leftEave, swallowHome } from '../swallowNest.js'
 
 // 近翼幅度稍大，翼尖的反向动作滞后于腕部。
-function wings(c, phase, size, color, rim) {
+function wings(c, phase, size, color, rim, heading = 1) {
   for (const side of [-1, 1]) {
     c.save()
-    c.scale(size * (side < 0 ? .68 : 1), size)
+    const reach = heading * (side < 0 ? .68 : 1) + (1 - heading * heading) * side
+    c.scale(size * reach, size)
     const wrist = -22 * Math.sin(phase + side * .11)
     const tip = wrist - 18 * Math.sin(phase - .61)
     c.beginPath()
@@ -96,21 +98,26 @@ export function bat(c, s, t, state) {
   }
 }
 
-function swift(c, t, carrying, fold, feather) {
+function swift(c, t, carrying, fold, feather, heading) {
+  // 喙尖留在原点，回转时尾叉向后收，双翼向两侧展开，胸和喉斑仍有宽度。
+  const front = 1 - heading * heading
+  c.translate(16 * heading, -1)
   c.beginPath()
-  c.moveTo(-16, 1)
-  c.quadraticCurveTo(-8, -8, 1, -3)
-  c.lineTo(23, -8)
-  c.lineTo(9, 0)
-  c.lineTo(25, 7)
-  c.quadraticCurveTo(-1, 5, -16, 1)
+  c.moveTo(-16 * heading, 1)
+  c.quadraticCurveTo(-8 * heading - 9 * front, -8, heading - 4 * front, -3)
+  c.lineTo(23 * heading - 7 * front, -8 - 4 * front)
+  c.lineTo(9 * heading, -5 * front)
+  c.lineTo(25 * heading + 7 * front, 7 - 19 * front)
+  c.quadraticCurveTo(-heading + 9 * front, 5, -16 * heading, 1)
   fill(c, '#1d3448')
-  wings(c, t * 14, .77 - fold * .64, '#243b51')
-  oval(c, -4, 3, 8, 2.3, '#e6ddd0')
-  oval(c, -11, 1, 3, 2, '#db5727')
+  wings(c, t * 14, .77 - fold * .64, '#243b51', undefined, heading)
+  if (front) oval(c, -7 * heading, -2, 5 * front, 4 * front, '#1d3448')
+  oval(c, -4 * heading, 3, 8 - 3 * front, 2.3, '#e6ddd0')
+  oval(c, -11 * heading, 1, 3, 2, '#db5727')
   if (carrying && feather) {
-    oval(c, -23, -.7, 6.1, 2.5, '#fff2ce', .42, '#a37c57')
-    line(c, '#e9bd78', 1, -16, 2, -26, -1.5)
+    const x = -23 * heading
+    oval(c, x, 1 - 1.7 * heading, 6.1, 2.5, '#fff2ce', .42, '#a37c57')
+    line(c, '#e9bd78', 1, -16 * heading, 1, x - 4, -1 - 1.7 * heading)
   } else if (carrying) oval(c, -17, 3, 3.6, 2.4, '#96553a', -.2, '#592d20')
 }
 
@@ -131,7 +138,9 @@ export function swallow(c, s, t, state) {
     const dive = ease(age / 3.4)
     const rise = ease((age - 3.4) / 3.2)
     const atWater = state.alarm - (age - 3.4)
-    const collected = age >= 3.4 && (atWater < 0 || atWater >= 3)
+    // 用水面交出的同一进度判断，避免 6.5 - 3.1 的舍入让绒羽漏画一帧。
+    const touching = feather ? s.lifeProgress >= featherPickup : age >= 3.4
+    const collected = touching && (atWater < 0 || atWater >= 3)
     // 飞行路径以喙尖为准。先离开观者向对岸俯冲，再向前收翅钻入檐下。
     const depth = lerp(feather ? 0 : .38, mudDepth, dive) * (1 - rise)
     const k = depthScale(s, depth) * 1.1
@@ -142,11 +151,10 @@ export function swallow(c, s, t, state) {
     c.globalAlpha *= airFade(s, depth) * (1 - ease((age - 6.85) / .65))
     if (collected) splash(c, mudX, mudY, age - 3.4, .56 * depthScale(s, mudDepth))
     c.translate(x, y - 90 * rush - 18 * Math.sin(Math.PI * rise) - (feather ? 64 * Math.sin(Math.PI * dive) : 0))
-    if (feather) c.scale(2 * ease((age - 3.2) / .4) - 1, 1)
-    c.rotate(-.38 + .94 * ease((age - 3.3) / .44) - .55 * rise)
+    const heading = feather ? 2 * ease((age - 3.2) / .4) - 1 : 1
+    c.rotate(heading * (-.38 + .94 * ease((age - 3.3) / .44) - .55 * rise))
     c.scale(k, k)
-    c.translate(16, -1)
-    swift(c, visit ? t : age, collected && age < 6.85, ease((age - 6.2) / .4), feather)
+    swift(c, visit ? t : age, collected && age < 6.85, ease((age - 6.2) / .4), feather, heading)
     c.restore()
   }
 }

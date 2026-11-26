@@ -7,16 +7,16 @@ import { swallowHome } from '../swallowNest.js'
 
 // 队尾经过河心时掉下一根绒羽。燕子贴水衔起的那一帧，羽毛交给燕子画。
 const drop = .42
-const pickup = 6.5 / 10.6
+export const featherPickup = 6.5 / 10.6
 const releaseX = .43
 
 function featherAt(s, p) {
   if (p < drop) return
   const nest = s.eaves && swallowHome(s)
   const taken = nest && !s.nest?.single
-  if (taken && p >= pickup) return
-  const u = ease((p - drop) / (pickup - drop))
-  const drift = ease((p - pickup) / (1 - pickup))
+  if (taken && p >= featherPickup) return
+  const u = ease((p - drop) / (featherPickup - drop))
+  const drift = ease((p - featherPickup) / (1 - featherPickup))
   const bank = Math.max(.35 * s.w, (nest?.x ?? 0) + s.w * .075)
   const x = lerp(releaseX * s.w, bank, u) - drift * .12 * s.w
   const y = s.shore + s.dock.water * (lerp(.21, .028, u) + .04 * drift)
@@ -32,7 +32,7 @@ export function stormDucks(s) {
   const p = hiding ? 1 + story.before / 8 : story.after / story.duration
   if (!(p >= 0 && p < 1)) return
   const feather = hiding ? null : featherAt(s, p)
-  if (!hiding && p >= pickup) return feather && { group: [], hiding, feather }
+  if (!hiding && p >= featherPickup) return feather && { group: [], hiding, feather }
 
   // 按这一代的队形过湾。初夏栗顶还在追赶黄绒，长大以后才由它带队。
   const { members } = duckFamily({ ...s, lifeProgress: 0 })

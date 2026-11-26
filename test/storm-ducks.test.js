@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dockLayout } from '../src/game/draw/dock.js'
+import { swallow } from '../src/game/draw/wildlife/birds.js'
 import { stormDucks } from '../src/game/draw/wildlife/stormDucks.js'
 import { daysPerYear, seasonAt } from '../src/game/environment/seasons.js'
 
@@ -46,6 +47,20 @@ test('a normal visit and severe weather leave no second family on the water', ()
   assert.equal(returning(s, 1), undefined)
 })
 
+// 只记喙上的羽毛和燕子外层的缩放。翅尖在回转中可以侧立，整只燕子不能消失。
+function carrying(scene, lifeProgress) {
+  let count = 0, level = 0
+  const c = new Proxy({
+    globalAlpha: 1,
+    save() { level++ },
+    restore() { level-- },
+    scale(x, y) { if (level === 1) assert.ok(Math.abs(x) >= .15 * y) },
+    fill() { if (this.fillStyle === '#fff2ce') count++ },
+  }, { get: (target, key) => target[key] ?? (() => {}) })
+  swallow(c, { ...scene, lifeProgress }, lifeProgress * 10.6, { alarm: 10 })
+  return count
+}
+
 test('the last duck drops a feather that reaches the swallow on both screen shapes', () => {
   for (const s of [summer(), summer(4, 850, 1820)]) {
     assert.equal(returning(s, .4).feather, undefined)
@@ -57,6 +72,10 @@ test('the last duck drops a feather that reaches the swallow on both screen shap
     assert.ok(Math.abs(last.x - .385 * s.w) < .01)
     assert.ok(Math.abs(last.y - s.shore - .028 * s.dock.water) < .01)
     assert.equal(returning(s, pickup)?.feather, undefined)
+    for (const p of [pickup - .001, pickup, pickup + .001]) {
+      const floating = returning(s, p)?.feather ? 1 : 0
+      assert.equal(floating + carrying(s, p), 1)
+    }
     const alone = returning({ ...s, nest: { single: true } }, .85)
     assert.ok(!alone.group.length && alone.feather.x < last.x)
   }
