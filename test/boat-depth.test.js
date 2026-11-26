@@ -52,9 +52,13 @@ test('船夫从岸边人物的比例起算，回身招手时随船驶近', () =>
   for (const [w, h] of views) {
     const far = frame(w, h, 76)
     const approaching = prepareBoat(far, 76)
+    const arrival = prepareBoat(frame(w, h, 1226), 1226)
     const turning = prepareBoat(frame(w, h, 1235.65), 1235.65)
     assert.ok(approaching.scale > far.fishing.size)
     assert.ok(turning.y > approaching.y && turning.scale > approaching.scale)
     assert.ok(turning.scale <= turning.maxScale)
+    // 同一趟船从远岸转向近处，斗笠要从石阶下通过，不能盖住答礼的人。
+    assert.ok(turning.scale > 1.25 * arrival.scale)
+    assert.ok(turning.y - 75 * turning.scale > far.shore)
   }
 })

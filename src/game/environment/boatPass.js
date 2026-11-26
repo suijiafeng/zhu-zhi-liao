@@ -17,6 +17,7 @@ function glide(t, half) {
 }
 
 const duckDistance = p => 1.1 * p - glide(p - .27, .09) + 1.4 * glide(p - .55, .1)
+const sternReach = 215
 
 const yearsAfloat = (yearIndex, worldSeed) => yearIndex + seedFor(worldSeed, 7) % 16
 
@@ -60,22 +61,25 @@ function secondGreeting(scene, { scale, bow, span, lead, bank, ferryX, ferryY, w
   const p = duckCrossing ? (boatProgress - .45) * 2 : boatProgress
   const blend = duckCrossing ? ease(p / .18) : 1
   const from = duckCrossing ? duckDistance(.45) * span - bow : -bow
-  // 转到河心，篷顶从孩子膝盖下方经过。竖屏在握竿的手前面就转身。
+  // 转到河心时船、人和尾浪一同放大。为斗笠和举起的手留出岸边的空隙，
+  // 近处用放大后的船长确定回头和离场位置，进湾和让鸭仍走原航线。
+  const nearScale = Math.min(1.32, w / 720)
+  const approach = ease((p - .26) / .31)
   const first = bank - lead
   const nearHand = bank < .8 * w
-  const second = bank + (nearHand ? 92 * scale : .088 * w + 52 * scale)
+  const second = bank + (nearHand ? 92 * nearScale : .088 * w + 52 * nearScale)
   const arrive = (first - from) / .4
   const pass = (second - first) / .29
   const drift = 24 * scale / .17
-  const leave = (span - bow - second - 24 * scale) / (duckCrossing ? .24 : .14)
+  const leave = (w + sternReach * nearScale - second - 24 * scale) / (duckCrossing ? .24 : .14)
   const x = from + arrive * p + (pass - arrive) * glide(p - .4, .07) +
     (drift - pass) * glide(p - .69, .05) + (leave - drift) * glide(p - .86, .045)
-  const y = shore + scale * (20 + (nearHand ? 73 : 60) * ease((p - .26) / .31))
+  const y = shore + 20 * scale + (76 * nearScale - 20 * scale) * approach
   const motion = (from, to, rise = .038) => ease((p - from) / rise) * ease((to - p) / rise)
   const turn = motion(.646, .91, .055)
   return {
     x: ferryX + (x - ferryX) * blend, y: ferryY + (y - ferryY) * blend,
-    maxScale: scale, turn,
+    maxScale: scale + (nearScale - scale) * approach, turn,
     rest: Math.max(wait, motion(.288, .49), turn),
     greeting: Math.max(motion(.33, .462), motion(.723, .87)),
     reply: motion(.362, .501),
@@ -92,7 +96,7 @@ function secondGreeting(scene, { scale, bow, span, lead, bank, ferryX, ferryY, w
 export function boatPass(scene, t = 0) {
   const { w, h, shore, boatProgress: p, boatAge: age = t, fishing } = scene
   const maxScale = Math.min(1.08, w / 990, (h - shore) / 218)
-  const stern = 215 * maxScale
+  const stern = sternReach * maxScale
   const lane = x => shore + (h - shore) * (.054 + .038 * Math.sin(Math.PI * x / w))
   if (p == null) {
     // 对局开场就在木桩旁。整条尾波离开画面后才从上游再出现。
