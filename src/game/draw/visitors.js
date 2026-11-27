@@ -3,6 +3,7 @@ import { isSevereWeather } from '../environment/weather.js'
 import { isQuietForNap } from '../physics.js'
 import { clamp } from '../utils.js'
 import { drawCat } from './cat.js'
+import { visitorBadge } from './visitorBadge.js'
 
 const ink = '#4a2b22'
 const ivory = '#fff6d6'
@@ -36,6 +37,7 @@ function drawSleeper(ctx, S, ev) {
   const noisy = !isQuietForNap(S)
   const breath = S.reducedMotion || noisy ? 0 : Math.sin(ev.t * .072)
   const alert = noisy ? clamp(1 - ev.warn / 60, 0, 1) : 0
+  visitorBadge(ctx, ev.x, 184, ev.t / 240, '#8cd475')
   ctx.save()
   ctx.translate(ev.x, 150)
   ctx.rotate(breath * .06)
@@ -88,7 +90,6 @@ function drawSleeper(ctx, S, ev) {
   oval(ctx, -6, 2.5, 3.8, 2.9, '#ec885b')
   ctx.restore()
   if (noisy) meter(ctx, ev.x, 106, 48, 6, ev.warn / 60, '#ef5534')
-  meter(ctx, ev.x, 188, 48, 5, ev.t / 240, '#8cd475')
 }
 
 function leaf(ctx, x, y, rotation, fill, scale = 1) {
@@ -255,7 +256,7 @@ function perchHeight({ w, h, cy, orbitY }) {
 }
 
 export function drawEventNPC(ctx, S) {
-  const ev = S.event
+  const ev = S.event ?? S.catStrike
   if (!ev) return
   ctx.save()
   ctx.lineCap = ctx.lineJoin = 'round'

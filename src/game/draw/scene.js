@@ -32,7 +32,7 @@ export function drawFrame(ctx, S, illustrated = false) {
   if (S.flight > 0) drawFlight(ctx, S)
   else {
     if (!S.broken) drawOrbit(ctx, S)
-    const cat = S.event?.type === 'cat'
+    const cat = S.event?.type === 'cat' || S.catStrike
     if (!cat) drawEventNPC(ctx, S)
     drawToy(ctx, S)
     if (cat) drawEventNPC(ctx, S)

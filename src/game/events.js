@@ -144,6 +144,8 @@ function cooldown(S) {
 }
 
 export function updateEvent(S, { addToast, burstConfetti }) {
+  // 断线立即结算，收爪只占绘制时间，不延迟下一次事件。
+  if (S.catStrike && ++S.catStrike.t >= S.catStrike.duration) S.catStrike = null
   const ev = S.event
   if (!ev) {
     maybeSpawnEvent(S, addToast)
@@ -260,6 +262,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
       else ev.scare = Math.max(0, ev.scare - 0.4)
       if (ev.scare >= 80) {
         ev.stage = 'flee'
+        ev.turnAt = ev.t + 1
         ev.t = 44
         const bonus = gain(S, 200)
         S.score += bonus
@@ -273,6 +276,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
         S.event = null
         cooldown(S)
         if (S.broken === 0) {
+          S.catStrike = { ...ev, stage: 'strike', duration: 18 }
           S.broken = 70
           S.breakReason = '野猫拍断了线'
           S.speed = 0

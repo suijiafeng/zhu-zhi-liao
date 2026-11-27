@@ -1,6 +1,7 @@
 import { isScaringCat } from '../physics.js'
 import { clamp } from '../utils.js'
-import { roundRect } from './paths.js'
+import { ropeCutPoint } from './rope.js'
+import { visitorBadge } from './visitorBadge.js'
 
 const ink = '#572b24'
 const cream = '#fff4d6'
@@ -43,15 +44,17 @@ function tail(c, phase, alert, running) {
   oval(c, x, y, 4, 4, cream)
 }
 
-function leg(c, front, near, phase, running, raised) {
+const paw = { x: 43, y: -25 }
+
+function leg(c, front, near, phase, running, raised, swipe = 0) {
   const root = front ? 9 : -18
   const reach = Math.sin(phase) * (running ? 11 : 6)
   const lift = Math.max(0, Math.cos(phase)) * (running ? 7 : 4)
-  const x = root + (raised ? 13 : reach) + (near ? 0 : 4)
-  const y = (near ? -3 : -5) - (raised ? 11 : lift)
+  const x = (root + (raised ? 13 : reach) + (near ? 0 : 4)) * (1 - swipe) + (paw.x - 1) * swipe
+  const y = ((near ? -3 : -5) - (raised ? 11 : lift)) * (1 - swipe) + paw.y * swipe
   c.beginPath()
   c.moveTo(root, -16)
-  c.quadraticCurveTo(root + (front ? -3 : -7), -7, x, y)
+  c.quadraticCurveTo(root + (front ? -3 : -7) + 18 * swipe, -7, x, y)
   stroke(c, ink, 10)
   stroke(c, near ? ginger : '#bd612c', 7)
   oval(c, x + 1, y, 5.4, raised ? 5.4 : 3.5, near ? cream : '#f3cf9e', 1.2)
@@ -176,6 +179,12 @@ export function drawShadowHunter(c, pose, night) {
 export function drawCat(ctx, S, ev) {
   const { w, h, cy, cx } = S.layout
   const running = ev.stage === 'flee'
+  const strike = ev.stage === 'strike'
+  // 最后三步贴线。若起跳中途被吓退，先落回原来一侧再转身跑。
+  const remaining = running ? ev.turnAt ?? 44 : ev.t
+  const launch = strike ? 1 : clamp((21 - remaining) / 18, 0, 1)
+  const fall = strike ? ev.t / ev.duration : running ? Math.min(1, (44 - ev.t) / 12) : 0
+  const jump = !strike && S.broken ? 0 : launch * (2 - launch) * (1 - fall * fall)
   const startled = !running && isScaringCat(S)
   const progress = clamp(ev.scare / 80, 0, 1)
   const alert = running || startled ? 1 : 0
@@ -184,32 +193,35 @@ export function drawCat(ctx, S, ev) {
   const scale = clamp(h / 760, 1, 1.25)
   // 刚探头就能看到眼睛。宽屏上补足最后一跃，避免在半路消失。
   const edge = ev.fromLeft ? ev.px : w - ev.px
-  const lead = 45 * clamp(1 - edge / (cx - 55), 0, 1)
+  const room = Math.min(55, S.layout.toyWidth * .4)
+  const lead = 45 - (45 + room) * clamp(edge / (cx - 55), 0, 1)
   const exit = running ? Math.max(0, cx - 230) * (1 - ev.t / 44) ** 2 : 0
-  const x = ev.px + side * (lead - exit)
-  const y = Math.min(h - 252, cy + h * .27)
+  const x = strike ? cx - side * (55 + room) : ev.px + side * (lead - exit)
+  // 竖屏的右侧握柄更靠上，木托也随之上移，避开手指。
+  const y = Math.min(h - 252, cy + h * (w < h && !ev.fromLeft ? .21 : .27))
   const phase = S.reducedMotion ? .8 : running ? (44 - ev.t) * .45 : S.tick * .12
   const bob = S.reducedMotion ? 0 : Math.sin(phase * 2) * (running ? 4 : 1.2)
 
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(scale, scale)
-  ctx.lineJoin = ctx.lineCap = 'round'
-  oval(ctx, 0, 0, 31, 4, night ? '#25172a88' : '#512e1e55')
-  if (!running) {
-    roundRect(ctx, -23, 7, 46, 6, 3)
-    ctx.fillStyle = '#422520'
-    ctx.fill()
-    stroke(ctx, '#ffe7ab', 1)
-    ctx.clip()
-    ctx.fillStyle = startled ? '#ffdf58' : '#ffa03e'
-    ctx.fillRect(-23, 7, 46 * progress, 6)
+  if (!running && !strike) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(scale, scale)
+    visitorBadge(ctx, -5 * side, 1, progress, startled ? '#ffdf58' : '#ffa03e', jump)
+    ctx.restore()
   }
-  ctx.restore()
 
   ctx.save()
-  ctx.translate(x, y + bob - (running ? 5 : 0))
-  ctx.scale(side * (running ? -scale : scale), scale)
+  if (jump) {
+    // 原点从脚底移到近侧前爪。转向、晃竿或转屏时，掌心仍落在实际断点上。
+    const cut = ropeCutPoint(S)
+    ctx.translate(x + (cx + cut.x - x) * jump, y + (cy + cut.y - y) * jump)
+    if (strike) ctx.globalAlpha *= Math.min(1, (1 - fall) * 2)
+  } else ctx.translate(x, y + bob - (running ? 5 : 0))
+  ctx.scale(side * (running && !jump ? -scale : scale), scale)
+  if (jump) {
+    if (!S.reducedMotion) ctx.rotate(jump * (-.5 + fall * .85))
+    ctx.translate(-paw.x * jump, -paw.y * jump)
+  }
   ctx.lineJoin = ctx.lineCap = 'round'
   tail(ctx, phase * .65, running ? .28 : Math.max(progress, alert), running)
   leg(ctx, true, false, phase + Math.PI, running, false)
@@ -226,6 +238,16 @@ export function drawCat(ctx, S, ev) {
   oval(ctx, 6, -8, 3.8, 3.8, '#ffc544', 1.1)
   oval(ctx, 5, -9, 1.2, 1.1, cream)
   face(ctx, alert, !S.reducedMotion && !alert && S.tick % 169 < 6, night)
-  leg(ctx, true, true, phase, running, startled)
+  leg(ctx, true, true, phase, running, startled || jump > .25, jump)
+  if (strike && ev.t < 6 && !S.reducedMotion) {
+    ctx.beginPath()
+    for (const a of [-1, -.3, .4]) {
+      const r = 9 + ev.t
+      ctx.moveTo(paw.x + r * Math.cos(a), paw.y + r * Math.sin(a))
+      ctx.lineTo(paw.x + (r + 6) * Math.cos(a), paw.y + (r + 6) * Math.sin(a))
+    }
+    stroke(ctx, ink, 3.2)
+    stroke(ctx, cream, 1.8)
+  }
   ctx.restore()
 }
