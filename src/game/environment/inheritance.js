@@ -28,3 +28,16 @@ export function inheritanceAt(worldDay) {
   }
   return owner
 }
+
+// 开局沿用交接到一半的姿势。小手已经搭上才继续接竿，不推进水乡年历。
+export function openingGrip(owner, tick, reducedMotion) {
+  const pass = owner?.handover
+  if (!pass?.take) return null
+  const take = pass.take + (1 - pass.take) * ease(tick / 18)
+  const release = pass.release + (1 - pass.release) * ease((tick - 22) / 34)
+  const settle = pass.settle + (1 - pass.settle) * ease((tick - 40) / 32)
+  const above = reducedMotion ? 0 : -150 * (1 - settle)
+  const below = reducedMotion ? 185 : 95 * pass.offer + 76 * release
+  if (take < 1) return { main: pass.elder, reach: below, other: pass.child, offset: above, alpha: take }
+  return { main: pass.child, reach: above, other: pass.elder, offset: below, alpha: 1 - release }
+}
