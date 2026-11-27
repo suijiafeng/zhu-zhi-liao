@@ -11,7 +11,7 @@ export function useHomeToy(portrait) {
     const wand = host.querySelector('.wand')
     const pendulum = host.querySelector('.pendulum')
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let length, leftLimit, rightLimit, frame
+    let length, dragLength, leftLimit, rightLimit, frame
     let angle = 0
 
     function resize() {
@@ -33,9 +33,9 @@ export function useHomeToy(portrait) {
       // 左侧给翅膀和流苏留空，右侧避免蝉头碰到竹竿。
       leftLimit = -Math.asin(clamp((x - width * .72) / length, 0, .87))
       rightLimit = Math.max(0, Math.atan2(dx, dy) - Math.atan2(width * .4, length))
-      Object.assign(pendulum.style, {
-        left: x + 'px', top: y + 'px', width: width + 'px', height: length + 'px',
-      })
+      pendulum.style.setProperty('--knot-x', x + 'px')
+      pendulum.style.setProperty('--knot-y', y + 'px')
+      Object.assign(pendulum.style, { width: width + 'px', height: length + 'px' })
     }
 
     function turn(next) {
@@ -45,12 +45,14 @@ export function useHomeToy(portrait) {
     swing.current = {
       hold() {
         cancelAnimationFrame(frame)
+        // 收到题字下后，拖动仍按屏幕上的实际线长计算角度。
+        dragLength = length * (parseFloat(getComputedStyle(pendulum).scale) || 1)
         return angle
       },
       pull(from, dx, dy) {
-        const x = length * Math.sin(from) + dx
-        const y = length * Math.cos(from) + dy
-        turn(clamp(Math.atan2(x, Math.max(length * .3, y)), leftLimit, rightLimit))
+        const x = dragLength * Math.sin(from) + dx
+        const y = dragLength * Math.cos(from) + dy
+        turn(clamp(Math.atan2(x, Math.max(dragLength * .3, y)), leftLimit, rightLimit))
       },
       release() {
         cancelAnimationFrame(frame)

@@ -3,11 +3,13 @@ import { mixColor } from './color.js'
 import { homeEnvironment } from '../environment/home.js'
 import { windField } from '../environment/wind.js'
 import { prepareStormStory } from '../environment/stormStory.js'
+import { chairVisit } from '../environment/rockingChair.js'
 import { nestAt } from '../environment/nest.js'
 import { createSky, celestialPosition } from './sky.js'
 import { drawHaze, drawWeather } from './weather.js'
 import { villagePainter } from './villageLayer.js'
 import { drawWillows } from './willow.js'
+import { listenerProgress } from './rockingChair.js'
 import { drawNestRepair } from './nestRepair.js'
 import { drawSwallowNest } from './swallowNest.js'
 import { prepareFisher, drawFisher, drawFishingLine } from './bankAngler.js'
@@ -82,9 +84,11 @@ export function createWaterside(ctx, view) {
     village()
     drawHaze(ctx, scene, t)
     drawShoreAir(ctx, scene, t)
+    scene.chairVisit = chairVisit(scene)
     drawWillows(ctx, scene, t, wind)
     drawSwallowNest(ctx, scene, t)
     scene.fishing = prepareFisher(scene)
+    view?.childOnBank?.(!!scene.fishing?.child || listenerProgress(scene.chairVisit) > 0)
     drawFisher(ctx, scene, t, wind)
     drawBranchRest(ctx, scene, t)
     if (scene.quiet) {

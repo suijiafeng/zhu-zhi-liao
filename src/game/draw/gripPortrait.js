@@ -39,6 +39,7 @@ export function drawAge(c, { grown, old, bracelet }) {
   c.lineTo(182, 1146)
   c.bezierCurveTo(237, 1153, 319, 1223, 289, 1323)
   c.lineTo(331, 1536)
+  c.lineTo(145, 1880)
   c.lineTo(-340, 1880)
   c.fillStyle = old ? `rgba(32,58,86,${old * .48})` : `rgba(96,192,178,${(1 - grown) * .32})`
   c.fill()
@@ -84,10 +85,16 @@ function original(c, image, owner) {
   c.rotate(-GRIP_ANGLE)
   c.translate(-GRIP.x, -GRIP.y)
   if (owner?.bracelet) {
-    // 小手伸到前面时，横屏会多露出一截衣袖，顺着袖口原有的褶子接到画外。
+    // 菜单左移和交接时，原画左边、底边都会露出。沿同一条斜褶接到画外。
+    const slope = .72
     c.save()
-    c.transform(1, -.84, 0, 1, 0, 0)
+    c.transform(1, -1 / slope, 0, 1, 0, 0)
     c.drawImage(image, 0, 1294, 3, 242, -310, 1294, 311, 242)
+    c.restore()
+    c.save()
+    c.translate(0, 1535)
+    c.transform(1, 0, -slope, 1, 0, 0)
+    c.drawImage(image, 0, 1532, 264, 4, -1, 0, 265, 310)
     c.restore()
   }
   c.drawImage(image, 0, 0)

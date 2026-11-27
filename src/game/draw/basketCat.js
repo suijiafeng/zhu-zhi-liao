@@ -4,7 +4,7 @@ import { fill, line, oval, stroke, tau } from './ink.js'
 
 // 沿钓位右侧两级石阶小跑过来。用脚下走过的距离定步幅，坐稳才探头嗅竹篓。
 export function drawBasketCat(c, { cat, age, catch: bite }, ink, rim, dark) {
-  const distance = cat.walk * cat.distance
+  const { distance } = cat
   const move = ease(distance / 6)
   const step = Math.sin(distance * tau / 13) * move
   const sniff = (1 - move) * (1 - bite) * Math.max(0, Math.sin(age * 1.6)) ** 3
@@ -12,7 +12,7 @@ export function drawBasketCat(c, { cat, age, catch: bite }, ink, rim, dark) {
   const y = -6 + Math.abs(step) * .9
   c.save()
   c.globalAlpha *= cat.alpha
-  c.translate(34 + distance, -3 - 3 * ease((distance - 10) / 5))
+  c.translate(cat.x, cat.y)
   if (cat.leaving) c.scale((move > .5 ? -1 : 1) * Math.max(.55, Math.abs(1 - 2 * move)), 1)
   oval(c, 1, 0, 8, 1.4, '#28243173')
   for (const side of [-1, 1]) {

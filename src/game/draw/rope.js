@@ -9,6 +9,11 @@ const LINKS = 14
 const CUT = 6
 export { HANDLE_TIE }
 
+// 拍线前取将要断开的绳结，断线瞬间它就是回弹的线头。
+export function ropeCutPoint(S) {
+  return ropePoints(S)[CUT]
+}
+
 // 背景动物、绳结和竹知了沿用同一个放飞位置。
 export function flightPosition(S) {
   const { cx, cy, orbitX, orbitY, h } = S.layout

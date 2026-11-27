@@ -1,42 +1,51 @@
 import { chairVisit } from '../environment/rockingChair.js'
 import { ease } from '../environment/time.js'
 import { mixColor } from './color.js'
-import { line, oval, stroke } from './ink.js'
+import { lerp, line, oval, stroke } from './ink.js'
 
-function toy(c, x, y, swing, ink, worn) {
+function toy(c, x, y, swing, ink, worn, facing = 1) {
   c.save()
   c.translate(x, y)
   c.rotate(swing)
   line(c, worn ? '#97503e' : '#d02f20', 1.6, 0, 0, 0, 12)
-  oval(c, -2, 11, 5.6, 2.1, '#d9efdc', .53, ink)
+  oval(c, -2 * facing, 11, 5.6, 2.1, '#d9efdc', .53 * facing, ink)
   oval(c, 0, 15, 6, 3.8, worn ? '#b98944' : '#ffb433', 0, ink)
-  line(c, '#ae3123', 1.8, -4, 14, -4, 17, -8, 19)
-  oval(c, 3, 14, 1, 1.2, ink)
+  line(c, '#ae3123', 1.8, -4 * facing, 14, -4 * facing, 17, -8 * facing, 19)
+  oval(c, 3 * facing, 14, 1, 1.2, ink)
   c.restore()
+}
+
+export function listenerProgress(visit) {
+  if (!visit?.child) return 0
+  const p = visit.progress
+  return ease((p - .31) / .19) * ease((.83 - p) / .15)
 }
 
 // 红衣孩子先站住，才把手里的小竹竿举起来。老人抬头时，玩具刚好荡到眼前。
 function listener(c, visit, t, ink) {
-  const p = visit.progress
-  const here = ease((p - .31) / .19) * ease((.83 - p) / .15)
+  const here = listenerProgress(visit)
   if (!here) return
+  const p = visit.progress
   const lift = ease((p - .45) / .09) * ease((.73 - p) / .1)
+  const facing = 1 - 2 * ease((p - .69) / .03)
   c.save()
   c.globalAlpha *= ease(here * 2.5)
   c.translate(39 + (1 - here) * 49, -1)
+  oval(c, 0, 1, 9, 1.5, '#231c2e6b')
   const step = Math.sin(here * Math.PI * 4) * 5
   for (const d of [-1, 1]) line(c, ink, 4, 0, -14, (3 + step) * d, -2)
-  oval(c, 0, -18, 7, 9, '#cc4528', -.15, ink)
-  oval(c, -2, -30, 7.4, 7.4, '#ffc38a', 0, ink)
-  oval(c, -1, -33, 8, 5, ink, .29)
-  oval(c, 5, -37, 3.8, 3.8, ink)
-  oval(c, -6, -29, 1.2, 1.3, ink)
+  oval(c, 0, -18, 7, 9, '#cc4528', -.15 * facing, ink)
+  oval(c, -2 * facing, -30, 7.4, 7.4, '#ffc38a', 0, ink)
+  oval(c, -facing, -34, 8, 5, ink, .29 * facing)
+  oval(c, 5 * facing, -37, 3.8, 3.8, ink)
+  oval(c, -5.8 * facing, -28.4, 1.3, 1.5 * Math.abs(facing), ink)
+  // 转身时先将竹竿放低，竹知了从身前绕过，留出脸的位置。
   const wrist = -17 - lift * 6
-  const top = wrist - 16 - lift * 17
-  line(c, '#ffb87d', 4, 0, -20, -9, wrist)
-  line(c, '#713620', 2.6, -9, wrist, -18, top)
-  line(c, '#ffd66a', 1.2, -10, wrist, -19, top)
-  toy(c, -18, top, .8 * Math.sin(t * 4) * lift, ink, false)
+  const top = lerp(-23, wrist - 16 - lift * 17, facing ** 2)
+  line(c, '#ffb87d', 4, 0, -20, -9 * facing, wrist)
+  line(c, '#713620', 2.6, -9 * facing, wrist, -18 * facing, top)
+  line(c, '#ffd66a', 1.2, -10 * facing, wrist, -19 * facing, top)
+  toy(c, -18 * facing, top, .8 * Math.sin(t * 4) * lift, ink, false, -facing)
   c.restore()
 }
 
@@ -79,7 +88,7 @@ function sitter(c, visit, t, ink) {
 
 export function drawRockingChair(c, scene, t, breeze, snow) {
   if (!scene.titleScreen || scene.worldDay == null) return
-  const visit = chairVisit(scene)
+  const { chairVisit: visit = chairVisit(scene) } = scene
   const { darkness: dark, fog = 0 } = scene
   const ink = mixColor('#292535', '#0a1325', dark)
   const wood = mixColor('#763a20', '#291d25', dark)
@@ -95,8 +104,10 @@ export function drawRockingChair(c, scene, t, breeze, snow) {
   c.rect(-43, -80, 158, 90)
   c.clip()
   // 石板压住墙脚的草丛，让摇椅和孩子共用同一条落脚线。
-  line(c, mixColor('#837965', '#243645', dark), 8, -36, 4, 54, 4)
-  line(c, mixColor('#ead7ac', '#60768a', dark), 5, -34, .5, 52, .5)
+  const edge = mixColor('#837965', '#243645', dark)
+  line(c, edge, 8, -36, 4, 98, 4)
+  line(c, mixColor('#ead7ac', '#60768a', dark), 5, -34, .5, 96, .5)
+  for (let joint = 25; joint < 96; joint += 24) line(c, edge, 1, joint, -1, joint, 3)
   oval(c, 0, 0, 29, 3.2, '#231c2e6b')
   c.save()
   c.rotate(sway)
@@ -118,6 +129,6 @@ export function drawRockingChair(c, scene, t, breeze, snow) {
     line(c, '#ebf8ff', 3, -4, -24, 14, -24)
   }
   c.restore()
-  if (visit?.child) listener(c, visit, t, ink)
+  listener(c, visit, t, ink)
   c.restore()
 }

@@ -9,14 +9,20 @@ import { fill, lerp, line, oval, stroke, tau } from './ink.js'
 import { peachPosition, villageScale } from './village.js'
 import { drawBasketCat } from './basketCat.js'
 
+// 桃树旁的石径接着两级石阶。孩子比大人靠右，按各自走到的位置抬脚。
+const childOffset = 35
+const pathLength = (scene, x, size) => Math.min(145, (peachPosition(scene).x - x) / size + 31)
+const stairRise = x => 3 * (ease((x - 29) / 5) + ease((x - 44) / 5))
+
 // 每次出门都有一条完整的时间线。以足底为原点，坐下、起身只移动髋部以上。
 export function prepareFisher(scene) {
   const visit = fishingAt(scene)
   if (!visit) return null
   const { x, seated, walk, cast } = visit
   const size = villageScale(scene)
-  const distance = Math.min(145, (peachPosition(scene).x - x) / size + 31)
+  const distance = pathLength(scene, x, size)
   const offset = distance * walk
+  const rise = stairRise(offset)
   const gait = Math.sin(tau * offset / 39) * ease(offset / 12)
   const lift = cast * (.47 * visit.lift + .53 * visit.catch)
   const hip = -24 + 10 * seated + 1.6 * Math.abs(gait)
@@ -27,9 +33,14 @@ export function prepareFisher(scene) {
   // 走路时把竿收短，放线后竿尖随着手腕转动，漂的位置始终从竿尖推算。
   const length = 37 + 35 * seated
   const cat = basketVisitor(scene, visit)
-  if (cat) cat.distance = Math.max(32, Math.min(72, distance - 35))
+  if (cat) {
+    cat.distance = cat.walk * Math.max(32, Math.min(72, distance - 35))
+    cat.x = 34 + cat.distance
+    cat.y = rise - stairRise(offset + cat.x)
+  }
   return {
-    ...visit, cat, x: x + offset * size, y: scene.shore - (9 + 7 * ease(offset / 64)) * size,
+    ...visit, cat, x: x + offset * size, y: scene.shore - (9 + rise) * size,
+    childY: rise - stairRise(offset + childOffset),
     size, gait, hip, lift, gripX, gripY, facing,
     tipX: gripX - length * Math.cos(angle) * facing, tipY: gripY - length * Math.sin(angle),
   }
@@ -37,16 +48,18 @@ export function prepareFisher(scene) {
 
 function drawStone(c, scene) {
   const size = villageScale(scene)
+  const x = fishingSpot(scene)
+  const end = pathLength(scene, x, size) + childOffset + 8
   const { darkness: dark, snowCover = 0 } = scene
   const edge = mixColor('#645e55', '#1c3042', dark)
   const stoneTop = mixColor('#d2c6ab', '#586771', dark)
   const rim = mixColor('#ffedc5', '#9da3a3', dark)
   c.save()
-  c.translate(fishingSpot(scene), scene.shore - 9 * size)
+  c.translate(x, scene.shore - 9 * size)
   c.scale(size, size)
   for (let i = 2; i >= 0; i--) {
     const left = i ? 16 + i * 15 : -32
-    const right = i ? left + 24 : 42
+    const right = i === 2 ? end : i ? 55 : 42
     const top = -3 * i
     c.fillStyle = edge
     c.fillRect(left, top, right - left, 9 - top)
@@ -57,6 +70,10 @@ function drawStone(c, scene) {
       line(c, '#e2f3fb', 3, left, top - 1, right, top - 1)
     }
   }
+  // 石板下的岸砖错缝铺到树后，盖住原先垂在墙边的花草。
+  c.fillStyle = mixColor('#b5ab93', '#394856', dark)
+  for (let brick = 55; brick < end - 1; brick += 24) c.fillRect(brick, 1, Math.min(23, end - 1 - brick), 6)
+  for (let joint = 70; joint < end - 5; joint += 24) line(c, edge, 1, joint, -5, joint, 0)
   line(c, edge, 1, 14, 1, 11, 3, 12, 7)
   oval(c, -27, 5, 4, 2, '#354d37aa')
   oval(c, -22, 6, 2.4, 1.4, '#677441bb')
@@ -115,22 +132,28 @@ function pinchBrim(c, x, y, amount, ink, skin) {
 function child(c, pose, t, ink, skin, { lap = 0, pinch = 0, raise = 0 }) {
   const { seated, gait } = pose
   const hip = -15 + 8 * seated + Math.abs(gait)
+  // 收竿后再回望一眼。只转五官和手里的竹竿，转到正面时身体仍有厚度。
+  const facing = pose.leaving ? 1 - 2 * ease((pose.walk - .02) / .08) : 1
+  const gaze = lerp(facing, -1, raise)
   c.save()
-  c.translate(35, -3)
+  c.translate(childOffset, pose.childY)
+  oval(c, 0, 0, 8, 1.5, '#16263469')
   for (const d of [-1, 1]) line(c, ink, 4, 0, hip, -6 * seated + d * gait * 5, -2)
-  oval(c, 0, hip - 4, 6, 8, '#df502a', .1, ink)
-  oval(c, -2, hip - 15, 6, 6.5, skin, 0, ink)
-  oval(c, -1, hip - 18, 6.6, 5, ink, .3)
-  oval(c, -6 + 11 * raise, hip - 15, 1, 1, ink)
-  const knee = -8 + 9 * lap
-  line(c, skin, 3, 0, hip - 7, knee, hip - 5 + lap)
+  oval(c, 0, hip - 4, 6, 8, '#df502a', .1 * facing, ink)
+  oval(c, -2 * gaze, hip - 15, 6, 6.5, skin, 0, ink)
+  oval(c, -gaze, hip - 19, 6.6, 5, ink, .3 * gaze)
+  oval(c, -5.5 * gaze, hip - 13.6, 1.2, 1.3 * Math.abs(gaze), ink)
+  const knee = -8 * facing + 9 * lap
+  const wrist = hip - 5 + lap + 3 * (1 - facing ** 2)
+  const tip = -6 - 5 * facing ** 2
+  line(c, skin, 3, 0, hip - 7, knee, wrist)
   c.save()
-  c.translate(knee, hip - 5 + lap)
+  c.translate(knee, wrist)
   c.rotate(lerp(.5 * seated * Math.sin(t * 4), -.8, lap))
-  line(c, '#6a3722', 1.8, 0, 0, -8, -11)
-  line(c, ink, .7, -8, -11, -11, -2)
-  oval(c, -11, -1, 2.6, 3.6, '#ffb326', .4, ink)
-  oval(c, -14, -3, 3, 1.3, '#d5f5e9', .45)
+  line(c, '#6a3722', 1.8, 0, 0, -8 * facing, tip)
+  line(c, ink, .7, -8 * facing, tip, -11 * facing, -2)
+  oval(c, -11 * facing, -1, 2.6, 3.6, '#ffb326', .4 * facing, ink)
+  oval(c, -14 * facing, -3, 3, 1.3, '#d5f5e9', .45 * facing)
   c.restore()
   if (lap) {
     c.globalAlpha *= lap

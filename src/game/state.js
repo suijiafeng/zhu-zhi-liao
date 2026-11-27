@@ -64,6 +64,7 @@ function baseRoundFields(mode, mod, layout, previousScene) {
     inZoneFrames: 0,
     fever: 0,
     event: null,
+    catStrike: null,
     eventCooldown: m.eventCooldownStart ?? (mode === 'endless' ? 360 : 420),
     stats: {
       naps: 0,
