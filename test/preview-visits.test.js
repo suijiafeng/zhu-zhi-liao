@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { previewFor } from '../src/game/environment/preview.js'
+import { previewCount, previewFor } from '../src/game/environment/preview.js'
 import { homeEnvironment } from '../src/game/environment/home.js'
 import { fishingAt } from '../src/game/environment/fishing.js'
 import { chairVisit } from '../src/game/environment/rockingChair.js'
+import { previewSeconds, previewYear } from '../src/game/environment/seasons.js'
 
 test('一轮里的普通来客只来一次，浅滩和龟背也算出场', () => {
   for (let seed = 0; seed < 16; seed++) {
@@ -19,7 +20,44 @@ test('一轮里的普通来客只来一次，浅滩和龟背也算出场', () =>
   }
 })
 
-test('鸭群只为成长和让船再过河，普通年份渡船只选一班', () => {
+test('相邻两轮错开来客和岸上的人，只让换位的鸭群和白额等鱼的两幕接着演', () => {
+  for (let seed = 0; seed < 16; seed++) {
+    let last = new Set()
+    for (let year = 0; year <= 120; year++) {
+      const { visits, shallows, crossings, fishing, rest } = previewFor(seed, year)
+      const cast = new Set(visits.map(v => v.life))
+      if (shallows.length) cast.add('egret')
+      if (cast.has('turtle')) cast.add('sparrow')
+      assert.ok(cast.size >= 3, [seed, year, ...cast].join('/'))
+      if (crossings.length) cast.add('ferry')
+      if (rest || fishing.some(Boolean)) cast.add('angler')
+      const repeated = [...cast].filter(life => last.has(life))
+      const expected = []
+      if ([3, 4].includes(year % 6)) expected.push('ducks')
+      if (year % 16 === 14) expected.push('koi')
+      assert.deepEqual(repeated.sort(), expected, [seed, year].join('/'))
+      last = cast
+    }
+  }
+})
+
+test('任意年份可直接打开，跨过组合表末尾也能接回相同的来客和动作', () => {
+  for (const year of [1, 14, 60, previewCount, 1000000]) {
+    const seed = 13
+    const { start, end, life } = previewFor(seed, year).visits[0]
+    const t = year * previewYear + ((start + end) / 2 - 4) * previewSeconds / 24
+    const original = homeEnvironment(t, seed)
+    assert.equal(original.life, life)
+    assert.ok(Math.abs(original.lifeProgress - .5) < 1e-6)
+    homeEnvironment(t + previewYear, seed)
+    homeEnvironment(0, 8)
+    const previous = homeEnvironment(t - previewYear, seed)
+    assert.deepEqual(homeEnvironment(t, seed), original)
+    assert.notEqual(previous.plantSeed, original.plantSeed)
+  }
+})
+
+test('鸭群只为成长和让船再过河，渡船隔年出现', () => {
   for (let seed = 0; seed < 16; seed++) {
     for (let year = 0; year < 60; year++) {
       const { visits, crossings } = previewFor(seed, year)
@@ -32,9 +70,11 @@ test('鸭群只为成长和让船再过河，普通年份渡船只选一班', ()
         case 2: assert.deepEqual(seasons, [1]); break
         case 3: assert.deepEqual(seasons, [0, 1]); break
         case 4: assert.deepEqual(seasons, ferry ? [0, 1] : [0]); break
-        default: assert.equal(seasons.length, 1)
+        default: assert.deepEqual(seasons, [])
       }
-      if (year !== 0 && (year < 16 || year > 20) && year !== 4) assert.equal(crossings.length, 1)
+      if (year % 2) assert.equal(crossings.length, 0)
+      else if ([0, 4, 20].includes(year)) assert.ok(crossings.length >= 1)
+      else assert.equal(crossings.length, 1)
     }
   }
 })

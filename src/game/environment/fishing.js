@@ -34,16 +34,23 @@ function tripSeed(family, worldSeed, yearIndex, season, dayIndex) {
   return seed
 }
 
-// 快览优先留下能与渡船相遇的钓期。赶不上船时只挑一季独钓，另选一次柳下小憩。
+// 同一个人垂钓和坐摇椅共用出门的年份。平日和渡船错开，首年和两次招手前后留空。
+function outingYear(yearIndex, year) {
+  if (!yearIndex || year === 4 || year === 20) return true
+  if (year <= 5) return year === 2
+  return year % 2 === 1 && year !== 21
+}
+
 export function previewOutings(worldSeed, yearIndex, windows, crossings) {
   const family = riverFamily(yearIndex)
+  if (!family || !outingYear(yearIndex, family.year)) return { fishing: windows.map(() => null) }
   const trips = seasonOrder.filter((season, i) =>
     windows[i] && tripSeed(family, worldSeed, yearIndex, season) != null)
   const visits = crossings.map(({ start }) => seasonOrder[Math.floor(start / 24)])
     .filter(season => trips.includes(season))
   if (!visits.length && trips.length) visits.push(trips[seedFor(worldSeed, yearIndex) % trips.length])
-  const rest = ['summer', 'autumn', 'spring'].find(season =>
-    !trips.includes(season) && (season !== 'spring' || windows[0].dry))
+  const rest = family.elder || family.year >= 49 ? ['summer', 'autumn', 'spring'].find(season =>
+    !trips.includes(season) && (season !== 'spring' || windows[0].dry)) : null
   // 摇椅还要用原来的干湿时段决定老人几点出门。
   const fishing = windows.map((window, i) =>
     visits.includes(seasonOrder[i]) || rest === seasonOrder[i] ? window : null)
