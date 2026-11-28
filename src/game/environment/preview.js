@@ -1,7 +1,7 @@
 import { seedFor } from './random.js'
 import { previewClock, previewYear } from './seasons.js'
 import { previewGuests } from './previewGuests.js'
-import { previewOutings, riverFamily } from './fishing.js'
+import { ferryYear, previewOutings, riverFamily } from './fishing.js'
 import { isSevereWeather } from './weather.js'
 import { duckPassage } from './boatPass.js'
 
@@ -80,18 +80,6 @@ export function plantSeedFor(seed, round) {
   return code ? seedFor(1734, code) : 1734
 }
 
-// 每代第一年看栗顶从落队到领游，第三年看黄绒带幼鸭，第四年看换位。
-// 第五年春天栗顶回头等妈妈，有夏渡时再让船夫等一回。第二、六年留给别的来客。
-function duckSeasons(round, summerFerry) {
-  switch (round % 6) {
-    case 0: return ['spring', 'summer', 'autumn']
-    case 2: return ['summer']
-    case 3: return ['spring', 'summer']
-    case 4: return summerFerry ? ['spring', 'summer'] : ['spring']
-    default: return []
-  }
-}
-
 export function previewFor(seed, round) {
   const code = previewCode(seed, round)
   const weather = select(code)
@@ -100,10 +88,9 @@ export function previewFor(seed, round) {
     water: [calm, rough],
   } = weather
   const previous = select(previewCode(seed, round - 1))
-  const next = select(previewCode(seed, round + 1))
   const previousMoon = !seed && !round ? winterNight : previous.winterNight
-  const guests = previewGuests(seed, round, previous, weather, next)
-  const { egretShower, drySummer, dryAutumn, shallows, noon } = guests
+  const guests = previewGuests(seed, round, year => select(previewCode(seed, year)))
+  const { egretShower, drySummer, dryAutumn, shallows, ducks, noon } = guests
   const fronts = [
     [0, 'fog'], [1.8, morning[0]], [3.6, morning[1]], [8, spring[0]], [12, 'clear'], [18, springNight[0]], [22, 'clear'],
     [24, egretShower ? 'rain' : 'clear'], [27, 'clear'], [33, 'cloudy'], [35, summer[0]], [37.5, summer[1]], [40, summer[2]], [43, summerNight[0]],
@@ -116,18 +103,17 @@ export function previewFor(seed, round) {
   const snowy = winter[0] === 'snow'
   const plantSeed = plantSeedFor(seed, round)
   const family = riverFamily(round)
-  // 隔年行船。钓位空着的四年里有两次无声的春渡，直到提着旧竹篓的孩子回来。
+  // 钓位空着的四年里保留一次无声春渡。夏日收桨只排在鸭群下水的年份。
   const springPass = { start: 11.25, end: 16.55 }
   const summerPass = duckPassage(25, 32.5)
   const autumnPass = { start: 58.3, end: 63.7 }
-  const sailing = round % 2 === 0
-  const summerFerry = sailing && family && noon !== 'egret' && plantSeed % 2 === 0
+  const sailing = ferryYear(seed, round)
+  const summerFerry = sailing && family && ducks.length > 0 && noon !== 'egret' && plantSeed % 2 === 0
   const crossings = []
   if (sailing && (!round || !family || family.year === 4 || family.year === 20)) crossings.push(springPass)
   if (summerFerry) crossings.push(summerPass)
   if (family?.year === 4) crossings.push(autumnPass)
   if (sailing && !crossings.length) crossings.push(plantSeed % 4 < 2 ? springPass : autumnPass)
-  const ducks = duckSeasons(round, summerFerry)
   const [from, to, summerScene] = summer[3]
   const scenes = [
     [3, 5.8, { ...morning[2], life: guests.early }],
@@ -135,7 +121,7 @@ export function previewFor(seed, round) {
     [11.2, 14, { ...spring[1], life: guests.afternoon }],
     [14, 17.6, { ...spring[2], life: guests.dusk }],
     [18, 20.5, { skyEvent: springNight[2] }],
-    [25, summerPass.duckEnd, { waterside: 'lotusDrops', life: ducks.includes('summer') && 'ducks' }],
+    [25, summerPass.duckEnd, { waterside: 'lotusDrops', life: (summerFerry || ducks.includes('summer')) && 'ducks' }],
     [summerPass.duckEnd, 33, { skyEvent: 'heatHaze', life: noon, egretShower }],
     [from, to, { ...summerScene, life: guests.frog && summer[0] === 'rain' && 'frog' }],
     summer[2] === 'rain' ? [40, 43, { waterside: 'lotusDrops', life: guests.frog && 'frog' }]
@@ -143,9 +129,9 @@ export function previewFor(seed, round) {
     [43, 46, { skyEvent: summerNight[2] }],
     [48, 49.7, { skyEvent: 'steamFog' }],
     [49.7, 55.6, { life: ducks.includes('autumn') && 'ducks' }],
-    [55.6, 59.7, { waterside: 'reedTufts', life: guests.geese && 'geese', changeLead: autumn === 'wind' }],
+    [55.6, 59.7, { waterside: 'reedTufts', life: guests.autumn, changeLead: guests.autumn === 'geese' && autumn === 'wind' }],
     [60.3, 63.5, { skyEvent: 'fieryClouds' }],
-    [74, 76.5, { waterside: snowy ? 'sunlitSnow' : null, life: guests.sparrow && 'sparrow' }],
+    [74, guests.winter === 'magpie' ? 77 : 76.5, { waterside: snowy ? 'sunlitSnow' : null, life: guests.winter }],
     [77, 79, { waterside: snowy ? 'icicles' : 'shoreIce' }],
     [80, 86, { waterside: winter[3] }],
     [89, 93.5, { waterside: 'shoreIce' }],

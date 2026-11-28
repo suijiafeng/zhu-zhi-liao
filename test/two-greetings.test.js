@@ -74,10 +74,10 @@ test('逐日春渡在两代钓客身旁经过，从捏帽檐时重开仍接得�
   }
 })
 
-test('钓位空了四年，两次春渡都无人答礼，换过船夫也只招一回手', () => {
+test('钓位空了四年，第一趟春渡无人答礼，换过船夫也只招一回手', () => {
   for (let year = 16; year < 20; year++) {
     const frames = crossing(homeEnvironment, year * 300 + 22, year * 300 + 40)
-    assert.equal(frames.length > 0, year % 2 === 0)
+    assert.equal(frames.length > 0, year === 16)
     assert.equal(frame(homeEnvironment(year * 300 + 30)).fishing, null)
     assert.ok(frames.every(b => !b.fishing && !b.reply && !b.greeting))
   }

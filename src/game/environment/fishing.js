@@ -34,16 +34,31 @@ function tripSeed(family, worldSeed, yearIndex, season, dayIndex) {
   return seed
 }
 
-// 同一个人垂钓和坐摇椅共用出门的年份。平日和渡船错开，首年和两次招手前后留空。
-function outingYear(yearIndex, year) {
-  if (!yearIndex || year === 4 || year === 20) return true
-  if (year <= 5) return year === 2
-  return year % 2 === 1 && year !== 21
+// 先保留两次招手、空岸和摇椅交接。其余每隔三到五年一次，给下一次相遇留足三年。
+function scheduled(seed, yearIndex, anchors) {
+  const year = yearIndex % 60
+  if (anchors.includes(year)) return true
+  let from = anchors.findLast(y => y < year)
+  const until = anchors.find(y => y > year)
+  if (from == null || until == null) return false
+  while (until - from >= 6) {
+    const options = Math.min(3, until - from - 5)
+    from += 3 + seedFor(seed, yearIndex - year + from) % options
+    if (from === year) return true
+  }
+  return false
+}
+
+export function ferryYear(seed, yearIndex) {
+  return scheduled(seed ^ 0x6f34, yearIndex, [0, 4, 16, 20, 60])
 }
 
 export function previewOutings(worldSeed, yearIndex, windows, crossings) {
   const family = riverFamily(yearIndex)
-  if (!family || !outingYear(yearIndex, family.year)) return { fishing: windows.map(() => null) }
+  // 新一代的第一年紧接上代最后一次柳下小憩，等孩子随行时再见。
+  if (!family || (yearIndex && !scheduled(worldSeed, yearIndex, [4, 14, 20, 49, 59]))) {
+    return { fishing: windows.map(() => null) }
+  }
   const trips = seasonOrder.filter((season, i) =>
     windows[i] && tripSeed(family, worldSeed, yearIndex, season) != null)
   const visits = crossings.map(({ start }) => seasonOrder[Math.floor(start / 24)])

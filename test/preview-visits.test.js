@@ -13,6 +13,10 @@ test('一轮里的普通来客只来一次，浅滩和龟背也算出场', () =>
       const guests = visits.map(v => v.life).filter(life => life !== 'ducks')
       if (guests.includes('turtle')) guests.push('sparrow')
       assert.ok(shallows.length <= 1)
+      for (const hunt of shallows) {
+        assert.ok(!visits.some(v => ['kingfisher', 'otter'].includes(v.life) &&
+          v.start < hunt.end && hunt.start < v.end))
+      }
       if (shallows.length && !highlights.some(([, , d]) => d.egretShower)) guests.push('egret')
       assert.equal(new Set(guests).size, guests.length, [seed, year, ...guests].join('/'))
       assert.ok(visits.every((v, i) => i === 0 || v.start >= visits[i - 1].end))
@@ -20,9 +24,9 @@ test('一轮里的普通来客只来一次，浅滩和龟背也算出场', () =>
   }
 })
 
-test('相邻两轮错开来客和岸上的人，只让换位的鸭群和白额等鱼的两幕接着演', () => {
+test('连续三轮避开普通来客和岸上的人，只延续鸭群成长和白额等鱼', () => {
   for (let seed = 0; seed < 16; seed++) {
-    let last = new Set()
+    let last = new Set(), older = new Set()
     for (let year = 0; year <= 120; year++) {
       const { visits, shallows, crossings, fishing, rest } = previewFor(seed, year)
       const cast = new Set(visits.map(v => v.life))
@@ -36,8 +40,22 @@ test('相邻两轮错开来客和岸上的人，只让换位的鸭群和白额�
       if ([3, 4].includes(year % 6)) expected.push('ducks')
       if (year % 16 === 14) expected.push('koi')
       assert.deepEqual(repeated.sort(), expected, [seed, year].join('/'))
+      if (year >= 2) {
+        const again = [...cast].filter(life => older.has(life))
+        assert.deepEqual(again, year % 2 ? [] : ['ducks'], [seed, year].join('/'))
+      }
+      older = last
       last = cast
     }
+  }
+})
+
+test('连续三轮都有新面孔，同一组来客不会每三年照搬一次', () => {
+  const years = Array.from({ length: 48 }, (_, i) => previewFor(0, i).visits.map(v => v.life))
+  for (const life of ['kingfisher', 'magpie', 'otter']) {
+    const visits = years.flatMap((group, i) => group.includes(life) ? [i] : [])
+    const gaps = visits.slice(1).map((year, i) => year - visits[i])
+    assert.ok(new Set(gaps).size > 1 && gaps.every(gap => gap >= 3))
   }
 })
 
@@ -57,9 +75,10 @@ test('任意年份可直接打开，跨过组合表末尾也能接回相同的�
   }
 })
 
-test('鸭群只为成长和让船再过河，渡船隔年出现', () => {
+test('鸭群只为成长和让船再过河，渡船每隔三至五年出现', () => {
   for (let seed = 0; seed < 16; seed++) {
-    for (let year = 0; year < 60; year++) {
+    let previous
+    for (let year = 0; year <= 60; year++) {
       const { visits, crossings } = previewFor(seed, year)
       const ducks = visits.filter(v => v.life === 'ducks')
       const ferry = crossings.find(c => c.duckEnd != null)
@@ -72,9 +91,11 @@ test('鸭群只为成长和让船再过河，渡船隔年出现', () => {
         case 4: assert.deepEqual(seasons, ferry ? [0, 1] : [0]); break
         default: assert.deepEqual(seasons, [])
       }
-      if (year % 2) assert.equal(crossings.length, 0)
-      else if ([0, 4, 20].includes(year)) assert.ok(crossings.length >= 1)
-      else assert.equal(crossings.length, 1)
+      if ([0, 4, 16, 20, 60].includes(year)) assert.ok(crossings.length >= 1)
+      if (!crossings.length) continue
+      if (previous != null) assert.ok(year - previous >= 3 && year - previous <= 5)
+      if (![0, 4, 20].includes(year)) assert.equal(crossings.length, 1)
+      previous = year
     }
   }
 })

@@ -122,7 +122,9 @@ flowchart TD
 
 来客动作按 `lifeProgress` 安排先后，`lifeAge` 和 `lifeDuration` 分别给出已经过的时间和总时长。快览按秒计，逐日观景按太阳时计。码头猫、燕巢和右岸钓客单独绘制，可以和来客同框。
 
-[快览来客](../src/game/environment/previewGuests.js)只比较当年和前后两年的出场条件。幼鹭接水、晴夏小龟驮麻雀等片段优先，条件相同就隔年轮换。浅滩里的白鹭和龟背上的麻雀都计入名单。渡船隔年经过，垂钓和坐摇椅共用出门的年份。直接跳到任意年份也能算出同一份[来客与渡船安排](../test/preview-visits.test.js)。
+[快览来客](../src/game/environment/previewGuests.js)按白额猫的 16 年排期，先给锦鲤和幼鹭留位，再从两端向中间逐轮分配。普通来客在连续三轮中只来一次，浅滩白鹭和龟背麻雀也算入名单。相隔三至五轮时，优先选更久没来的角色，尽量拆开上次同来的组合。
+
+每代的头两年单独排好，上一代收尾时预留这两年的来客。缓存只存当前这一代，直接跳到任意年份也能还原同一份[来客与渡船安排](../test/preview-visits.test.js)。[渡船和钓客](../src/game/environment/fishing.js)按右岸一家的 60 年安排，保留第五年和第二十一年的招手，其他出场之间至少空出两轮。垂钓和坐摇椅算同一个人。
 
 鸭群成长和白额等锦鲤可以跨年呼应，码头猫和燕巢随年历延续。景物单独计时，相邻两幕的[水面花瓣](../test/preview-petals.test.js)会连续漂流。首页为题字留白，冬季的两段落雪由[左岸柳树](../src/game/draw/willow.js)呈现。逐日观景仍可看见近景竹枝。
 
@@ -134,7 +136,7 @@ flowchart TD
 
 ![夏日闲甩，竹蝉划过河面，左下方的猫坐在码头上，右岸荷花与远处石桥映入水中](screenshots/leisure.jpg)
 
-- **增加一种鸟**　在[出场条件](../src/game/environment/wildlife.js)中填入唯一的 `id`、名称、相对权重 `weight` 和 `when(scene)`。白天活动的鸟可加 `visibility: sunlit`，让它在日落时淡出。在[鸟类绘制](../src/game/draw/wildlife/birds.js)里画形体和动作，再到[动物绘制表](../src/game/draw/wildlife.js)登记。选 `water` 画在码头后，选 `near` 画在码头前。逐日观景和对局自动使用新规则。如果希望快览也固定出现，在 [highlights](../src/game/environment/preview.js) 里指定时段。
+- **增加一种鸟**　在[出场条件](../src/game/environment/wildlife.js)中填入唯一的 `id`、名称、相对权重 `weight` 和 `when(scene)`。白天活动的鸟可加 `visibility: sunlit`，让它在日落时淡出。在[鸟类绘制](../src/game/draw/wildlife/birds.js)里画形体和动作，再到[动物绘制表](../src/game/draw/wildlife.js)登记。选 `water` 画在码头后，选 `near` 画在码头前。逐日观景和对局自动使用新规则。快览在[来客安排](../src/game/environment/previewGuests.js)里单独指定候选时段。只在快览出现的鸟可以省去逐日与对局的出场条件。
 - **安排远近**　[透视换算](../src/game/draw/perspective.js)以对岸为 0、码头为 1。用 `waterDepth(scene, y)` 把水线换成深度，`depthScale` 控制体型和水花，`airFade` 让远处的颜色随雾气变淡。飞鸟升降时，以正下方的水面定远近。
 - **增加一种植物**　参考[荷塘生长](../src/game/environment/pond.js)与[荷塘绘制](../src/game/draw/pond.js)。用季内进度和稳定的植株种子决定出水、开花、结实和凋零的时机，绘制时再叠加风和水波。
 - **增加独立类别**　在 [detailLayers](../src/game/environment/nature.js) 的依赖项之后插入 `optionalLayer(key, items, quietWeight)`。第三个参数决定留空的相对权重。`pickDetails` 返回逐层选择的结果。在 [year.js](../src/game/environment/year.js) 传递标识并复用 `detailAlpha`，需要跨时段停留时在 [visits.js](../src/game/environment/visits.js) 安排，绘制按遮挡关系接入。
