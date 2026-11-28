@@ -28,7 +28,7 @@ function wristCord(c) {
   oval(c, 314, 1103, 5, 3, '#fff4b2', .4)
 }
 
-export function drawAge(c, { grown, old, bracelet }) {
+function drawAge(c, { grown, old, bracelet }) {
   c.save()
   const opacity = c.globalAlpha
   c.globalCompositeOperation = 'source-atop'
@@ -81,7 +81,7 @@ function atGrip(c) {
   c.rotate(GRIP_ANGLE)
 }
 
-function original(c, image, owner) {
+export function drawGripArt(c, image, owner) {
   c.rotate(-GRIP_ANGLE)
   c.translate(-GRIP.x, -GRIP.y)
   if (owner?.bracelet) {
@@ -107,7 +107,7 @@ function shaft(c, image, width, end) {
   c.rect(-45, -970, 90, 970 + Math.min(-155, end) + 2)
   c.clip()
   c.scale(width, 1)
-  original(c, image)
+  drawGripArt(c, image)
   c.restore()
   // 两人同握时，竿梢仍在原处。把拇指以上的一小段直竹留给孩子。
   if (end <= -155) return
@@ -118,7 +118,7 @@ function shaft(c, image, width, end) {
   c.translate(0, -155)
   c.scale(width, (end + 160) / 40)
   c.translate(0, 196)
-  original(c, image)
+  drawGripArt(c, image)
   c.restore()
 }
 
@@ -132,7 +132,7 @@ function grip(c, image, owner, reach, alpha = 1, joined = 0) {
   c.beginPath()
   c.rect(-850, -205 + 47 * joined, 1200, 1250)
   c.clip()
-  original(c, image, owner)
+  drawGripArt(c, image, owner)
   c.restore()
 }
 

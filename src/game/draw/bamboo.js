@@ -1,9 +1,9 @@
 import { BEAT_TICKS } from '../constants.js'
 import { inZone } from '../physics.js'
 import { rodPose } from '../rod.js'
-import { GRIP, GRIP_ANGLE } from '../grip.js'
+import { openingGrip } from '../environment/inheritance.js'
 import { roundRect } from './paths.js'
-import { drawAge } from './gripPortrait.js'
+import { drawGripArt } from './gripPortrait.js'
 
 const TAU = Math.PI * 2
 const hand = typeof Image === 'function' ? new Image() : null
@@ -12,27 +12,31 @@ if (hand) hand.src = new URL('../../assets/hand.webp', import.meta.url).href
 // 将原画沿竿轴转正一次，掌心在 (104, 952)，竿顶和拇指上方的直段分别距掌心 944、176 像素。
 const palm = { x: 104, y: 952 }
 const tip = 944, handle = 176
-let texture, shade, lastOwner
+const textures = new WeakMap()
 
 function rodTexture(darkness, owner) {
   if (!hand?.complete || !hand.naturalWidth) return null
-  if (texture && shade === darkness && lastOwner === owner) return texture
-  const canvas = texture ?? document.createElement('canvas')
-  canvas.width = 432
-  canvas.height = 1704
+  // 交接时两手各用一张纹理，避免每帧重画掌纹和暗部。
+  const key = owner ?? hand
+  const cached = textures.get(key)
+  if (cached && cached.darkness === darkness) return cached.canvas
+  const canvas = cached?.canvas ?? document.createElement('canvas')
+  canvas.width = owner?.bracelet ? 576 : 432
+  canvas.height = owner?.bracelet ? 1984 : 1704
   const ink = canvas.getContext('2d')
   if (!ink) return null
   ink.translate(palm.x, palm.y)
   ink.scale(-1, 1)
-  ink.rotate(-GRIP_ANGLE)
   if (darkness > 0) ink.filter = `brightness(${1 - .22 * darkness}) saturate(${1 - .16 * darkness})`
-  ink.translate(-GRIP.x, -GRIP.y)
-  ink.drawImage(hand, 0, 0)
-  if (owner) drawAge(ink, owner)
-  texture = canvas
-  lastOwner = owner
-  shade = darkness
-  return texture
+  drawGripArt(ink, hand, owner)
+  textures.set(key, { canvas, darkness })
+  return canvas
+}
+
+function paintedGrip(ctx, image, handleLength) {
+  const base = palm.y - handleLength
+  ctx.drawImage(image, 0, base, image.width, image.height - base,
+    -palm.x, -handleLength, image.width, image.height - base)
 }
 
 function paintedRod(ctx, image, scale, length, flex) {
@@ -44,9 +48,7 @@ function paintedRod(ctx, image, scale, length, flex) {
   const offset = i => flex / scale * (1 - i / parts) ** 2
   ctx.save()
   ctx.scale(scale, scale)
-  const base = palm.y - handle
-  ctx.drawImage(image, 0, base, image.width, image.height - base,
-    -palm.x, -handle, image.width, image.height - base)
+  paintedGrip(ctx, image, handle)
   // 相邻区段沿同一条抛物线相接，多采样几行相同的纹理，防止旋转时出现透明细缝。
   for (let i = 0; i < parts; i++) {
     const x = offset(i)
@@ -161,11 +163,32 @@ function shaft(ctx, end, restEnd, flex) {
 export function drawBamboo(ctx, S) {
   ctx.save()
   const { length, restLength, baseX, baseY, angle, flex, gripScale } = rodPose(S)
-  const image = rodTexture(S.environment.darkness, S.inheritance)
-  const scale = gripScale * (S.inheritance?.size ?? 1)
+  const hold = openingGrip(S.inheritance, S.tick, S.reducedMotion)
+  const owner = hold?.main ?? S.inheritance
+  const image = rodTexture(S.environment.darkness, owner)
+  const scale = gripScale * (owner?.size ?? 1)
+  const reach = gripScale * (hold?.reach ?? 0)
   ctx.translate(baseX, baseY)
   ctx.rotate(angle)
-  if (image) paintedRod(ctx, image, scale, length, flex)
+  if (image) {
+    // 握点沿竹柄滑动，补偿到竿梢的距离，让铜环和棉线始终相接。
+    ctx.save()
+    ctx.translate(0, reach)
+    paintedRod(ctx, image, scale, length + reach, flex)
+    ctx.restore()
+    if (hold?.alpha) {
+      const other = rodTexture(S.environment.darkness, hold.other)
+      const size = gripScale * hold.other.size
+      if (other) {
+        ctx.save()
+        ctx.globalAlpha *= hold.alpha
+        ctx.translate(hold.other.old ? -13 * gripScale : 0, hold.offset * gripScale)
+        ctx.scale(size, size)
+        paintedGrip(ctx, other, 158)
+        ctx.restore()
+      }
+    }
+  }
   ctx.translate(0, -length)
   if (!image) {
     // 原画加载中或画布不可用时保留矢量竿。
@@ -181,7 +204,7 @@ export function drawBamboo(ctx, S) {
   }
   // 杆梢缠线和节拍光圈跟着铜环一起走。
   ctx.translate(flex, -8)
-  const span = image ? length + 3 - handle * scale : length - 11
+  const span = image ? length + reach + 3 - handle * scale : length - 11
   ctx.rotate(Math.atan(2 * flex / span))
   ctx.translate(0, 8)
   if (!image) for (let i = 0; i < 6; i++) {

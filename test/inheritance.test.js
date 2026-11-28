@@ -1,9 +1,34 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { inheritanceAt } from '../src/game/environment/inheritance.js'
+import { inheritanceAt, openingGrip } from '../src/game/environment/inheritance.js'
 import { daysPerYear, seasons } from '../src/game/environment/seasons.js'
 
 const at = year => inheritanceAt(seasons.spring.start - 1 + year * daysPerYear)
+
+test('交接中途开局，小手握稳后长辈才退出，年历原样保留', () => {
+  const pass = d => at(60 + d / daysPerYear)
+  assert.equal(openingGrip(at(3), 0), null)
+  assert.equal(openingGrip(pass(-11), 0), null)
+  const taking = pass(-7)
+  assert.equal(openingGrip(taking, 0).alpha, taking.handover.take)
+  assert.equal(openingGrip(taking, 18).main, taking.handover.child)
+  for (const d of [-2, 0, 2, 6]) {
+    const owner = pass(d)
+    for (const reduce of [false, true]) {
+      const start = openingGrip(owner, 0, reduce)
+      const mid = openingGrip(owner, 39, reduce)
+      const end = openingGrip(owner, 72, reduce)
+      assert.equal(start.main, owner.handover.child)
+      assert.equal(start.alpha, 1 - owner.handover.release)
+      assert.ok(mid.alpha < start.alpha && mid.alpha > 0)
+      assert.equal(end.alpha, 0)
+      assert.equal(Math.abs(end.reach), 0)
+      if (reduce) assert.equal(mid.offset, start.offset)
+      else assert.ok(mid.offset > start.offset)
+    }
+    assert.deepEqual(owner, pass(d))
+  }
+})
 
 test('先让出握位，再一同握稳，跨过春初老人松手，中途回来能接上', () => {
   const pass = d => at(60 + d / daysPerYear).handover
