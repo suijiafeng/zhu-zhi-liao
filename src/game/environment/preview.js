@@ -1,6 +1,6 @@
 import { seedFor } from './random.js'
-import { daysPerYear, previewClock, previewYear, seasons } from './seasons.js'
-import { egretVisit } from './riverLife.js'
+import { previewClock, previewYear } from './seasons.js'
+import { previewGuests } from './previewGuests.js'
 import { previewOutings, riverFamily } from './fishing.js'
 import { isSevereWeather } from './weather.js'
 import { duckPassage } from './boatPass.js'
@@ -17,15 +17,15 @@ const distantStorm = [33, 34.5, { skyEvent: 'distantStorm' }]
 // 每组只放能前后衔接的片段。夜空与当晚的云量、月相一起选，避免朔夜出现月晕。
 const variants = {
   morning: [
-    ['rain', 'clear', { skyEvent: 'rainbow', waterside: 'eaveDrips', life: 'butterfly' }],
-    ['fog', 'clear', { skyEvent: 'goldenMist', life: 'egret' }],
-    ['rain', 'cloudy', { skyEvent: 'cloudRays', waterside: 'eaveDrips', life: 'swallow' }],
-    ['cloudy', 'clear', { skyEvent: 'sunbeams', life: 'butterfly' }],
+    ['rain', 'clear', { skyEvent: 'rainbow', waterside: 'eaveDrips' }],
+    ['fog', 'clear', { skyEvent: 'goldenMist' }],
+    ['rain', 'cloudy', { skyEvent: 'cloudRays', waterside: 'eaveDrips' }],
+    ['cloudy', 'clear', { skyEvent: 'sunbeams' }],
   ],
   spring: [
-    ['rain', { waterside: 'petalEddy', life: 'swallow' }, { waterside: 'eaveDrips', life: 'koi' }],
-    ['cloudy', { waterside: 'willowFluff', life: 'butterfly' }, { skyEvent: 'fieryClouds' }],
-    ['clear', { waterside: 'willowFluff', life: 'sparrow' }, { life: 'koi' }],
+    ['rain', { waterside: 'petalEddy' }, { waterside: 'eaveDrips' }],
+    ['cloudy', { waterside: 'willowFluff' }, { skyEvent: 'fieryClouds' }],
+    ['clear', { waterside: 'willowFluff' }, {}],
   ],
   springNight: [
     ['cloudy', 'waningGibbous', 'moonHalo'],
@@ -33,10 +33,10 @@ const variants = {
     ['cloudy', 'full', 'moonHalo'],
   ],
   summer: [
-    ['storm', 'thunderstorm', 'rain', 'dragonfly', distantStorm],
-    ['hail', 'storm', 'rain', 'koi', distantStorm],
-    ['rain', 'rain', 'cloudy', 'egret', [34, 37.5, { waterside: 'lotusDrops', life: 'frog' }]],
-    ['cloudy', 'clear', 'clear', 'dragonfly', [36.5, 39.5, { skyEvent: 'fieryClouds' }]],
+    ['storm', 'thunderstorm', 'rain', distantStorm],
+    ['hail', 'storm', 'rain', distantStorm],
+    ['rain', 'rain', 'cloudy', [34, 37.5, { waterside: 'lotusDrops' }]],
+    ['cloudy', 'clear', 'clear', [36.5, 39.5, { skyEvent: 'fieryClouds' }]],
   ],
   summerNight: [
     ['clear', 'new', 'meteorShower'],
@@ -81,49 +81,29 @@ export function plantSeedFor(seed, round) {
 }
 
 // 每代第一年看栗顶从落队到领游，第三年看黄绒带幼鸭，第四年看换位。
-// 其余年份只选一季。第五年春天栗顶要回头等妈妈，有夏渡时再让船夫等一回。
-function duckSeasons(round, summerFerry, plantSeed) {
+// 第五年春天栗顶回头等妈妈，有夏渡时再让船夫等一回。第二、六年留给别的来客。
+function duckSeasons(round, summerFerry) {
   switch (round % 6) {
     case 0: return ['spring', 'summer', 'autumn']
     case 2: return ['summer']
     case 3: return ['spring', 'summer']
     case 4: return summerFerry ? ['spring', 'summer'] : ['spring']
-    default: return [summerFerry ? 'summer' : ['spring', 'summer', 'autumn'][plantSeed % 3]]
+    default: return []
   }
-}
-
-// 先给夏秋的浅滩、龟背和冬日木桩留出来客，再为两个春日片段挑不同的角色。
-function springGuests(morning, afternoon, egretBusy) {
-  const later = afternoon.life === 'sparrow'
-    ? (morning.life === 'swallow' ? 'butterfly' : 'swallow') : afternoon.life
-  const early = [morning.life, 'egret', 'butterfly', 'swallow'].find(life =>
-    life !== later && !(life === 'egret' && egretBusy))
-  return [{ ...morning, life: early }, { ...afternoon, life: later }]
 }
 
 export function previewFor(seed, round) {
   const code = previewCode(seed, round)
+  const weather = select(code)
   const {
     morning, spring, springNight, summer, summerNight, autumn, autumnNight, winter, winterNight,
     water: [calm, rough],
-  } = select(code)
-  const previousMoon = !seed && !round ? winterNight : select((code + previewCount - stride) % previewCount).winterNight
-  // 白鹭带幼鸟的那年，选一个清晨下过雨的夏日。阵雨在鸭群过桥前收住。
-  const egretShower = egretVisit({
-    titleScreen: true, life: 'egret', season: 'summer', yearIndex: round,
-    worldSeed: seed, worldDay: round * daysPerYear + seasons.summer.start - 1,
-  }).child
-  // 白额独守码头前后的两个春天都要等到锦鲤。跳过一次，夏日就让蜻蜓点水。
-  const dusk = [13, 14].includes(round % 16) ? { ...spring[2], life: 'koi' } : spring[2]
-  const drySummer = !egretShower && summer[1] === 'clear'
-  const dryAutumn = autumn === 'cloudy'
-  const summerGuest = summer[3] === 'koi' && dusk.life === 'koi' ? 'dragonfly' : summer[3]
-  const noon = egretShower ? 'egret' : drySummer ? 'turtle' : summerGuest
-  // 浅滩只去一次。幼鹭夏日接水后，秋天还可以跟着成鸟学捕鱼。
-  const shallows = []
-  if (drySummer) shallows.push({ start: 33.2, end: 36.4 })
-  else if (dryAutumn && (noon !== 'egret' || egretShower)) shallows.push({ start: 55.6, end: 58.3 })
-  const [early, afternoon] = springGuests(morning[2], spring[1], noon === 'egret' || shallows.length > 0)
+  } = weather
+  const previous = select(previewCode(seed, round - 1))
+  const next = select(previewCode(seed, round + 1))
+  const previousMoon = !seed && !round ? winterNight : previous.winterNight
+  const guests = previewGuests(seed, round, previous, weather, next)
+  const { egretShower, drySummer, dryAutumn, shallows, noon } = guests
   const fronts = [
     [0, 'fog'], [1.8, morning[0]], [3.6, morning[1]], [8, spring[0]], [12, 'clear'], [18, springNight[0]], [22, 'clear'],
     [24, egretShower ? 'rain' : 'clear'], [27, 'clear'], [33, 'cloudy'], [35, summer[0]], [37.5, summer[1]], [40, summer[2]], [43, summerNight[0]],
@@ -136,33 +116,36 @@ export function previewFor(seed, round) {
   const snowy = winter[0] === 'snow'
   const plantSeed = plantSeedFor(seed, round)
   const family = riverFamily(round)
-  // 平常只过一班船。首年、空钓位和两次隔年招手要保留春渡，孩子随行那年还有秋渡。
+  // 隔年行船。钓位空着的四年里有两次无声的春渡，直到提着旧竹篓的孩子回来。
   const springPass = { start: 11.25, end: 16.55 }
   const summerPass = duckPassage(25, 32.5)
   const autumnPass = { start: 58.3, end: 63.7 }
-  const summerFerry = noon !== 'egret' && plantSeed % 2 === 0
+  const sailing = round % 2 === 0
+  const summerFerry = sailing && family && noon !== 'egret' && plantSeed % 2 === 0
   const crossings = []
-  if (!round || !family || family.year === 4 || family.year === 20) crossings.push(springPass)
+  if (sailing && (!round || !family || family.year === 4 || family.year === 20)) crossings.push(springPass)
   if (summerFerry) crossings.push(summerPass)
   if (family?.year === 4) crossings.push(autumnPass)
-  if (!crossings.length) crossings.push(plantSeed % 4 < 2 ? springPass : autumnPass)
-  const ducks = duckSeasons(round, summerFerry, plantSeed)
+  if (sailing && !crossings.length) crossings.push(plantSeed % 4 < 2 ? springPass : autumnPass)
+  const ducks = duckSeasons(round, summerFerry)
+  const [from, to, summerScene] = summer[3]
   const scenes = [
-    [3, 5.8, early],
+    [3, 5.8, { ...morning[2], life: guests.early }],
     [5.8, 11.2, { waterside: 'petalEddy', life: ducks.includes('spring') && 'ducks' }],
-    [11.2, 14, afternoon],
-    [14, 17.6, dusk],
+    [11.2, 14, { ...spring[1], life: guests.afternoon }],
+    [14, 17.6, { ...spring[2], life: guests.dusk }],
     [18, 20.5, { skyEvent: springNight[2] }],
     [25, summerPass.duckEnd, { waterside: 'lotusDrops', life: ducks.includes('summer') && 'ducks' }],
     [summerPass.duckEnd, 33, { skyEvent: 'heatHaze', life: noon, egretShower }],
-    summer[4],
-    summer[2] === 'rain' ? [40, 43, { waterside: 'lotusDrops', life: 'frog' }] : [40, 42, { life: 'bat' }],
+    [from, to, { ...summerScene, life: guests.frog && summer[0] === 'rain' && 'frog' }],
+    summer[2] === 'rain' ? [40, 43, { waterside: 'lotusDrops', life: guests.frog && 'frog' }]
+      : [40, 42, { life: guests.bat && 'bat' }],
     [43, 46, { skyEvent: summerNight[2] }],
     [48, 49.7, { skyEvent: 'steamFog' }],
     [49.7, 55.6, { life: ducks.includes('autumn') && 'ducks' }],
-    [55.6, 59.7, { waterside: 'reedTufts', life: 'geese', changeLead: autumn === 'wind' }],
+    [55.6, 59.7, { waterside: 'reedTufts', life: guests.geese && 'geese', changeLead: autumn === 'wind' }],
     [60.3, 63.5, { skyEvent: 'fieryClouds' }],
-    [74, 76.5, { waterside: snowy ? 'sunlitSnow' : null, life: !drySummer && 'sparrow' }],
+    [74, 76.5, { waterside: snowy ? 'sunlitSnow' : null, life: guests.sparrow && 'sparrow' }],
     [77, 79, { waterside: snowy ? 'icicles' : 'shoreIce' }],
     [80, 86, { waterside: winter[3] }],
     [89, 93.5, { waterside: 'shoreIce' }],
@@ -170,7 +153,7 @@ export function previewFor(seed, round) {
   // 来客和景物分别计时。小龟能从午后晒到晚霞，鸭群和春燕交接时花瓣也继续漂。
   const highlights = [], visits = []
   for (const [start, end, { life, ...detail }] of scenes) {
-    if (life) visits.push({ start, end: life === 'turtle' ? summer[4][1] : end, life })
+    if (life) visits.push({ start, end: life === 'turtle' ? to : end, life })
     const previous = highlights.at(-1)
     if (detail.waterside && previous?.[1] === start && previous[2].waterside === detail.waterside &&
         !previous[2].skyEvent && !detail.skyEvent) {
