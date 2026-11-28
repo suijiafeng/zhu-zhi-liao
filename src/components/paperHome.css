@@ -83,9 +83,9 @@
   left: var(--knot-x);
   top: var(--knot-y);
 }
-/* 孩子在岸上时，把竹蝉收成题字印章下的挂件。题字宽高比为 3:1。 */
-.home[data-child-on-bank] .wand { opacity: 0; }
-.home[data-child-on-bank] .pendulum {
+/* 握竿人在岸上时，把竹蝉收成题字印章下的挂件。题字宽高比为 3:1。 */
+.home[data-owner-on-bank] .wand { opacity: 0; }
+.home[data-owner-on-bank] .pendulum {
   translate: calc(var(--safe-left) + var(--title-x) + .519 * var(--title-width) - var(--knot-x))
     calc(var(--safe-top) + var(--title-y) + .13 * var(--title-width) - 1px - var(--knot-y));
   scale: .78;
@@ -243,9 +243,9 @@
   }
   .menu-close { top: 0; right: calc(var(--eye) - 16px); }
 }
-.home[data-child-on-bank]:has(.home-menu) .toy-stage { translate: 0 0; }
+.home[data-owner-on-bank]:has(.home-menu) .toy-stage { translate: 0 0; }
 @container (max-aspect-ratio: 9/10) {
-  .home[data-child-on-bank]:has(.home-menu) .home-layout { --title-x: 24cqw; }
+  .home[data-owner-on-bank]:has(.home-menu) .home-layout { --title-x: 24cqw; }
 }
 @media (hover: hover) {
   .home-start:hover { background: #f4fffb33; }
@@ -254,7 +254,7 @@
   .home-layout :is(.brand, .toy-stage) { transition: left .35s, top .35s, translate .35s, width .35s; }
   .pendulum { transition: translate .35s, scale .35s; }
   .wand { transition: opacity .25s .28s; }
-  .home[data-child-on-bank] .wand { transition-delay: 0s; }
+  .home[data-owner-on-bank] .wand { transition-delay: 0s; }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-layout, .home::before, .home-start, .brand { transition: none; }

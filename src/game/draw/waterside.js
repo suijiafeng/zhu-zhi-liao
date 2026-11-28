@@ -88,7 +88,9 @@ export function createWaterside(ctx, view) {
     drawWillows(ctx, scene, t, wind)
     drawSwallowNest(ctx, scene, t)
     scene.fishing = prepareFisher(scene)
-    view?.childOnBank?.(!!scene.fishing?.child || listenerProgress(scene.chairVisit) > 0)
+    // 最初是老一辈在岸上，握竿人只在陪伴时出现。长大后他自己来钓鱼、坐摇椅。
+    view?.ownerOnBank?.(scene.fishing?.elder === false || scene.chairVisit?.elder === false ||
+      !!scene.fishing?.child || listenerProgress(scene.chairVisit) > 0)
     drawFisher(ctx, scene, t, wind)
     drawBranchRest(ctx, scene, t)
     if (scene.quiet) {

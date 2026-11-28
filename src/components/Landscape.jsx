@@ -35,7 +35,7 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
       }
       if (document.hidden) world.current.stop(time.current)
       if (quiet && portrait) {
-        view.childOnBank = visible => canvas.parentElement.toggleAttribute('data-child-on-bank', visible)
+        view.ownerOnBank = visible => canvas.parentElement.toggleAttribute('data-owner-on-bank', visible)
       }
       let last, night
       view.light = darkness => {
