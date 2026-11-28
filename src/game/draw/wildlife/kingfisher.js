@@ -59,14 +59,16 @@ export function kingfisher(c, s, t) {
   const enter = 1 - ease(p / .3)
   const leave = ease((p - .64) / .35)
   const distance = depth * (1 - .68 * (enter + leave))
-  const size = depthScale(s, distance)
+  // 竖屏竹知了悬在河心上方，悬停和俯冲都从它下方经过。
+  const narrow = ease((1.1 - w / s.h) / .45)
+  const size = depthScale(s, distance) * (1 + .22 * narrow)
   const watch = ease((p - .22) / .1) * (1 - ease((p - .4) / .06))
   // 俯冲加速，没入水面后才转向。出水时先拔高，再贴着左岸飞远。
   const dive = clamp((p - .42) / .095, 0, 1) ** 2
   const rise = 1 - clamp((.67 - p) / .15, 0, 1) ** 2
   const out = p > .517
   const spread = 1 - ease((p - .41) / .06) + ease((p - .53) / .06)
-  const height = Math.min(shore * (high ? .53 : .43), 590)
+  const height = Math.min(shore * lerp(high ? .53 : .43, high ? .27 : .23, narrow), 590)
   const hover = height * (1 - .33 * rise) + 9 * Math.sin(t * 4) - 42 * Math.sin(enter * Math.PI * 2)
   const x = lerp(target - .07 * w * (1 - dive + rise), -.04 * w, enter + leave)
   const y = lerp(water + 46 * size, water - hover - leave * 120, 1 - dive + rise)

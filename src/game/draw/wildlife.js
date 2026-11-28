@@ -4,6 +4,9 @@ import { ducks, prepareStormDucks } from './wildlife/ducks.js'
 import { koi, frog, turtle } from './wildlife/water.js'
 import { butterfly, dragonfly, traceInsect } from './wildlife/insects.js'
 import { egret, geese, bat, sparrow, swallow } from './wildlife/birds.js'
+import { kingfisher } from './wildlife/kingfisher.js'
+import { magpie } from './wildlife/magpie.js'
+import { otter } from './wildlife/otter.js'
 
 // crossing 与渡船按水线交错，water 在码头后，near 在码头前。
 const visitors = {
@@ -18,6 +21,9 @@ const visitors = {
   bat: { near: bat, sky: true },
   sparrow: { near: sparrow, sky: true },
   swallow: { near: swallow, sky: true },
+  kingfisher: { water: kingfisher, sky: true },
+  magpie: { near: magpie, sky: true },
+  otter: { water: otter },
 }
 
 // 只跟踪当前来客。状态随画布创建，与物理模拟、音频和事件抽取隔离。
