@@ -35,6 +35,9 @@ export function geese(c, s, t) {
   const stride = visit ? s.lifeProgress : (t / 20 + .43) % 1
   const unit = depthScale(s, .26)
   const x = s.w + 32 * unit - (s.w + 280 * unit) * stride
+  // 快览里先升到题字上方再换位，等队尾飞过题字才下降。逐日观景沿用原高度。
+  const overTitle = visit && s.quiet ? ease(stride / .26) * ease((1 - stride) / .26) : 0
+  const level = overTitle ? lerp(s.shore * .31, s.h * .075, overTitle) : s.shore * .31
   // 逆风时翼侧的第二只雁从外侧绕到前面，领头雁退到它原来的位置。
   const side = s.yearIndex % 2 ? -1 : 1
   const swap = visit && s.changeLead ? ease((stride - .28) / .4) : 0
@@ -48,7 +51,7 @@ export function geese(c, s, t) {
     c.save()
     c.globalAlpha *= airFade(s, depth)
     c.translate(x + (Math.abs(place) * 70 + arc * 43) * unit,
-      s.shore * .31 + (place * 38 - side * arc * 15) * unit + Math.sin(t * .7 + i * .26) * 12)
+      level + (place * 38 - side * arc * 15) * unit + Math.sin(t * .7 + i * .26) * (12 - 6 * overTitle))
     c.scale(k, k)
     c.rotate(-.12)
     line(c, '#363743', 4, -2, 0, -10, -2, -21, -2)
