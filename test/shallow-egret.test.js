@@ -7,7 +7,7 @@ import { egretVisit } from '../src/game/environment/riverLife.js'
 import { dockLayout } from '../src/game/draw/dock.js'
 import { baskingSite } from '../src/game/draw/stormPond.js'
 import { createWildlife } from '../src/game/draw/wildlife.js'
-import { shallowStalk } from '../src/game/draw/wildlife/shallowEgret.js'
+import { shallowStalk, drawShallowWater } from '../src/game/draw/wildlife/shallowEgret.js'
 
 const low = s => pondWater({ ...s, titleScreen: true }).drop
 
@@ -101,4 +101,26 @@ test('浅滩单独计时，涨水、开船或避雨时不再加画一只白鹭',
     const scene = { ...s, ...change }
     assert.deepEqual(painted({ ...scene, baskingSite: baskingSite(scene) }), [])
   }
+})
+
+test('橙鱼不会随着白鹭迈步倒游或盖在石面上，觅食最后一刻仍到喙下', () => {
+  const site = autumn(1600, 1000).baskingSite
+  let previous = 0
+  for (let i = 66; i < 150; i++) {
+    const age = i / 60
+    const bird = shallowStalk(site, age, false)
+    let x, y
+    const ctx = new Proxy({
+      globalAlpha: 1,
+      translate(dx, dy) {
+        x = (bird.x - site.x) / site.scale + dx
+        y = (bird.y - site.y) / site.scale + dy
+      },
+    }, { get: (target, key) => target[key] ?? (() => {}) })
+    drawShallowWater(ctx, age, bird, true)
+    assert.ok(x >= previous - 1e-9)
+    assert.ok(x > 76 || y > 7)
+    previous = x
+  }
+  assert.ok(Math.abs(previous - 81) < 1e-9)
 })

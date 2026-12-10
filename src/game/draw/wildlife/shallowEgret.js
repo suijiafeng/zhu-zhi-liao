@@ -9,7 +9,7 @@ export function shallowStalk(site, age, child, elapsed = age) {
   const rear = ease((elapsed - 1.56) / .4)
   const wait = ease((age - 1.4) / .58) * (1 - ease((age - 2.23) / .22))
   const stride = child ? 9 : 12
-  const x = site.x + ((child ? 187 : 122) + stride * (2 - front - rear)) * site.scale
+  const x = site.x + ((child ? 187 : 126) + stride * (2 - front - rear)) * site.scale
   const y = site.y + (site.waterline - (child ? 18 : 2)) * site.scale
   return { x, y, low, front, rear, wait, spread: 12 * (front - rear) * low, age, elapsed, child }
 }
@@ -38,7 +38,7 @@ export function minnow(c, t) {
 }
 
 // 橙鱼从石边游到喙尖。喙尖入水那一帧换到嘴里，扑空时鱼贴着脚边蹿向河心。
-export function drawShallowWater(c, t, { age, elapsed, child, spread }, caught) {
+export function drawShallowWater(c, t, { age, elapsed, child, spread, front, rear }, caught) {
   // 后脚跟上时，前脚的水纹留在原处。
   ripple(c, -5 - spread, elapsed - 1.47)
   ripple(c, 5, elapsed - 1.96)
@@ -47,12 +47,14 @@ export function drawShallowWater(c, t, { age, elapsed, child, spread }, caught) 
   const flee = caught ? 0 : ease((age - 2.42) / .8)
   const alpha = ease((age - 1.07) / .38) * (1 - ease((flee - .61) / .39))
   if (!alpha) return
-  const x = -45 - 38 * (1 - out) + 124 * flee
-  const y = 1 + (1 - out) * (4 + 2 * Math.sin(8 * t)) - 36 * flee
+  // 白鹭向左挪步时，鱼仍沿石前往右游。等尾鳍绕过石尖，再贴近喙下的水线。
+  const x = -45 - 38 * (1 - out) - 12 * (2 - front - rear) + 124 * flee
+  const bend = ease((out - .72) / .28)
+  const y = 1 + (1 - bend) * (19 + 2 * Math.sin(8 * t)) - 36 * flee
   c.save()
   c.globalAlpha *= alpha
   c.translate(x, y)
-  c.rotate(-.12 - .32 * flee)
+  c.rotate(-.12 - .72 * Math.sin(Math.PI * bend) - .32 * flee)
   minnow(c, t)
   line(c, '#dcfffeac', 1.2, -14 - 17 * flee, 1, -7, 1.5, 1, 1)
   c.restore()
