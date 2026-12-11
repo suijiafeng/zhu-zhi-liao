@@ -225,7 +225,7 @@ function onDeck(scene, cat, held) {
   const walk = Math.min(home, travel) / width * 44 * deckScale
   const farEdge = base + (6 - 97 * (1 - x / width)) * deckScale
   const y = Math.max(farEdge + 6 * anchor.size, anchor.y + lane * anchor.size + walk)
-  const size = cat.size * depthScale(scene, waterDepth(scene, base + (y - anchor.y)))
+  const size = cat.size * depthScale(scene, waterDepth(scene, base + (y - anchor.y)), anchor.size)
   const alpha = emerging ? ease((1 - arrival) / .65) : 1
   return { cat, x, y, size, travel, returning, action, alpha }
 }

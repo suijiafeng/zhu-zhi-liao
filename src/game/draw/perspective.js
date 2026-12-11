@@ -8,9 +8,9 @@ export function waterDepth({ shore, dock }, waterlineY) {
   return clamp((waterlineY - shore) / (dock.base - shore), 0, 1.2)
 }
 
-export function depthScale(scene, depth) {
+export function depthScale(scene, depth, near = scene.dock.nearScale ?? scene.dock.cat.size) {
   const { w, h = scene.shore + scene.dock.water } = scene
-  return lerp(.15 * villageScale({ w, h }), scene.dock.cat.size, depth)
+  return lerp(.15 * villageScale({ w, h }), near, depth)
 }
 
 // 首页的荷塘给「开始」按钮留白，叶片与停在上面的青蛙要一起缩放。

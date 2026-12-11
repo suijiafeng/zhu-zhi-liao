@@ -3,6 +3,8 @@ import { winterCover } from './foliage.js'
 import { fill, oval, stroke, wash } from './ink.js'
 import { drawTabby } from './tabby.js'
 
+const endPost = { x: 462, radius: 21 }
+
 function post(c, x, y, r, light, aspect, t) {
   const { darkWood, paleWood, midWood, reflection, glint, snow, winter } = light
   c.save()
@@ -123,7 +125,7 @@ function jetty(c, light, breeze, aspect, t) {
     }
     c.restore()
   }
-  post(c, 462, -34, 21, light, aspect, t)
+  post(c, endPost.x, -34, endPost.radius, light, aspect, t)
 }
 
 // 板面和荷塘既是绘制边界，也是冰雹落地与入水的分界。
@@ -131,13 +133,18 @@ export function dockLayout(w, h, shore) {
   const water = h - shore
   const base = shore + water * (h > w ? .42 : .37)
   const width = Math.min(.32 * w, 635)
+  // 近景标尺供河中动物使用。猫另给对岸人物和栈桥两侧留白，追蝶位置也跟着调整。
+  const nearScale = Math.min(1.35, width / 343, water / 215)
+  const size = Math.min(1.35, width / 360, water / 247)
+  // 灰猫最远坐在锚点右侧 58 个单位，转身时还需要容下伸长的尾巴。
+  const maxCatX = (endPost.x - endPost.radius) * width / 500 - (58 + .87 * 96) * size
   return {
-    water, base, width, deckScale: Math.min(1.36, water / 235),
+    water, base, width, nearScale, deckScale: Math.min(1.36, water / 235),
     pondScale: Math.min(1.32, w / 1170, water / 220),
     cat: {
-      x: width * (h > w ? .49 : .68),
-      y: base - water * .029,
-      size: Math.min(1.35, width / 343, water / 215),
+      x: Math.min(width * (h > w ? .49 : .68), maxCatX),
+      y: base - water * .008,
+      size,
     },
   }
 }
