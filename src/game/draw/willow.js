@@ -136,7 +136,8 @@ export function drawWillows(ctx, scene, t, wind) {
   const unit = villageScale(scene)
   for (const [x, size] of [[w * .12, 1], [w * .38, .42]]) {
     ctx.save()
-    ctx.translate(x, shore)
+    // 树身缩小，树根仍在同一排石岸上沿。
+    ctx.translate(x, shore - 16 * unit * (1 - size))
     ctx.scale(unit * size, unit * size)
     const breeze = wind(x)
     style.side = size === 1 ? 1 : -1

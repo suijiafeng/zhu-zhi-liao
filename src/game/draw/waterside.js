@@ -82,7 +82,6 @@ export function createWaterside(ctx, view) {
     sky(t, mod)
     if (!scene.quiet || scene.nest?.fledged) wildlife.sky(ctx, t)
     village()
-    drawHaze(ctx, scene, t)
     drawShoreAir(ctx, scene, t)
     scene.chairVisit = chairVisit(scene)
     drawWillows(ctx, scene, t, wind)
@@ -93,6 +92,8 @@ export function createWaterside(ctx, view) {
       !!scene.fishing?.child || listenerProgress(scene.chairVisit) > 0)
     drawFisher(ctx, scene, t, wind)
     drawBranchRest(ctx, scene, t)
+    // 柳树、檐下的燕巢和石阶都在对岸。雾要同时罩住它们和屋舍，再映进河里。
+    drawHaze(ctx, scene, t)
     if (scene.quiet) {
       // 让薄雾进入倒影，夜间只保留一层很淡的蓝灰色。
       ctx.save()
