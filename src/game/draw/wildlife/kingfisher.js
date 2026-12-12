@@ -70,7 +70,10 @@ export function kingfisher(c, s, t) {
   const spread = 1 - ease((p - .41) / .06) + ease((p - .53) / .06)
   const height = Math.min(shore * lerp(high ? .53 : .43, high ? .27 : .23, narrow), 590)
   const hover = height * (1 - .33 * rise) + 9 * Math.sin(t * 4) - 42 * Math.sin(enter * Math.PI * 2)
-  const x = lerp(target - .07 * w * (1 - dive + rise), -.04 * w, enter + leave)
+  // 方屏上悬停时让出竹蝉的红穗，向水面收翅时再回到原定的落点。
+  const room = s.titleScreen && s.quiet ? ease((1.42 - w / s.h) / .38) * ease((w / s.h - .58) / .18) : 0
+  const flight = 1 - dive + rise
+  const x = lerp(target - w * (.07 * flight + .105 * room * flight * (2 - flight)), -.04 * w, enter + leave)
   const y = lerp(water + 46 * size, water - hover - leave * 120, 1 - dive + rise)
   const pitch = out ? -1.12 + .95 * rise : .08 + .16 * watch + 1.27 * ease((p - .4) / .075)
   c.globalAlpha *= airFade(s, distance)

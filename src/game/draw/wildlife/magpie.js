@@ -41,7 +41,9 @@ export function magpie(c, scene, t) {
   const depth = .48 + .45 * Math.sin(Math.PI * p)
   const scale = 1.24 * depthScale(scene, depth)
   const crown = shore - 263 * villageScale(scene)
-  const x = lerp(-66, w * (high ? .226 : .257), Math.sin(Math.PI * p))
+  // 在竖屏的柳梢上方提早回旋，展开的翼尖和尾羽都避开竹蝉的流苏。
+  const inset = scene.titleScreen && scene.quiet ? .058 * ease((.86 - w / h) / .19) : 0
+  const x = lerp(-66, w * ((high ? .226 : .257) - inset), Math.sin(Math.PI * p))
   const y = lerp(crown, h * (high ? .19 : .31), ease((p - .22) / .78)) - h * .1 * ease(1 - p / .2)
   const phase = t * 21
   const beat = .24 + .76 * ease(.54 + .68 * Math.cos(3.4 * t)) * (1 - front)
