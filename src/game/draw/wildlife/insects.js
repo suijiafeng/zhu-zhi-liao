@@ -31,11 +31,16 @@ export function traceInsect(s, t, state) {
   } else {
     const phase = progress == null ? (t + 1.6) % 6 : .4 + progress * 5.5
     const down = ease((phase - 1) / 1.8) * (1 - ease((phase - 2.8) / .6))
-    const waterline = shore + dock.water * (.31 + .07 * Math.sin(.83 * t))
+    // 夏渡让鸭后驶过钓位。蜻蜓离开竿尖，改在船和荷塘之间的近水点一下。
+    const ferry = progress != null && s.quiet && s.duckCrossing
+    const approach = ferry ? ease((progress - .23) / .16) : 0
+    const near = Math.min(dock.water * .57, 145)
+    const waterline = shore + lerp(dock.water * (.31 + .07 * Math.sin(.83 * t)), near, approach)
     depth = waterDepth(s, waterline)
     scale = .38 * depthScale(s, depth)
-    x = w * .82 + 60 * Math.sin(.79 * t)
-    y = waterline - 26 * scale - (1 - down) * (91 + 29 * Math.sin(t * 2.5)) * depth
+    x = lerp(w * .82, w * .72, approach) + lerp(60, 20, approach) * Math.sin(.79 * t)
+    const hover = lerp((91 + 29 * Math.sin(t * 2.5)) * depth, 9, approach)
+    y = waterline - 26 * scale - (1 - down) * hover
     const previousDip = state.dip
     state.dip = phase - 2.8
     if (previousDip < 0 && state.dip >= 0) {
@@ -130,7 +135,8 @@ export function dragonfly(c, s, t, state) {
   if (land) {
     const x = lerp(state.x, s.w + perch.x * perch.scale, land)
     const y = lerp(state.y, s.h + perch.y * perch.scale - 8 * k, land)
-    c.translate(lerp(x, s.w + 20 * k, depart), y - (Math.sin(land * Math.PI) + depart) * 78 * perch.scale)
+    const lift = s.quiet && s.duckCrossing ? 15 : 78
+    c.translate(lerp(x, s.w + 20 * k, depart), y - (Math.sin(land * Math.PI) * lift + depart * 78) * perch.scale)
   } else c.translate(state.x, state.y)
   c.scale(k, k)
   c.globalAlpha *= state.alpha
