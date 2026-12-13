@@ -123,10 +123,15 @@ export function boatPass(scene, t = 0) {
     lead = Math.max(lead, bank - shaft + .044 * w)
   }
   if (twice) return secondGreeting(scene, { scale: maxScale, bow, span, lead, bank, ferryX: x, ferryY: lane(x), wait })
+  // 让鸭后从桥前转向河心。按固定钓位留出斗笠的高度，钓客起身或离开不改变航线。
+  const bend = scene.titleScreen && scene.quiet && scene.fishingWindow
+    ? ease((x - .48 * w) / (fishingSpot(scene) - .43 * w)) : 0
+  const scale = maxScale * (1 + .08 * bend)
+  const y = lane(x)
   const u = seated ? (x + lead - fishing.x) / span : 1
   const gesture = (start, end) => seated * ease((u - start) / .023) * ease((end - u) / .023)
   return {
-    x, y: lane(x), maxScale,
+    x, y: y + bend * Math.max(0, shore + 76 * scale - y), maxScale: scale,
     rest: Math.max(wait, gesture(-.064, .066)),
     greeting: gesture(-.04, .043),
     reply: gesture(-.012, .07),

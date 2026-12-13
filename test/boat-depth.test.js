@@ -62,3 +62,23 @@ test('船夫从岸边人物的比例起算，回身招手时随船驶近', () =>
     assert.ok(turning.y - 75 * turning.scale > far.shore)
   }
 })
+
+test('夏渡过钓位时，篷顶和船夫斗笠都从岸上人脚下经过', () => {
+  for (const [w, h] of [...views, [3600, 1000]]) {
+    const { x, y } = frame(w, h, 84).fishing
+    let roof = 0, hat = 0
+    for (let i = 82 * 60; i < 88 * 60; i++) {
+      const scene = frame(w, h, i / 60)
+      const boat = prepareBoat(scene, i / 60)
+      if (Math.abs(boat.x - x) < 54 * boat.scale) {
+        assert.ok(boat.y - 60 * boat.scale > y)
+        roof++
+      }
+      if (Math.abs(boat.x - 70 * boat.scale - x) < 20 * boat.scale) {
+        assert.ok(boat.y - 76 * boat.scale > y)
+        hat++
+      }
+    }
+    assert.ok(roof && hat)
+  }
+})
