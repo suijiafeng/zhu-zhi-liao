@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { dockLayout } from '../src/game/draw/dock.js'
 import { depthScale } from '../src/game/draw/perspective.js'
 import { dockCatPlaces } from '../src/game/draw/tabby.js'
+import { traceInsect } from '../src/game/draw/wildlife/insects.js'
 import { homeEnvironment } from '../src/game/environment/home.js'
 import { koiVisit } from '../src/game/environment/koiVisit.js'
 import { prepareStormStory } from '../src/game/environment/stormStory.js'
@@ -62,5 +63,21 @@ test('灰猫坐稳、转身和叼幼猫时，尾巴与外桩留有空隙，河�
       assert.ok(silver.x + reach * silver.size < width * (462 - 21) / 500)
       assert.equal(depthScale(scene, 1), Math.min(1.35, width / 343, water / 215))
     }
+  }
+})
+
+test('蝴蝶飞到爪边时灰猫后退收尾，白额伸爪不再挡住灰猫的脸', () => {
+  for (const view of [...views, [1778, 1000, 761]]) {
+    const scene = at(view, 626.9, 1)
+    scene.motion = { tipX: null }
+    const [rest] = dockCatPlaces(scene)
+    traceInsect(scene, 626.9, { alarm: 10, approach: 0, dt: 0 })
+    const [silver, , blaze] = dockCatPlaces(scene)
+    assert.equal(silver.cat.id, 'silver')
+    assert.equal(blaze.cat.id, 'blaze')
+    assert.ok(silver.x > rest.x)
+    // 前爪伸直时最远到 75，灰猫低头时鼻尖距中心约 30。
+    assert.ok(blaze.x + 75 * blaze.size < silver.x - 30 * silver.size)
+    assert.ok(silver.x + 35 * silver.size < scene.dock.width * (462 - 21) / 500)
   }
 })

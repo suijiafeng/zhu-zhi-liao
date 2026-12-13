@@ -7,13 +7,14 @@ import { daysPerYear, seasons } from '../environment/seasons.js'
 import { lerp, oval, stroke } from './ink.js'
 import { depthScale, waterDepth } from './perspective.js'
 
-function pose(scene, t, alert, x, y, size, cat, together) {
+function pose(scene, t, alert, place, together) {
+  const { x, y, size, cat, duck } = place
   const { young = 0, old = 0, offset = 0 } = cat
   const { idle = t, start = 0, scare = 0, flying, targetX, targetY } = scene.motion ?? {}
   const wake = Math.max(start, scare, alert)
   const listen = Math.max(start, alert)
   const prey = scene.prey
-  const near = prey && scene.life === 'butterfly'
+  const near = prey && scene.life === 'butterfly' && !cat.faceLeft
     ? ease(1 - Math.hypot((prey.x - x) / size - 74, (prey.y - y) / size + 74) / 66)
     : 0
   const attention = (1 - wake) * (scene.lifeAlpha ?? 1)
@@ -40,7 +41,10 @@ function pose(scene, t, alert, x, y, size, cat, together) {
     + .22 * stretch + .31 * sleep - .17 * bask - .12 * hunt
   const dx = 2 + 7 * fish + 21 * pounce + 45 * stretch + (together ? 4 : 25) * sleep - 8 * spring
   const dy = -78 - listen * 5 + Math.sin(t * 2.5) + fish * 14 * (1 - sleep) + lick * 16 + stretch * 46 + sleep * 55 + old * 7 * (1 - sleep)
-  return { dx, dy, tilt, wake, sleep, bask, lick, stretch, pounce, spring, start, flinch }
+  return {
+    dx: lerp(dx, 1, duck), dy: lerp(dy, -49, duck), tilt: lerp(tilt, -.44, duck),
+    wake, sleep, bask, lick, stretch, pounce, spring, start, flinch,
+  }
 }
 
 function face(c, t, breeze, { dark, white, coat, fur, blaze }, pose) {
@@ -220,14 +224,18 @@ function onDeck(scene, cat, held) {
   const action = pass && !travel && !held && !shelter && cat.id !== 'silver' ? washPose(pass, cat) : null
   // 栈桥向左下倾斜。灰猫在外侧，叼幼猫前先探到近侧。小猫躲水花时钻到橘猫身后。
   const hide = action?.hide ?? 0
-  const x = home - travel - 66 * anchor.size * hide
+  // 蝴蝶飞近时，朝左的灰猫向后缩身收尾，让白额的前爪能从它面前掠过。
+  const duck = cat.faceLeft && scene.life === 'butterfly' && scene.prey && !travel && !cat.carry
+    ? (scene.lifeAlpha ?? 1) * ease((180 - Math.hypot(scene.prey.x - home, scene.prey.y - anchor.y) / anchor.size) / 78)
+    : 0
+  const x = home - travel + (53 * duck - 66 * hide) * anchor.size
   const lane = (cat.y ?? 0) + clamp(-.14 * across, -4, 8) + 14 * (cat.carry?.bend ?? 0) - 24 * hide
   const walk = Math.min(home, travel) / width * 44 * deckScale
   const farEdge = base + (6 - 97 * (1 - x / width)) * deckScale
   const y = Math.max(farEdge + 6 * anchor.size, anchor.y + lane * anchor.size + walk)
   const size = cat.size * depthScale(scene, waterDepth(scene, base + (y - anchor.y)), anchor.size)
   const alpha = emerging ? ease((1 - arrival) / .65) : 1
-  return { cat, x, y, size, travel, returning, action, alpha }
+  return { cat, x, y, size, travel, returning, action, alpha, duck }
 }
 
 export function dockCatPlaces(scene) {
@@ -252,7 +260,7 @@ function drawCat(c, scene, t, breeze, alert, place, together) {
   const { offset = 0, round = 0, old = 0, carry, held } = cat
   let { x, y } = place
   t += offset
-  const state = pose(scene, t, Math.max(alert, ease(shelter / .11), cat.watch ?? 0), x, y, size, cat, together)
+  const state = pose(scene, t, Math.max(alert, ease(shelter / .11), cat.watch ?? 0), place, together)
   if (carry) {
     const { bend, lift } = carry
     state.dx = lerp(state.dx, lerp(22, 38, lift), bend)
@@ -288,7 +296,8 @@ function drawCat(c, scene, t, breeze, alert, place, together) {
   coat.addColorStop(.34, silver ? '#8192a1' : '#ed822a')
   coat.addColorStop(.67, fur)
   coat.addColorStop(1, white)
-  const colors = { dark, white, coat, fur, round, together, old, curl: cat.curl ?? 0, blaze: cat.id === 'blaze' || cat.blaze }
+  const curl = Math.max(cat.curl ?? 0, .8 * place.duck)
+  const colors = { dark, white, coat, fur, round, together, old, curl, blaze: cat.id === 'blaze' || cat.blaze }
   if (held) {
     c.translate(-16, -67)
     c.rotate(held.lift * (.16 + .13 * Math.sin(7 * t)))
