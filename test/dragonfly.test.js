@@ -5,6 +5,7 @@ import { prepareBoat } from '../src/game/draw/boat.js'
 import { dockLayout } from '../src/game/draw/dock.js'
 import { traceInsect } from '../src/game/draw/wildlife/insects.js'
 import { homeEnvironment } from '../src/game/environment/home.js'
+import { homeGrip } from '../src/game/grip.js'
 
 test('夏渡过钓位，蜻蜓在船外的水面点出一圈涟漪', () => {
   for (const [w, h] of [[850, 1840], [1000, 1000], [1778, 1000], [2560, 1000]]) {
@@ -21,5 +22,7 @@ test('夏渡过钓位，蜻蜓在船外的水面点出一圈涟漪', () => {
       if (state.ring) assert.ok(state.ring.y > boat.y && state.ring.y < h)
     }
     assert.ok(state.ring)
+    const grip = homeGrip(w, h)
+    assert.ok(state.ring.x + 35 * state.ring.scale < grip.x + grip.dx - .08 * Math.min(w, h))
   }
 })

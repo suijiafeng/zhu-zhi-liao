@@ -1,4 +1,5 @@
 import { ease } from '../../environment/time.js'
+import { homeGrip } from '../../grip.js'
 import { airFade, depthScale, waterDepth } from '../perspective.js'
 import { peachPosition } from '../village.js'
 import { oval, fill, stroke, line, lerp, eye, splash } from '../ink.js'
@@ -38,7 +39,10 @@ export function traceInsect(s, t, state) {
     const waterline = shore + lerp(dock.water * (.31 + .07 * Math.sin(.83 * t)), near, approach)
     depth = waterDepth(s, waterline)
     scale = .38 * depthScale(s, depth)
-    x = lerp(w * .82, w * .72, approach) + lerp(60, 20, approach) * Math.sin(.79 * t)
+    // 横屏让出掌心前的水面，窄屏仍在开始按钮右侧。
+    const grip = ferry && homeGrip(w, s.h)
+    const dipX = grip && !grip.narrow ? Math.min(w * .735, grip.x + grip.dx - .14 * s.h) : w * .735
+    x = lerp(w * .82, dipX, approach) + lerp(60, 20, approach) * Math.sin(.79 * t)
     const hover = lerp((91 + 29 * Math.sin(t * 2.5)) * depth, 9, approach)
     y = waterline - 26 * scale - (1 - down) * hover
     const previousDip = state.dip
