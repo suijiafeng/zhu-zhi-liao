@@ -182,6 +182,10 @@
 @container (max-height: 530px) {
   .home-start { --offset: 3cqh; height: 44px; width: 114px; font-size: 16px; }
 }
+/* 矮方屏给划过河心的桨尖留出空隙。 */
+@container (max-height: 360px) and (max-aspect-ratio: 5/4) {
+  .home-start { --offset: 1.5cqh; }
+}
 .home-start:active { transform: scale(.96); }
 .home-menu .home-start {
   position: fixed;
