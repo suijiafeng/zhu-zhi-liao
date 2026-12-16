@@ -12,7 +12,8 @@ export function useHomeToy(portrait) {
     const pendulum = host.querySelector('.pendulum')
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let length, dragLength, leftLimit, rightLimit, frame
-    let angle = 0
+    let scale, tilt, startPull
+    let angle = 0, pull = 0
 
     function resize() {
       const { clientWidth: w, clientHeight: h } = host
@@ -22,10 +23,12 @@ export function useHomeToy(portrait) {
         portrait.current.narrow = narrow
         portrait.current.paint?.(portrait.current.owner)
       }
-      const tilt = Math.atan2(dx, dy) - GRIP_ANGLE
-      const scale = Math.hypot(dx, dy) / GRIP_LENGTH
-      // 仅镜像握竿原画，竹蝉、拟声字和触控都用屏幕坐标。
-      wand.style.transform = `translate(${x}px,${y}px) scale(${-scale},${scale}) rotate(${tilt}rad) translate(${-KNOT.x}px,${-KNOT.y}px)`
+      tilt = Math.atan2(dx, dy) - GRIP_ANGLE
+      scale = Math.hypot(dx, dy) / GRIP_LENGTH
+      // 让原画和棉线共用线结作支点，转腕和静候时都不会甩开绳头。
+      wand.style.transformOrigin = `${KNOT.x}px ${KNOT.y}px`
+      wand.style.left = x - KNOT.x + 'px'
+      wand.style.top = y - KNOT.y + 'px'
 
       // 线和竹蝉绕同一个竿梢转，拖动中也不会拉长棉线或越过竿梢。
       length = h * (narrow ? .185 : .2)
@@ -36,34 +39,45 @@ export function useHomeToy(portrait) {
       pendulum.style.setProperty('--knot-x', x + 'px')
       pendulum.style.setProperty('--knot-y', y + 'px')
       Object.assign(pendulum.style, { width: width + 'px', height: length + 'px' })
+      turn(angle, pull)
     }
 
-    function turn(next) {
+    function turn(next, tension) {
       angle = next
-      pendulum.style.transform = `rotate(${-angle}rad)`
+      pull = tension
+      // 横向牵线时稍稍转腕，顺着线向下拉时，手和竿梢一起让出一小段。
+      const wrist = .06 * Math.tanh(1.7 * angle)
+      host.style.setProperty('--pull-y', length * .08 * pull + 'px')
+      wand.style.transform = `scale(${-scale},${scale}) rotate(${tilt + wrist}rad)`
+      pendulum.style.transform = `translateY(var(--pull-y)) rotate(${-angle}rad)`
     }
     swing.current = {
       hold() {
         cancelAnimationFrame(frame)
+        startPull = pull
         // 收到题字下后，拖动仍按屏幕上的实际线长计算角度。
         dragLength = length * (parseFloat(getComputedStyle(pendulum).scale) || 1)
         return angle
       },
       pull(from, dx, dy) {
         const x = dragLength * Math.sin(from) + dx
-        const y = dragLength * Math.cos(from) + dy
-        turn(clamp(Math.atan2(x, Math.max(dragLength * .3, y)), leftLimit, rightLimit))
+        const y = Math.max(dragLength * .3, dragLength * Math.cos(from) + dy)
+        const next = Math.atan2(x, y)
+        const stretch = Math.hypot(x, y) / dragLength - 1
+        turn(clamp(next, leftLimit, rightLimit), clamp(startPull + stretch, -.55, 1))
       },
       release() {
         cancelAnimationFrame(frame)
-        const initial = angle
+        const initial = angle, tension = pull
+        // 轻点时给一个小初速度，垂直拉线松手时只收腕。
+        const kick = Math.abs(initial) < .01 && Math.abs(tension) < .01 ? -.12 : initial * .32
         const start = performance.now()
         function settle(now) {
           const t = (now - start) / 1000
-          if (motion.matches || t >= 2.6) return turn(0)
-          // 阻尼摆从松手角度回落，轻点时给一个很小的初速度。
-          const kick = Math.abs(initial) < .01 ? -.12 : initial * .32
-          turn(Math.exp(-2.25 * t) * (initial * Math.cos(7 * t) + kick * Math.sin(7 * t)))
+          if (motion.matches || t >= 2.6) return turn(0, 0)
+          const next = Math.exp(-2.25 * t) * (initial * Math.cos(7 * t) + kick * Math.sin(7 * t))
+          const recoil = tension * Math.exp(-8 * t) * (Math.cos(10 * t) + .8 * Math.sin(10 * t))
+          turn(next, recoil)
           frame = requestAnimationFrame(settle)
         }
         settle(start)
