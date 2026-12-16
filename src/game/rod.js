@@ -42,10 +42,9 @@ export function stepHand(S) {
 
 // 拉力相对静止握点计算，手腕的转动不反过来改变竹蝉轨迹。
 export function rodPose(S) {
-  // 窄屏从右侧握竿，宽屏从下方入画，避开速度弧右端的掐线键。
   const { w, h, cy } = S.layout
   const fromSide = w / h < 1.4
-  const baseX = fromSide ? .354 * w : .46 * h
+  const anchorX = fromSide ? .354 * w : .46 * h
   const baseY = (fromSide ? .698 : .885) * h - cy
   const gripScale = fromSide ? Math.min(w * .00075, .4) : h * .00074
   const bend = S.reducedMotion ? 0 : S.swing?.bend ?? 0
@@ -54,9 +53,11 @@ export function rodPose(S) {
   const dx = (S.hand?.x ?? 0) + sway * Math.cos(REST_ANGLE)
   const dy = (S.hand?.y ?? 0) + sway * Math.sin(REST_ANGLE)
   const eye = { x: HANDLE_TIE.x + dx, y: HANDLE_TIE.y + dy }
-  const x = eye.x - baseX, y = baseY - eye.y
+  const x = eye.x - anchorX, y = baseY - eye.y
   const reach = Math.sqrt(x * x + y * y - flex * flex)
   const angle = Math.atan2(x, y) - Math.atan2(flex, reach)
+  // 横屏从下方入画，给向左甩动的指尖和「掐线」之间留空。只移动绘制起点。
+  const baseX = fromSide ? anchorX : .51 * h
   return { gripScale, baseX, baseY, angle, flex, eye, dx, dy, sway }
 }
 
