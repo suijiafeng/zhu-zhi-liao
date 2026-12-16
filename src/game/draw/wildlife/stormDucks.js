@@ -1,3 +1,4 @@
+import { boatPass } from '../../environment/boatPass.js'
 import { duckFamily } from '../../environment/ducks.js'
 import { ease } from '../../environment/time.js'
 import { isSevereWeather } from '../../environment/weather.js'
@@ -48,8 +49,12 @@ export function stormDucks(s) {
   const advance = .32 * p + .21 * ease(p / .32) + .47 * ease((p - .49) / .51)
   const tail = hiding ? lerp(.3 * w, reeds, advance) - 54 * unit * wait
     : lerp(reeds + 160 * unit, releaseX * w - 24 * unit, p / drop)
+  const gap = (80 + 27 * wait) * unit
+  // 夏渡刚从桥前驶过时，躲雨的队伍从船后跟进。桨最远伸到船心后 144，再留出一只鸭头。
+  const boat = hiding && s.duckCrossing && s.boat ? boatPass(s) : null
+  const rear = boat ? Math.min(tail, boat.x - 175 * boat.maxScale - 2 * gap) : tail
   const group = order.map((index, i) => {
-    const x = tail + (hiding ? 1 : -1) * (2 - i) * (80 + 27 * wait) * unit
+    const x = rear + (hiding ? 1 : -1) * (2 - i) * gap
     const turn = ease((x - .74 * w) / (reeds - .74 * w))
     const y = shore + dock.water * lerp(.17 + .02 * i, .91, turn)
     const alpha = ease((reeds - x) / (75 * scale)) * ease((x / w - .22) / .1)

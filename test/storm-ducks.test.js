@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { homeEnvironment } from '../src/game/environment/home.js'
+import { prepareStormStory } from '../src/game/environment/stormStory.js'
+import { prepareFisher } from '../src/game/draw/bankAngler.js'
+import { prepareBoat } from '../src/game/draw/boat.js'
 import { dockLayout } from '../src/game/draw/dock.js'
 import { swallow } from '../src/game/draw/wildlife/birds.js'
 import { stormDucks } from '../src/game/draw/wildlife/stormDucks.js'
@@ -78,5 +82,22 @@ test('the last duck drops a feather that reaches the swallow on both screen shap
     }
     const alone = returning({ ...s, nest: { single: true } }, .85)
     assert.ok(!alone.group.length && alone.feather.x < last.x)
+  }
+})
+
+test('避雨的鸭群等船尾通过再靠近，给伸出的桨留一只鸭头的距离', () => {
+  for (const [w, h] of [[850, 1540], [1000, 1000], [1778, 1000]]) {
+    const shore = Math.round(h * (.761 + .048 * Math.max(0, h / w - 1)))
+    const dock = dockLayout(w, h, shore)
+    for (let i = 0; i <= 180; i++) {
+      const t = 6083 + i / 60
+      const scene = { ...homeEnvironment(t, 1), titleScreen: true, quiet: true, w, h, shore, dock }
+      prepareStormStory(scene)
+      scene.fishing = prepareFisher(scene)
+      const { x, scale } = prepareBoat(scene, t)
+      const { group } = stormDucks(scene)
+      assert.ok(group[0].x + 20 < x - 144 * scale)
+      assert.ok(group[0].x > group[1].x && group[1].x > group[2].x)
+    }
   }
 })
