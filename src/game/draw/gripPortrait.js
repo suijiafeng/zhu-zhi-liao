@@ -81,11 +81,11 @@ function atGrip(c) {
   c.rotate(GRIP_ANGLE)
 }
 
-export function drawGripArt(c, image, owner) {
+export function drawGripArt(c, image, owner, extendSleeve = owner?.bracelet) {
   c.rotate(-GRIP_ANGLE)
   c.translate(-GRIP.x, -GRIP.y)
-  if (owner?.bracelet) {
-    // 菜单左移和交接时，原画左边、底边都会露出。沿同一条斜褶接到画外。
+  if (extendSleeve) {
+    // 菜单左移、交接和抬腕时，原画左边、底边都会露出。沿同一条斜褶接到画外。
     const slope = .72
     c.save()
     c.transform(1, -1 / slope, 0, 1, 0, 0)

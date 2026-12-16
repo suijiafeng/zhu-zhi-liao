@@ -1,6 +1,6 @@
 import { BEAT_TICKS } from '../constants.js'
 import { inZone } from '../physics.js'
-import { rodPose } from '../rod.js'
+import { gripPose } from '../rod.js'
 import { openingGrip } from '../environment/inheritance.js'
 import { roundRect } from './paths.js'
 import { drawGripArt } from './gripPortrait.js'
@@ -21,25 +21,32 @@ function rodTexture(darkness, owner) {
   const cached = textures.get(key)
   if (cached && cached.darkness === darkness) return cached.canvas
   const canvas = cached?.canvas ?? document.createElement('canvas')
-  canvas.width = owner?.bracelet ? 576 : 432
-  canvas.height = owner?.bracelet ? 1984 : 1704
+  canvas.width = 576
+  canvas.height = 1984
   const ink = canvas.getContext('2d')
   if (!ink) return null
   ink.translate(palm.x, palm.y)
   ink.scale(-1, 1)
   if (darkness > 0) ink.filter = `brightness(${1 - .22 * darkness}) saturate(${1 - .16 * darkness})`
-  drawGripArt(ink, hand, owner)
+  drawGripArt(ink, hand, owner, true)
   textures.set(key, { canvas, darkness })
   return canvas
 }
 
-function paintedGrip(ctx, image, handleLength) {
+function paintedGrip(ctx, image, handleLength, turn) {
   const base = palm.y - handleLength
-  ctx.drawImage(image, 0, base, image.width, image.height - base,
-    -palm.x, -handleLength, image.width, image.height - base)
+  // 竿尾在掌心下方 265 像素处结束。只在腕部以下抵消转腕，保留手指和握柄的形状。
+  const wrist = 270
+  const rows = handleLength + wrist + 3
+  ctx.drawImage(image, 0, base, image.width, rows, -palm.x, -handleLength, image.width, rows)
+  const sleeve = image.height - palm.y - wrist
+  ctx.save()
+  ctx.transform(1, 0, Math.tan(turn), 1, 0, wrist)
+  ctx.drawImage(image, 0, palm.y + wrist, image.width, sleeve, -palm.x, 0, image.width, sleeve)
+  ctx.restore()
 }
 
-function paintedRod(ctx, image, scale, length, flex) {
+function paintedRod(ctx, image, scale, length, flex, turn) {
   // 手掌到拇指固定。上段按原画的纵坐标分段，竹节、红线和高光始终跟随同一处竹纹。
   const parts = 8
   const sourceStep = (tip - handle) / parts
@@ -48,7 +55,7 @@ function paintedRod(ctx, image, scale, length, flex) {
   const offset = i => flex / scale * (1 - i / parts) ** 2
   ctx.save()
   ctx.scale(scale, scale)
-  paintedGrip(ctx, image, handle)
+  paintedGrip(ctx, image, handle, turn)
   // 相邻区段沿同一条抛物线相接，多采样几行相同的纹理，防止旋转时出现透明细缝。
   for (let i = 0; i < parts; i++) {
     const x = offset(i)
@@ -162,9 +169,9 @@ function shaft(ctx, end, restEnd, flex) {
 
 export function drawBamboo(ctx, S) {
   ctx.save()
-  const { length, restLength, baseX, baseY, angle, flex, gripScale } = rodPose(S)
   const hold = openingGrip(S.inheritance, S.tick, S.reducedMotion)
   const owner = hold?.main ?? S.inheritance
+  const { length, restLength, baseX, baseY, angle, turn, flex, gripScale } = gripPose(S, owner?.size)
   const image = rodTexture(S.environment.darkness, owner)
   const scale = gripScale * (owner?.size ?? 1)
   const reach = gripScale * (hold?.reach ?? 0)
@@ -174,7 +181,7 @@ export function drawBamboo(ctx, S) {
     // 握点沿竹柄滑动，补偿到竿梢的距离，让铜环和棉线始终相接。
     ctx.save()
     ctx.translate(0, reach)
-    paintedRod(ctx, image, scale, length + reach, flex)
+    paintedRod(ctx, image, scale, length + reach, flex, turn)
     ctx.restore()
     if (hold?.alpha) {
       const other = rodTexture(S.environment.darkness, hold.other)
@@ -184,7 +191,7 @@ export function drawBamboo(ctx, S) {
         ctx.globalAlpha *= hold.alpha
         ctx.translate(hold.other.old ? -13 * gripScale : 0, hold.offset * gripScale)
         ctx.scale(size, size)
-        paintedGrip(ctx, other, 158)
+        paintedGrip(ctx, other, 158, turn)
         ctx.restore()
       }
     }

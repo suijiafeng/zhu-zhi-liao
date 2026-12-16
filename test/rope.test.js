@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGameState, resetRound, updateLayout } from '../src/game/state.js'
+import { beginSpinPointer, endSpinPointer } from '../src/game/clock.js'
 import { stepRope, ropePoints, ropeBead, toyPose } from '../src/game/draw/rope.js'
 import { rodPose } from '../src/game/rod.js'
 import { FLIGHT_TICKS } from '../src/game/constants.js'
@@ -29,7 +30,7 @@ function renderedRod(S) {
   return { grip, eye }
 }
 
-test('the grip stays fixed while the eyelet and string sway together and settle', () => {
+test('a taut string tugs the grip and stays on the eyelet until both settle', () => {
   for (const [w, h] of [[390, 844], [1280, 720]]) {
     const S = createGameState()
     updateLayout(S, w, h)
@@ -41,15 +42,49 @@ test('the grip stays fixed while the eyelet and string sway together and settle'
       stepScene(S)
       const { grip, eye } = renderedRod(S)
       const start = ropePoints(S)[0]
-      assert.ok(Math.hypot(grip[0] - rest.grip[0], grip[1] - rest.grip[1]) < 1e-8)
       assert.ok(Math.hypot(eye[0] - start.x, eye[1] - start.y) < 1e-8)
-      left ||= eye[0] < rest.eye[0] - 6
-      right ||= eye[0] > rest.eye[0] + 6
+      left ||= eye[0] < rest.eye[0] - 6 && grip[0] < rest.grip[0] - 1
+      right ||= eye[0] > rest.eye[0] + 6 && grip[0] > rest.grip[0] + 1
     }
     assert.ok(left && right)
     S.speed = 0
     for (let i = 0; i < 300; i++) stepScene(S)
-    assert.ok(Math.abs(renderedRod(S).eye[0] - rest.eye[0]) < .1)
+    const settled = renderedRod(S)
+    assert.ok(Math.abs(settled.eye[0] - rest.eye[0]) < .1)
+    assert.ok(Math.hypot(settled.grip[0] - rest.grip[0], settled.grip[1] - rest.grip[1]) < .1)
+  }
+})
+
+test('the palm follows a stroke on both axes and eases back unless motion is reduced', () => {
+  for (const [w, h] of [[390, 844], [1280, 720]]) {
+    for (const reduced of [false, true]) {
+      const S = createGameState()
+      updateLayout(S, w, h)
+      S.reducedMotion = reduced
+      const rest = renderedRod(S)
+      const stroke = () => {
+        stepScene(S)
+        const { grip, eye } = renderedRod(S)
+        const [start] = ropePoints(S)
+        assert.ok(Math.hypot(eye[0] - start.x, eye[1] - start.y) < 1e-8)
+        return Math.hypot(grip[0] - rest.grip[0], grip[1] - rest.grip[1])
+      }
+      beginSpinPointer(S, 1, { angle: -Math.PI * .75, distance: 160 })
+      const first = stroke()
+      for (let i = 0; i < 30; i++) stroke()
+      const { grip, eye } = renderedRod(S)
+      for (const axis of [0, 1]) {
+        const travel = rest.grip[axis] - grip[axis]
+        assert.ok(travel > 5 && travel < rest.eye[axis] - eye[axis])
+      }
+      const held = stroke()
+      assert.ok(reduced ? Math.abs(first - held) < 1e-8 : first > 0 && first < held)
+      endSpinPointer(S, 1)
+      const release = stroke()
+      assert.ok(reduced ? release < 1e-8 : release > held * .5)
+      for (let i = 0; i < 240; i++) stroke()
+      assert.ok(stroke() < .1)
+    }
   }
 })
 
