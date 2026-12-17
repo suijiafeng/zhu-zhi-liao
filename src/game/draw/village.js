@@ -2,6 +2,7 @@ import { bridgeHistory } from '../environment/bankHistory.js'
 import { drawBridgeStone } from './bridgeStone.js'
 import { mixPalette } from './color.js'
 import { oval, stroke, wash } from './ink.js'
+import { drawHouses } from './houses.js'
 import { drawPeachTree } from './peach.js'
 
 // 河岸以水线为原点。窄屏减少两岸的房屋数，保留桥、塔和近处的柳树。
@@ -53,6 +54,11 @@ function hills(ctx, width, { night, season }, random) {
 function pagoda(ctx, x, { night, snow }) {
   ctx.save()
   ctx.translate(x, -199)
+  // 低矮的院墙后仍能看到塔身下部，向下接到岸上，前面的树篱会挡住塔脚。
+  ctx.fillStyle = night ? '#132942' : '#8a8f83'
+  ctx.fillRect(-18, 114, 36, 69)
+  ctx.fillStyle = night ? '#263544' : '#c2b496'
+  ctx.fillRect(-21, 120, 42, 63)
   ctx.fillStyle = night ? '#0b1c37' : '#436073'
   ctx.fillRect(-1, -25, 2, 30)
   for (let j = 0; j < 4; j++) oval(ctx, 0, -19 + j * 5, 1 + j * .5, 2, ctx.fillStyle)
@@ -123,112 +129,6 @@ function thicket(ctx, x, y, r, { foliage, blossom, snow }, random) {
   }
 }
 
-function lantern(ctx, x, y, night) {
-  if (night) {
-    const halo = ctx.createRadialGradient(x, y, 3, x, y, 24)
-    halo.addColorStop(0, '#ff9424de')
-    halo.addColorStop(1, '#ff790000')
-    ctx.fillStyle = halo
-    ctx.fillRect(x - 24, y - 24, 48, 48)
-  }
-  ctx.fillStyle = '#75412c'
-  ctx.fillRect(x - .8, y - 15, 1.6, 23)
-  ctx.fillStyle = '#efab39'
-  ctx.fillRect(x - 1.2, y + 6, 2.4, 6)
-  oval(ctx, x, y, 5.5, 8.2, night ? '#f6621a' : '#c43f28')
-  oval(ctx, x + .9, y, 3.7, 7, night ? '#ffdb61' : '#f06734')
-  ctx.fillStyle = night ? '#fff3b2' : '#ffbc73'
-  ctx.fillRect(x + 1, y - 4.7, 1.2, 8.3)
-}
-
-// 一间屋的局部坐标以檐口中心为原点，白墙在背光的一侧高出瓦面。
-function house(ctx, x, y, size, { night, snow }, random) {
-  ctx.save()
-  ctx.translate(x, y - 66 * size)
-  ctx.scale(size, size)
-  const ink = night ? '#07152b' : '#203749'
-  const rim = night ? '#7193b4' : '#ffedc0'
-  const plaster = night ? '#728197' : '#fffae6'
-  const shade = night ? '#21324b' : '#adad9e'
-  const timber = night ? '#321d22' : '#6d402b'
-
-  ctx.fillStyle = wash(ctx, 0, -47, 0, 30, plaster, shade)
-  ctx.fillRect(-52, -38, 42, 104)
-  ctx.beginPath()
-  ctx.moveTo(-55, -44)
-  ctx.quadraticCurveTo(-51, -36, -31, -48)
-  ctx.quadraticCurveTo(-16, -37, -6, -43)
-  ctx.lineTo(-9, -36)
-  ctx.lineTo(-52, -34)
-  ctx.closePath()
-  ctx.fillStyle = ink
-  ctx.fill()
-  stroke(ctx, rim, 1.3)
-  ctx.fillStyle = wash(ctx, 0, 0, 0, 48, shade, plaster)
-  ctx.fillRect(-48, -2, 96, 68)
-  ctx.fillStyle = wash(ctx, 0, 3, 0, 21, '#13212fb3', '#13212f00')
-  ctx.fillRect(-48, 1, 96, 20)
-
-  ctx.beginPath()
-  ctx.moveTo(-59, -12)
-  ctx.quadraticCurveTo(-46, -7, -21, -38)
-  ctx.lineTo(22, -38)
-  ctx.quadraticCurveTo(47, -8, 59, -12)
-  ctx.quadraticCurveTo(54, 6, 0, 6)
-  ctx.quadraticCurveTo(-54, 6, -59, -12)
-  ctx.fillStyle = wash(ctx, 0, -39, 0, 7, night ? '#19344e' : '#537585', ink)
-  ctx.fill()
-  stroke(ctx, rim, 1.7)
-  for (let i = -10; i <= 10; i++) {
-    const t = i / 10
-    const end = 2 - 11 * t ** 4
-    ctx.beginPath()
-    ctx.moveTo(t * 21, -36)
-    ctx.quadraticCurveTo(t * 40, -12, t * 54, end)
-    stroke(ctx, '#99b7bc91', 1)
-    oval(ctx, t * 54, end, 1.7, 1.3, ink)
-  }
-  if (snow) {
-    // 顺屋脊铺开，瓦檐下缘露出一排黛瓦。
-    ctx.beginPath()
-    ctx.moveTo(-58, -13)
-    ctx.quadraticCurveTo(-44, -10, -22, -40)
-    ctx.lineTo(22, -40)
-    ctx.quadraticCurveTo(45, -9, 58, -13)
-    ctx.quadraticCurveTo(47, -4, 20, -6)
-    ctx.bezierCurveTo(4, -6, 0, -1, -20, -6)
-    ctx.quadraticCurveTo(-50, -6, -58, -13)
-    ctx.fillStyle = wash(ctx, 0, -40, 0, -4, snow, night ? '#6189b8' : '#c0d6e9')
-    ctx.fill()
-    ctx.beginPath()
-    ctx.moveTo(-21, -39)
-    ctx.lineTo(21, -39)
-    stroke(ctx, snow, 4)
-  }
-  ctx.fillStyle = timber
-  ctx.fillRect(-36, 9, 72, 38)
-  for (let j = 0; j < 4; j++) {
-    const sx = -33 + 17 * j
-    const lit = random() < .82 && night
-    ctx.fillStyle = lit ? wash(ctx, 0, 12, 0, 42, '#ef8531', '#ffef8b') : night ? '#192434' : '#3d4b50'
-    ctx.fillRect(sx, 12, 14, 29)
-    ctx.fillStyle = timber
-    ctx.fillRect(sx, 19, 14, 1.8)
-    ctx.fillRect(sx, 34, 14, 1.8)
-    ctx.fillRect(sx + 6, 12, 1.6, 29)
-    ctx.fillStyle = '#fac5848f'
-    ctx.fillRect(sx - 1, 13, 1, 27)
-  }
-  ctx.fillStyle = shade
-  ctx.fillRect(-38, 47, 76, 3)
-  for (const sx of [-42, 42]) {
-    ctx.fillStyle = timber
-    ctx.fillRect(sx - 2, 1, 4, 65)
-    if (random() < .78) lantern(ctx, sx, 17, night)
-  }
-  ctx.restore()
-}
-
 function bank(ctx, width, side, end, style, random) {
   const { night, snow } = style
   ctx.save()
@@ -240,18 +140,7 @@ function bank(ctx, width, side, end, style, random) {
     const size = 1.6 - x / end
     thicket(ctx, x, -72 * size, 58 * size, style, random)
   }
-  for (let x = end - 22; x >= -90;) {
-    const size = (.57 + 1.32 * (1 - x / end)) * (.81 + .28 * random())
-    house(ctx, x, -15, size, style, random)
-    if (style.eaves && size > 1 && x > 0) {
-      style.eaves.push({
-        x: (side === 1 ? x : width - x) * style.scale,
-        y: style.shore - (15 + 66 * size) * style.scale,
-        size: size * style.scale,
-      })
-    }
-    x -= 93 * size
-  }
+  drawHouses(ctx, width, side, end, style, random)
   ctx.fillStyle = night ? '#16263a' : '#4f6461'
   ctx.fillRect(0, -16, end + 24, 16)
   for (let x = 0; x < end; x += 24) {
