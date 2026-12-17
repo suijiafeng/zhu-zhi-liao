@@ -35,7 +35,7 @@
 
 <p align="center">
   <a href="docs/screenshots/practice.jpg"><img src="docs/screenshots/practice.jpg" width="32%" alt="夜间练习第二步，顶部五颗珠子标出当前步骤，目标是在绿区保持两秒"></a>
-  <a href="docs/screenshots/classic.jpg"><img src="docs/screenshots/classic.jpg" width="32%" alt="经典模式达到八连击，分数下方出现护盾，竹蝉周围亮起青色光圈"></a>
+  <a href="docs/screenshots/classic.jpg"><img src="docs/screenshots/classic.jpg" width="32%" alt="经典模式达到八连击，分数下方显示「护盾」"></a>
   <a href="docs/screenshots/flight.jpg"><img src="docs/screenshots/flight.jpg" width="32%" alt="中秋月圆，竹蝉在烟花中飞起，左下角按钮变为接蝉"></a>
 </p>
 

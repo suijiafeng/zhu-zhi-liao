@@ -162,15 +162,6 @@ export function drawToy(ctx, S) {
   ctx.save()
   ctx.translate(cx, cy)
   drawBamboo(ctx, S)
-  if (!S.broken && S.shield) {
-    ctx.beginPath()
-    ctx.ellipse(pose.x, pose.y, 35 * pose.scale, 24 * pose.scale, pose.rotation, 0, TAU)
-    ctx.fillStyle = '#61ffde22'
-    ctx.fill()
-    ctx.strokeStyle = '#a6fff4'
-    ctx.lineWidth = 1.8
-    ctx.stroke()
-  }
   drawBody(ctx, S, pose, !S.broken)
   ctx.restore()
 }
