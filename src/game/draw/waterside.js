@@ -8,6 +8,7 @@ import { nestAt } from '../environment/nest.js'
 import { createSky, celestialPosition } from './sky.js'
 import { drawHaze, drawWeather } from './weather.js'
 import { villagePainter } from './villageLayer.js'
+import { drawVillageLife } from './villageLife.js'
 import { drawWillows } from './willow.js'
 import { listenerProgress } from './rockingChair.js'
 import { drawNestRepair } from './nestRepair.js'
@@ -82,6 +83,7 @@ export function createWaterside(ctx, view) {
     sky(t, mod)
     if (!scene.quiet || scene.nest?.fledged) wildlife.sky(ctx, t)
     village()
+    drawVillageLife(ctx, scene, t, wind)
     drawShoreAir(ctx, scene, t)
     scene.chairVisit = chairVisit(scene)
     drawWillows(ctx, scene, t, wind)
