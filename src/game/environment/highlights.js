@@ -5,6 +5,33 @@ import { stormCalendar } from './stormStory.js'
 // 仅用于独立观赏，不读写用户的 zzl_world 年历存档。
 export const STORY_HIGHLIGHTS = [
   {
+    id: 'cat-alone',
+    title: '初春独坐 · 一只小橘猫',
+    year: '第 1 年 · 初春',
+    note: '最初码头上只有一只小橘猫，在春光里无所事事地晒太阳、伸懒腰',
+    seed: 0,
+    start: 0,
+    duration: 16,
+  },
+  {
+    id: 'cats-couple',
+    title: '仲春相遇 · 两只猫相伴',
+    year: '第 1 年 · 仲春',
+    note: '灰猫走上栈桥，两只猫相向而坐，在春风与暮色里你侬我侬',
+    seed: 0,
+    start: 21,
+    duration: 16,
+  },
+  {
+    id: 'cats-family',
+    title: '初夏添丁 · 一家三口',
+    year: '第 1 年 · 初夏',
+    note: '白额小猫晃晃悠悠走出来，两只大猫一左一右守在身旁',
+    seed: 0,
+    start: 70,
+    duration: 16,
+  },
+  {
     id: 'turtle-sparrow',
     title: '麻雀搭小龟',
     year: '第 1 年 · 夏',
