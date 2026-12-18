@@ -68,6 +68,105 @@
   .home[data-scenic=true] .scenic-pace:hover { opacity: 1; }
   .scenic-pace button:hover { color: #fffef5; }
 }
+.story-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 16px);
+  translate: -50% 0;
+  width: min(460px, calc(100cqw - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 2;
+}
+.story-controls {
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 18px;
+  border: 1px solid #fffeed66;
+  background: #082b3a66;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fffef5;
+}
+.story-nav {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font: 400 22px/1 var(--font-body);
+  color: #fffef5d9;
+  transition: background-color .2s, color .2s;
+}
+.story-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  text-align: center;
+  color: inherit;
+  text-shadow: 0 1px 3px #012530a6;
+}
+.story-caption strong {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 6px;
+  font: 500 14px/1.3 var(--font-body);
+  letter-spacing: .06em;
+}
+.story-caption em {
+  font: 400 11px/1.2 var(--font-body);
+  opacity: .78;
+}
+.story-caption span {
+  font: 400 12px/1.35 var(--font-body);
+  opacity: .88;
+}
+.story-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: min(46cqh, 280px);
+  overflow-y: auto;
+  border-radius: 16px;
+  border: 1px solid #fffeed66;
+  background: #072635cc;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.story-list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font: 400 13px/1.35 var(--font-body);
+  color: #fffef5d9;
+  text-align: left;
+  transition: background-color .15s, color .15s;
+}
+.story-list button small {
+  font-size: 11px;
+  opacity: .72;
+  white-space: nowrap;
+}
+.story-list button[aria-current=true] {
+  background: #fffef52e;
+  color: #fffef5;
+}
+@media (hover: hover) {
+  .story-nav:hover, .story-list button:hover {
+    background: #fffef522;
+    color: #fffef5;
+  }
+}
 .home-layout {
   --title-x: 48.5cqw;
   --title-y: 22cqh;
