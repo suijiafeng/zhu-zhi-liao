@@ -1,0 +1,225 @@
+import { homeEnvironment } from './home.js'
+import { stormCalendar } from './stormStory.js'
+import { daysPerYear, growingYear, previewAtDay, previewYear, seasons } from './seasons.js'
+import { dockCats } from './cats.js'
+import { nestAt } from './nest.js'
+import { fishingAt, riverFamily } from './fishing.js'
+import { chairVisit } from './rockingChair.js'
+import { bridgeHistory, peachHistory } from './bankHistory.js'
+import { peachStorm } from './peachStorm.js'
+import { riverResident } from './riverLife.js'
+import { inheritanceAt } from './inheritance.js'
+import { weatherTypes } from './weather.js'
+
+export const TIMELINE_YEARS = 100
+export const TIMELINE_SPAN = TIMELINE_YEARS * previewYear
+export const TIMELINE_SPEEDS = [1, 4, 12]
+
+const seasonNames = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' }
+
+export function formatTimelineStamp(scene) {
+  const year = (scene.yearIndex ?? 0) + 1
+  const season = seasonNames[scene.season] ?? '春'
+  const weather = weatherTypes[scene.weather]?.name ?? ''
+  return `第 ${year} 年 · ${season}${weather ? ' · ' + weather : ''}`
+}
+
+// 为当前水乡种子动态算出百年间的关键转折刻度（同一座水乡，同一条时间线）。
+export function chronicleMilestones(seed) {
+  const stormDay = firstStormDay(seed)
+  const list = [
+    { year: 1, seconds: 2, label: '第 1 年 · 独猫初春' },
+    { year: 1, seconds: 24, label: '第 1 年 · 两猫相遇' },
+    { year: 1, seconds: 74, label: '第 1 年 · 添丁三口' },
+    { year: 5, seconds: 4 * previewYear + 24, label: '第 5 年 · 童伴与回头鸭' },
+    { year: 11, seconds: 10 * previewYear + 150, label: '第 11 年 · 灰猫远去' },
+    { year: 14, seconds: 13 * previewYear + 28, label: '第 14 年 · 白额独坐' },
+    { year: 17, seconds: 16 * previewYear + 24, label: '第 17 年 · 空位四年' },
+    { year: 21, seconds: 20 * previewYear + 24, label: '第 21 年 · 旧篓归来' },
+    { year: 41, seconds: 40 * previewYear + 24, label: '第 41 年 · 船夫换代' },
+    { year: 60, seconds: 59 * previewYear + 78, label: '第 60 年 · 一甲子传竿' },
+  ]
+  if (stormDay != null) {
+    const stormYear = growingYear(stormDay) + 1
+    const sec = Math.max(0, previewAtDay(stormDay) - 12)
+    list.push({ year: stormYear, seconds: sec, label: `第 ${stormYear} 年 · 折枝风暴` })
+  }
+  return list.sort((a, b) => a.seconds - b.seconds)
+}
+
+function firstStormDay(seed) {
+  for (let year = 16; year < 36; year++) {
+    const day = peachStorm(seed, year)
+    if (day != null && growingYear(day) === year) return day
+  }
+  return null
+}
+
+// 读取同一时刻、同一座水乡里所有角色与背景的真实处境。
+// 无论是否在镜头中央，每一个角色和物件在时间线上都有自己的故事。
+export function chronicleCast(scene) {
+  const year = scene.yearIndex ?? 0
+  const seed = scene.worldSeed ?? 0
+  const worldDay = scene.worldDay ?? seasons.spring.start - 1
+  const s = { ...scene, titleScreen: true }
+
+  const cats = dockCats(s)
+  const catIds = cats.map(c => c.id)
+  const catGen = Math.floor(year / 16) + 1
+  let catTag = '空码头'
+  let catLine = '此刻码头空着，木板留着旧爪印，静静等下一回踏上栈桥的猫。'
+  if (s.shelter >= 1) {
+    catTag = '避雨中'
+    catLine = '风雨太大，码头的猫一家早已退回屋檐下躲着，等雨势缓了再走回来。'
+  } else if (catIds.length === 1 && catIds[0] === 'ginger') {
+    catTag = '1 只 · 独坐'
+    catLine = `第 ${catGen} 代小橘猫独自占着栈桥，无所事事地晒太阳、舔毛、看河面发呆。`
+  } else if (catIds.length === 2 && catIds.includes('silver') && catIds.includes('ginger')) {
+    catTag = '2 只 · 相伴'
+    catLine = '灰猫也上了栈桥，两只猫相向而坐，在风声与水影里静静你侬我侬。'
+  } else if (catIds.length === 3) {
+    catTag = '3 只 · 一家'
+    catLine = '一家三口挤在栈桥上，两只大猫守在两侧，中间的白额小猫一天天长圆。'
+  } else if (catIds.length === 2 && catIds.includes('blaze')) {
+    catTag = '2 只 · 相守'
+    catLine = '灰猫已经离开，步子变慢的老橘猫仍和早已长大的白额守在同一块木板上。'
+  } else if (catIds.length === 1 && catIds[0] === 'blaze') {
+    catTag = '1 只 · 独守'
+    catLine = '两只老猫相继离开，长圆的白额胖猫独自坐在码头上无所事事地打盹，像极了最初那年春天。'
+  }
+
+  const duckGen = Math.floor(year / 6) + 1
+  const duckYear = year % 6
+  const duckHere = s.life === 'ducks'
+  const duckLine = duckYear === 0
+    ? '第 ' + duckGen + ' 代白鸭妈妈正领着两只小鸭学游水，不时回头等队尾的栗顶。'
+    : duckYear === 2
+      ? '当年紧跟妈妈的黄绒小鸭已经长大，这个夏天轮到它带着两只新幼鸭游过石桥。'
+      : duckYear >= 4
+        ? '白鸭妈妈老了、渐渐落到队尾，这回换成长大的栗顶放慢脚步回头等妈妈。'
+        : `第 ${duckGen} 代鸭一家在河湾里各自长大，羽毛渐丰，水路也熟了。`
+
+  const family = riverFamily(year)
+  const fish = fishingAt(s)
+  const chair = chairVisit(s)
+  const owner = inheritanceAt(worldDay)
+  const bankHere = Boolean(fish || chair)
+  let bankTag = `第 ${owner.generation + 1} 代`
+  let bankLine
+  if (owner.handover) {
+    bankTag = '冬末传竿'
+    bankLine = '一甲子将尽，老人往竹竿柄端挪了挪手，另一只系着红绳的小手伸过来一起握稳。'
+  } else if (family?.empty) {
+    bankTag = '空石阶'
+    bankLine = '老爷爷不在了，右岸的平石与石阶空着四年，只有河水一遍遍拍过旧岸。'
+  } else if (family?.child) {
+    bankTag = '老少同游'
+    bankLine = fish
+      ? '老爷爷在右岸看漂，系着红绳的孩子坐在身旁，悄悄记住了那只旧竹篓的模样。'
+      : '这一年，老爷爷常带着孩子去右岸看漂，也在左岸柳下的摇椅旁打盹。'
+  } else if (family?.elder === false) {
+    bankTag = '故人归来'
+    bankLine = chair
+      ? '当年在石阶旁看漂的孩子也老了，如今坐上了左岸柳下同一把摇椅。'
+      : '当年的孩子长大后，提着那只旧竹篓重新坐回了右岸平石。'
+  } else {
+    bankTag = '老爷爷'
+    bankLine = chair
+      ? '老爷爷在左岸柳荫里摇着椅子打盹，风吹过柳条，竹蝉的声响还在耳边。'
+      : '老爷爷提着旧竹篓来去，右岸平石与左岸摇椅记着他半辈子的晴雨。'
+  }
+
+  const nest = nestAt(s)
+  const layerCount = nest?.layers?.length ?? 1
+  const nestTag = nest?.single ? '孤燕独守' : `${layerCount} 层泥痕`
+  const nestLine = nest?.single
+    ? `换代前的一年，左岸屋檐下只剩一只老燕独自飞回，守着 ${layerCount} 层旧泥修补巢口。`
+    : `左岸屋檐下的旧巢已叠了 ${layerCount} 圈深浅不一的泥痕，成对春燕年年回来添泥育雏。`
+
+  const boatGen = Math.floor(year / 40) + 1
+  const patchAge = year % 7
+  const boatHere = Boolean(s.boat)
+  const boatLine = boatHere
+    ? `第 ${boatGen} 代船夫正戴着斗笠摇橹经过河心，船身那块补了 ${patchAge} 年的木板已渐渐被河水浸深。`
+    : `第 ${boatGen} 代船夫的乌篷船常在远侧水道往返，每七年补一块新板，四十年换一双手掌桨。`
+
+  const turtle = riverResident({ ...s, life: 'turtle' })
+  const turtleAge = Math.floor(turtle?.age ?? 0)
+  const turtleLine = s.life === 'turtle'
+    ? `这只 ${turtleAge} 岁的石龟正借着暖光爬上浅滩晒背，它活得比岸上的猫与人都久，背甲纹路逐年加深。`
+    : `河湾深处住着一只 ${turtleAge} 岁的石龟，平时藏在水下，只在退水暖日露面晒背。`
+
+  const koi = riverResident({ ...s, life: 'koi' })
+  const koiAge = Math.floor(koi?.age ?? 0)
+  const koiLine = s.life === 'koi'
+    ? `这条 ${koiAge} 岁的红白锦鲤正跃出木桩与荷叶间的水道，身上的缺口红斑陪它走过了许多年。`
+    : `木桩与荷丛间游着一条 ${koiAge} 岁的锦鲤，三十二年一轮，静静陪过码头上两代猫。`
+
+  const egret = riverResident({ ...s, life: 'egret' })
+  const egretAge = Math.floor(egret?.age ?? 0)
+  const egretHere = s.life === 'egret' || s.shallowEgret != null
+  const egretLine = egretHere
+    ? `这只 ${egretAge} 岁的白鹭正立在浅水边凝神等鱼，年轻时常扑空，如今出喙越来越稳。`
+    : `河湾里的白鹭如今 ${egretAge} 岁，十六年换一代，退水时会走近晒背石旁等小橙鱼。`
+
+  const peach = peachHistory(seed, year, worldDay)
+  const peachTag = peach.sprouting ? '断口抽芽' : peach.scar > .08 ? '留疤愈合' : `树龄 ${year + 1} 年`
+  const peachLine = peach.stormDay != null && worldDay >= peach.stormDay
+    ? '那场夏日强风刚吹折了一根低枝，树身留下浅色新疤，折枝落进水里成了别人的故事。'
+    : peach.sprouting
+      ? '去年折断的枝口今年抽出了两片嫩绿新芽，其余花枝照常在春风里落瓣入水。'
+      : peach.scar > .08
+        ? '树干越长越粗，当年风暴留下的断口正在一年年慢慢长合。'
+        : `右岸这株桃树已在水边长了 ${year + 1} 年，春落花瓣、夏遮浓荫、冬枝挂雪。`
+
+  const stones = bridgeHistory(seed, year)
+  const freshCount = stones.filter(st => st.fresh > .25).length
+  const mossLevel = Math.round(stones.reduce((sum, st) => sum + st.moss, 0) / stones.length * 100)
+  const bridgeTag = freshCount ? `新补 ${freshCount} 石` : `青苔 ${mossLevel}%`
+  const bridgeLine = freshCount
+    ? `石拱桥桥脚有 ${freshCount} 处刚换过浅色新石料，其余旧石仍覆着厚厚青苔，默默看着百年船来船往。`
+    : `无人细看时，石桥桥脚的青苔已爬到 ${mossLevel}%，它不言不语，却见证了桥下所有人的百年。`
+
+  return [
+    { id: 'cats', label: '码头猫', present: cats.length > 0, tag: catTag, line: catLine },
+    { id: 'ducks', label: '鸭一家', present: duckHere, tag: `第 ${duckGen} 代`, line: duckLine },
+    { id: 'bank', label: '右岸一家', present: bankHere, tag: bankTag, line: bankLine },
+    { id: 'nest', label: '旧燕巢', present: true, tag: nestTag, line: nestLine },
+    { id: 'boat', label: '乌篷船', present: boatHere, tag: `第 ${boatGen} 代`, line: boatLine },
+    { id: 'turtle', label: '石龟', present: s.life === 'turtle', tag: `${turtleAge} 岁`, line: turtleLine },
+    { id: 'koi', label: '锦鲤', present: s.life === 'koi', tag: `${koiAge} 岁`, line: koiLine },
+    { id: 'egret', label: '白鹭', present: egretHere, tag: `${egretAge} 岁`, line: egretLine },
+    { id: 'peach', label: '桃树', present: true, tag: peachTag, line: peachLine },
+    { id: 'bridge', label: '石桥', present: true, tag: bridgeTag, line: bridgeLine },
+  ]
+}
+
+// 单一时间主线时钟：在同一座水乡（同一个 seed）上连续推进百年，支持无闪烁变速与暂停。
+export function createChronicleClock(seed, anchorSeconds, startTime, initialSpeed = 1) {
+  let baseTime = startTime
+  let baseSeconds = ((anchorSeconds % TIMELINE_SPAN) + TIMELINE_SPAN) % TIMELINE_SPAN
+  let speed = initialSpeed
+
+  function secondsAt(t) {
+    const raw = baseSeconds + Math.max(0, t - baseTime) * speed
+    return ((raw % TIMELINE_SPAN) + TIMELINE_SPAN) % TIMELINE_SPAN
+  }
+
+  return {
+    at(t) {
+      const sec = secondsAt(t)
+      const frame = homeEnvironment(sec, seed)
+      frame.previewDay = frame.worldDay
+      frame.worldDay = stormCalendar(frame.previewDay, seed)
+      frame.timelineSeconds = sec
+      return frame
+    },
+    setSpeed(nextSpeed, t) {
+      baseSeconds = secondsAt(t)
+      baseTime = t
+      speed = nextSpeed
+    },
+    stop() {},
+    resume() { return false },
+  }
+}
