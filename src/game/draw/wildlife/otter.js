@@ -83,7 +83,9 @@ export function otter(c, s, t) {
   const hold = ease((p - .31) / .105) * (1 - ease((p - .735) / .085))
   const variant = seedFor(s.worldSeed, s.yearIndex)
   const side = variant & 1 ? 1 : -1
-  const turn = side * (Math.sin((p - .36) * 16) * hold + .75 * (peek - rise))
+  // 捧起贝壳时顺势朝左侧码头望一眼，和栈桥上的猫彼此打量。
+  const glance = hold * ease((p - .42) / .14) * ease((.68 - p) / .12)
+  const turn = lerp(side * (Math.sin((p - .36) * 16) * hold + .75 * (peek - rise)), -.95, glance)
   const blink = Math.abs(p - .2) < .008 || Math.abs(p - .64) < .014 || dive > .14
   const y = s.shore + s.dock.water * (s.h > s.w ? .22 : .29)
   const depth = waterDepth(s, y)
@@ -93,10 +95,11 @@ export function otter(c, s, t) {
   const center = lerp(s.w * .54, Math.max(s.w * .364, s.dock.width + 76 * size), nearDock)
   const drift = -35 * (1 - rise) + 24 * dive + 4 * Math.sin(t * 1.2)
   const x = center + size * side * drift * (1 - .6 * nearDock)
+  const visible = peek * (1 - dive)
+  s.otter = visible > .15 ? { x, y, visible } : null
   c.translate(x, y)
   c.scale(size, size)
   c.globalAlpha *= airFade(s, depth)
-  const visible = peek * (1 - dive)
   oval(c, 0, 4, 38 * visible, 6, '#0b37445e')
   for (let i = 0; i < 2; i++) {
     const r = (t * .48 + i * .5) % 1

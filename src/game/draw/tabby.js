@@ -22,10 +22,15 @@ function pose(scene, t, alert, place, together) {
   const fish = prey && scene.life === 'koi'
     ? attention * ease((prey.x - x + size * 75) / (size * 180)) : 0
   const gaze = fish ? Math.atan2(prey.y - y + size * 25, Math.max(size * 24, prey.x - x)) : 0
+  // 水獭从码头外探头捧贝壳时，猫会停下打盹、转头好奇端详片刻。
+  const otter = scene.life === 'otter' && scene.otter ? scene.otter : null
+  const curious = otter && !cat.faceLeft
+    ? attention * otter.visible * ease((otter.x - x + size * 100) / (size * 280)) : 0
+  const otterGaze = curious ? Math.atan2(otter.y - y + size * 16, Math.max(size * 30, otter.x - x)) : 0
 
   // 放飞和惊吓会打断休息。身体先缩后弹，前爪比头部晚半拍跟上。
   const phase = (idle + offset) % 39
-  const quiet = (1 - wake) * (1 - hunt) * (1 - fish)
+  const quiet = (1 - wake) * (1 - hunt) * (1 - fish) * (1 - curious)
   const sleep = ease((phase - 20 + 7 * old) / 2) * ease((39 - phase) / 2) * quiet
   const bask = scene.weather === 'clear' && !scene.night
     ? quiet * ease(phase / 2) * ease((6 - phase) / 1.4) * (1 - sleep) : 0
@@ -37,13 +42,13 @@ function pose(scene, t, alert, place, together) {
   const pounce = hunt * (.63 + .37 * Math.sin(8 * t))
   const chin = flying ? Math.atan2(targetY - y, Math.max(40, targetX - x)) * .57
     : -.13 - listen * .36 + Math.sin(t * 1.25) * .085
-  const tilt = chin + (.13 + .62 * gaze) * fish * (1 - sleep) + (.57 + .12 * Math.sin(8 * t)) * lick
-    + .22 * stretch + .31 * sleep - .17 * bask - .12 * hunt
-  const dx = 2 + 7 * fish + 21 * pounce + 45 * stretch + (together ? 4 : 25) * sleep - 8 * spring
-  const dy = -78 - listen * 5 + Math.sin(t * 2.5) + fish * 14 * (1 - sleep) + lick * 16 + stretch * 46 + sleep * 55 + old * 7 * (1 - sleep)
+  const tilt = chin + (.13 + .62 * gaze) * fish * (1 - sleep) + (.08 + .48 * otterGaze) * curious * (1 - sleep)
+    + (.57 + .12 * Math.sin(8 * t)) * lick + .22 * stretch + .31 * sleep - .17 * bask - .12 * hunt
+  const dx = 2 + 7 * fish + 10 * curious + 21 * pounce + 45 * stretch + (together ? 4 : 25) * sleep - 8 * spring
+  const dy = -78 - listen * 5 + Math.sin(t * 2.5) + (fish * 14 + curious * 9) * (1 - sleep) + lick * 16 + stretch * 46 + sleep * 55 + old * 7 * (1 - sleep)
   return {
     dx: lerp(dx, 1, duck), dy: lerp(dy, -49, duck), tilt: lerp(tilt, -.44, duck),
-    wake, sleep, bask, lick, stretch, pounce, spring, start, flinch,
+    wake: Math.max(wake, curious * .55), sleep, bask, lick, stretch, pounce, spring, start, flinch,
   }
 }
 
@@ -254,6 +259,24 @@ export function dockCatPlaces(scene) {
   return places.sort((a, b) => a.y - b.y)
 }
 
+function coatPalette(cat, darkness) {
+  const kind = cat.coat ?? (cat.id === 'silver' ? 'silver' : 'ginger')
+  const white = mixColor('#fff7dc', '#ffdb9d', darkness)
+  if (kind === 'silver') {
+    return { dark: mixColor('#435265', '#212742', darkness), mid: '#8192a1', fur: '#c1d1da', white }
+  }
+  if (kind === 'tabby') {
+    return { dark: mixColor('#513826', '#251c24', darkness), mid: '#926d48', fur: '#cea97b', white }
+  }
+  if (kind === 'tuxedo') {
+    return { dark: mixColor('#1f2536', '#101524', darkness), mid: '#353f52', fur: '#515d72', white }
+  }
+  if (kind === 'calico') {
+    return { dark: mixColor('#5c3624', '#2a1d24', darkness), mid: '#e28f48', fur: '#f6d8a6', white }
+  }
+  return { dark: mixColor('#a64215', '#652e29', darkness), mid: '#ed822a', fur: '#ffb841', white }
+}
+
 function drawCat(c, scene, t, breeze, alert, place, together) {
   const { darkness, shelter } = scene
   const { cat, size, travel, returning, action } = place
@@ -287,13 +310,10 @@ function drawCat(c, scene, t, breeze, alert, place, together) {
   c.translate(x, y)
   c.scale(size, size)
   if (travel ? !returning : cat.faceLeft) c.scale(-1, 1)
-  const silver = cat.id === 'silver'
-  const dark = silver ? mixColor('#435265', '#212742', darkness) : mixColor('#a64215', '#652e29', darkness)
-  const white = mixColor('#fff7dc', '#ffdb9d', darkness)
-  const fur = silver ? '#c1d1da' : '#ffb841'
+  const { dark, mid, fur, white } = coatPalette(cat, darkness)
   const coat = c.createLinearGradient(-31, -11, 21, -28)
   coat.addColorStop(0, dark)
-  coat.addColorStop(.34, silver ? '#8192a1' : '#ed822a')
+  coat.addColorStop(.34, mid)
   coat.addColorStop(.67, fur)
   coat.addColorStop(1, white)
   const curl = Math.max(cat.curl ?? 0, .8 * place.duck)
