@@ -33,7 +33,7 @@ import './roundPanels.css'
 
 function readHud(S) {
   if (S.practice) return practiceHud(S)
-  if (S.leisure) return { mode: 'leisure', scene: describeEnvironment(S.environment) }
+  if (S.leisure) return { mode: 'leisure', scene: describeEnvironment(S.environment), night: !!S.environment.night }
   return S.mode === 'classic' ? classicHud(S) : endlessHud(S)
 }
 
@@ -173,6 +173,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     lastSceneRef.current = S.environment
+    if (S.leisure) setHud(readHud(S))
     canvas.focus({ preventScroll: true })
     if (!S.voice) {
       try {
@@ -211,6 +212,9 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
       const changed = score !== S.score || combo !== S.combo || charged !== (S.flyCharge >= 100)
       if (changed || previousStep !== S.practice?.step || previousCatch !== catchStage(S)) {
         flushSync(() => setHud(readHud(S)))
+      } else if (S.leisure && S.tick % 15 === 0) {
+        const next = readHud(S)
+        setHud(prev => (prev.scene === next.scene && prev.night === next.night ? prev : next))
       } else if (!S.leisure && (S.tick % 6 === 0 || wasPinching)) {
         setHud(readHud(S))
       }
@@ -238,7 +242,7 @@ export default function Game({ mode, best, lastSceneRef, onGameOver, onBack, sou
   }, [phase])
 
   return (
-    <div ref={gameRef} className={`game-shell ${S.environment.night ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}>
+    <div ref={gameRef} className={`game-shell ${(S.leisure ? hud.night : S.environment.night) ? 'game-shell--night' : ''} game-shell--${mode} ${S.practice ? 'practice-step-' + hud.step : ''}`}>
       <Landscape readyRef={landscapeReady} fieldRef={wrapRef} game={S}
         quiet={showField && !S.leisure} active={phase === 'playing' || phase === 'ready'} />
       <div className="playfield" ref={wrapRef}>

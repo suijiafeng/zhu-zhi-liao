@@ -57,14 +57,14 @@ export function createWaterside(ctx, view) {
   const wildlife = createWildlife(scene)
   return (t, game) => {
     const mod = game?.mod
-    const environment = game?.environment ?? view?.year?.(t) ?? homeEnvironment(t, view?.seed)
+    const environment = view?.year?.(t) ?? game?.environment ?? homeEnvironment(t, view?.seed)
     scene.previewDay = environment.previewDay
     Object.assign(scene, environment)
     scene.quiet = view?.quiet ?? (!!game && game.mode !== 'leisure')
     scene.titleScreen = !game
     scene.weatherTick = game?.tick ?? environment.weatherTick ?? t * 60
     prepareStormStory(scene)
-    if (!game) view?.light?.(scene.darkness)
+    view?.light?.(scene.darkness)
     if (!game && scene.quiet && scene.skyEvent === 'rainbow') scene.detailAlpha *= .25
     scene.sun = celestialPosition(scene)
     scene.motion = projectReactions(game, t, scene, view)
