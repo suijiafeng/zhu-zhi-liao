@@ -13,7 +13,7 @@ import StampWall from './StampWall.jsx'
 import ModCodex from './ModCodex.jsx'
 import Landscape from './Landscape.jsx'
 import ToyPortrait from './ToyPortrait.jsx'
-import { STORY_HIGHLIGHTS } from '../game/environment/highlights.js'
+import { STORY_ARCS, STORY_HIGHLIGHTS } from '../game/environment/highlights.js'
 import title from '../assets/title.webp'
 import './paperHome.css'
 import './collection.css'
@@ -71,6 +71,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   const [panel, setPanel] = useState(null)
   const [scenic, setScenic] = useState(false)
   const [scenicMode, setScenicMode] = useState('preview')
+  const [storyArc, setStoryArc] = useState('all')
   const [chapter, setChapter] = useState(0)
   const [chapterList, setChapterList] = useState(false)
   const [seen] = useState(readSeenMods)
@@ -97,16 +98,26 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
     if (mode === 'leisure' || mode === 'practice') unlockAudio()
     onSelect(mode)
   }
-  const activeHighlight = scenic && scenicMode === 'story' ? chapter : null
-  const currentStory = STORY_HIGHLIGHTS[chapter]
-  const stepChapter = delta => setChapter(i => (i + delta + STORY_HIGHLIGHTS.length) % STORY_HIGHLIGHTS.length)
+  const arcIndices = storyArc === 'all'
+    ? STORY_HIGHLIGHTS.map((_, i) => i)
+    : STORY_HIGHLIGHTS.reduce((list, item, i) => (item.arc === storyArc ? [...list, i] : list), [])
+  const posInArc = Math.max(0, arcIndices.indexOf(chapter))
+  const activeIndex = arcIndices[posInArc] ?? 0
+  const activeHighlight = scenic && scenicMode === 'story' ? activeIndex : null
+  const currentStory = STORY_HIGHLIGHTS[activeIndex]
+  const stepChapter = delta => setChapter(arcIndices[(posInArc + delta + arcIndices.length) % arcIndices.length])
+  const selectArc = arcId => {
+    setStoryArc(arcId)
+    const first = arcId === 'all' ? 0 : STORY_HIGHLIGHTS.findIndex(item => item.arc === arcId)
+    if (first >= 0) setChapter(first)
+  }
   return (
     <main className="home" data-scenic={scenic}>
       <Landscape
         quiet={!scenic}
         preview={!scenic || scenicMode === 'preview'}
         highlightIndex={activeHighlight}
-        onHighlightEnd={setChapter}
+        onHighlightEnd={() => stepChapter(1)}
         portrait={portrait}
       />
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
@@ -130,22 +141,31 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
         <aside className="story-bar" aria-label="水乡往事章节">
           {chapterList && (
             <ol className="story-list">
-              {STORY_HIGHLIGHTS.map((item, i) => (
-                <li key={item.id}>
-                  <button type="button" aria-current={i === chapter ? 'true' : undefined}
-                    onClick={() => { setChapter(i); setChapterList(false) }}>
-                    <span>{item.title}</span>
-                    <small>{item.year}</small>
-                  </button>
-                </li>
-              ))}
+              {arcIndices.map(i => {
+                const item = STORY_HIGHLIGHTS[i]
+                return (
+                  <li key={item.id}>
+                    <button type="button" aria-current={i === activeIndex ? 'true' : undefined}
+                      onClick={() => { setChapter(i); setChapterList(false) }}>
+                      <span>{item.title}</span>
+                      <small>{item.year}</small>
+                    </button>
+                  </li>
+                )
+              })}
             </ol>
           )}
+          <div className="story-arcs" role="group" aria-label="选择故事线">
+            {STORY_ARCS.map(arc => (
+              <button key={arc.id} type="button" aria-pressed={storyArc === arc.id}
+                onClick={() => selectArc(arc.id)}>{arc.label}</button>
+            ))}
+          </div>
           <div className="story-controls">
             <button type="button" className="story-nav" aria-label="上一幕" onClick={() => stepChapter(-1)}>‹</button>
             <button type="button" className="story-caption" aria-expanded={chapterList}
               onClick={() => setChapterList(open => !open)}>
-              <strong>{currentStory.title}<em>{chapter + 1}/{STORY_HIGHLIGHTS.length} · {currentStory.year}</em></strong>
+              <strong>{currentStory.title}<em>{posInArc + 1}/{arcIndices.length} · {currentStory.year}</em></strong>
               <span>{currentStory.note}</span>
             </button>
             <button type="button" className="story-nav" aria-label="下一幕" onClick={() => stepChapter(1)}>›</button>

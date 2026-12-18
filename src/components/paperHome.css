@@ -76,8 +76,32 @@
   width: min(460px, calc(100cqw - 28px));
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   z-index: 2;
+}
+.story-arcs {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.story-arcs button {
+  padding: 4px 10px;
+  border-radius: 100px;
+  border: 1px solid #fffeed4d;
+  background: #082b3a59;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font: 500 12px/1.2 var(--font-body);
+  letter-spacing: .04em;
+  color: #fffef5cc;
+  text-shadow: 0 1px 2px #01253099;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.story-arcs button[aria-pressed=true] {
+  background: #fffef538;
+  border-color: #fffeedaa;
+  color: #fffef5;
 }
 .story-controls {
   display: grid;
