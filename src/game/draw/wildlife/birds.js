@@ -186,11 +186,13 @@ export function sparrow(c, s, t, state, wind) {
   c.translate(lerp(x, -.05 * w, escape), lerp(y, -90, escape))
   const k = .76 * depthScale(s, depth)
   c.scale(escape > 0 ? (state.alarm < 2.4 ? k : -k) : b[0] > a[0] ? -k : k, k)
-  sparrowBody(c, t, air, wind(x))
+  // 渡船经过河心或水面有动静时，落在木桩上的麻雀轻轻歪头张望。
+  const glance = air < .05 && (s.boat || s.prey) ? .28 * Math.sin(t * 2.2) : 0
+  sparrowBody(c, t, air, wind(x), 0, 0, glance)
 }
 
 // 以脚趾为原点，石面和龟背上的麻雀也用同一身羽毛。
-export function sparrowBody(c, t, air, breeze, nap = 0, peck = 0) {
+export function sparrowBody(c, t, air, breeze, nap = 0, peck = 0, glance = 0) {
   c.translate(0, -15 - Math.sin(13 * t) * air * 4 + 4 * nap)
   for (const side of [-1, 1]) line(c, '#64362a', 2, side * 4, 5, side * 4, 15 - 9 * air, side * 4 - 4, 15 - 9 * air)
   c.rotate(-.65 * peck)
@@ -200,7 +202,7 @@ export function sparrowBody(c, t, air, breeze, nap = 0, peck = 0) {
   for (let i = 0; i < 3; i++) line(c, '#ffdba3', 1.6, 2 + 4 * i, -6, 6 + 4 * i, -2)
   if (air > .02) wings(c, t * 21, .72 * Math.sqrt(air), '#724736', '#af8555')
   c.translate(-10 + 7 * nap, -8 + 3 * nap)
-  c.rotate((.23 * Math.sin(t * 3.4) + .5 * Math.max(0, Math.cos(t * 3)) ** 8) * (1 - nap) - 1.6 * nap - .6 * peck)
+  c.rotate((.23 * Math.sin(t * 3.4) + .5 * Math.max(0, Math.cos(t * 3)) ** 8 + glance) * (1 - nap) - 1.6 * nap - .6 * peck)
   oval(c, 0, 0, 10, 9, '#fff2cd', 0, '#6b4233')
   oval(c, 0, -4, 10, 6, '#8c4c2f', .07)
   oval(c, 3, 2, 3, 3, '#562f27')
