@@ -69,6 +69,7 @@ function HomeDetails({ panel, setPanel, play, stamps, seen, practiced }) {
 export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onToggleSound, portrait }) {
   const [panel, setPanel] = useState(null)
   const [scenic, setScenic] = useState(false)
+  const [scenicDaily, setScenicDaily] = useState(false)
   const [seen] = useState(readSeenMods)
   const menuButton = useRef(null)
   const wasOpen = useRef(false)
@@ -92,7 +93,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   }
   return (
     <main className="home" data-scenic={scenic}>
-      <Landscape quiet={!scenic} portrait={portrait}/>
+      <Landscape quiet={!scenic} preview={!scenic || !scenicDaily} portrait={portrait}/>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
         <defs>
           <filter id="silk" colorInterpolationFilters="sRGB">
@@ -102,6 +103,12 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
       </svg>
       <button type="button" className="panorama" aria-label={scenic ? '返回首页菜单' : '只看风景'}
         onClick={() => setScenic(!scenic)} />
+      <div className="scenic-pace" role="group" aria-label="观景节奏" inert={scenic ? undefined : ''}>
+        <button type="button" aria-pressed={!scenicDaily} title="四季快览：五分钟一年"
+          onClick={() => setScenicDaily(false)}>快览</button>
+        <button type="button" aria-pressed={scenicDaily} title="逐日观景：二十四秒一天"
+          onClick={() => setScenicDaily(true)}>逐日</button>
+      </div>
       <div className="home-layout" inert={scenic ? '' : undefined}>
         <h1 className="brand"><img draggable="false" src={title} alt="竹知了"/><span className="seal"><Icon name="cicada"/></span></h1>
         <ToyPortrait soundOn={soundOn} portrait={portrait}/>

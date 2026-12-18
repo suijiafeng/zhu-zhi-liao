@@ -6,7 +6,7 @@ import { inheritanceAt } from '../game/environment/inheritance.js'
 
 const FRAME_MS = 1000 / 24
 
-export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = !!game && game.mode !== 'leisure', active = true }) {
+export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = !!game && game.mode !== 'leisure', preview = quiet, active = true }) {
   const layer = useRef(null)
   const cover = useRef(null)
   const sharedFrame = useContext(LandscapeFrame)
@@ -22,7 +22,7 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
     if (!ctx) return
     const view = { top: 0, height: 1, quiet, air: air.current }
     if (!game) {
-      world.current = createWorldClock(quiet, time.current)
+      world.current = createWorldClock(preview, time.current)
       // 首页原画和岸景读取同一帧年历。开局后留住这一刻，不启动第二个时钟。
       view.year = t => {
         const scene = world.current.at(t)
@@ -86,7 +86,7 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [game, game?.environment, readyRef, fieldRef, quiet, sharedFrame, portrait])
+  }, [game, game?.environment, readyRef, fieldRef, quiet, preview, sharedFrame, portrait])
 
   useEffect(() => {
     if (!active) return
