@@ -94,7 +94,13 @@ export function drawRockingChair(c, scene, t, breeze, snow) {
   const wood = mixColor('#763a20', '#291d25', dark)
   const cane = mixColor('#f2b956', '#785442', dark)
   const rest = visit?.seated ?? 0
-  const sway = .05 * breeze * Math.sin(t * 2.2) + rest * .085 * Math.sin(t * 2)
+  // 椅背无人时，秋风或阵风会推着空摇椅轻轻晃两下，再慢慢阻尼停稳。
+  const gust = (t * .16 + (scene.worldSeed ?? 0) % 7) % 1
+  const emptyRock = !visit
+    ? (Math.abs(breeze) * .055 + (scene.season === 'autumn' ? .05 : .022)) *
+      Math.exp(-gust * 3.2) * Math.sin(gust * Math.PI * 6)
+    : 0
+  const sway = .05 * breeze * Math.sin(t * 2.2) + rest * .085 * Math.sin(t * 2) + emptyRock
   c.save()
   c.lineCap = c.lineJoin = 'round'
   c.globalAlpha *= 1 - .34 * fog - .21 * dark
@@ -119,7 +125,7 @@ export function drawRockingChair(c, scene, t, breeze, snow) {
   c.quadraticCurveTo(-5, 5, 29, -8)
   stroke(c, wood, 5.6)
   stroke(c, cane, 2.5)
-  toy(c, -27, -43, breeze * .36 - sway, ink, true)
+  toy(c, -27, -43, breeze * .36 - sway * 1.45, ink, true)
   if (visit) sitter(c, visit, t, ink)
   line(c, wood, 4.4, -15, -26, -5, -21, 15, -21, 13, -13)
   line(c, cane, 2, -15, -27, -5, -22, 15, -22, 13, -14)
