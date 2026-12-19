@@ -134,6 +134,9 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   } : null
   const cast = liveSnap?.cast ?? []
   const focused = cast.find(c => c.id === focusRole) ?? cast[0]
+  const currentSec = Math.max(0, liveSnap?.seconds ?? chronicleAnchor)
+  const century = Math.floor(currentSec / TIMELINE_SPAN)
+  const centuryStart = century * TIMELINE_SPAN
   const cycleSpeed = () => {
     const next = TIMELINE_SPEEDS[(TIMELINE_SPEEDS.indexOf(chronicleSpeed) + 1) % TIMELINE_SPEEDS.length]
     setChronicleSpeed(next)
@@ -223,16 +226,24 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
                   onClick={() => { setMilestoneOpen(false); setChronicleHidden(true) }}>收起</button>
               </div>
             </div>
-            <input
-              type="range"
-              className="chronicle-slider"
-              aria-label="拖动水乡百年时间线"
-              min={0}
-              max={TIMELINE_SPAN - 1}
-              step={1}
-              value={Math.round(liveSnap?.seconds ?? chronicleAnchor)}
-              onChange={e => setChronicleAnchor(Number(e.target.value))}
-            />
+            <div className="chronicle-track">
+              <button type="button" className="chronicle-era" disabled={century === 0}
+                title="上一百年" aria-label="上一百年"
+                onClick={() => setChronicleAnchor(Math.max(0, centuryStart - TIMELINE_SPAN))}>‹</button>
+              <input
+                type="range"
+                className="chronicle-slider"
+                aria-label={`拖动第 ${century * 100 + 1} 至 ${(century + 1) * 100} 年时间线`}
+                min={centuryStart}
+                max={centuryStart + TIMELINE_SPAN - 1}
+                step={1}
+                value={Math.min(centuryStart + TIMELINE_SPAN - 1, Math.round(currentSec))}
+                onChange={e => setChronicleAnchor(Number(e.target.value))}
+              />
+              <button type="button" className="chronicle-era"
+                title="下一百年（岁月无尽）" aria-label="下一百年"
+                onClick={() => setChronicleAnchor(centuryStart + TIMELINE_SPAN)}>›</button>
+            </div>
             {focused && (
               <p className="chronicle-line">
                 <em>{focused.label} · {focused.tag}</em>

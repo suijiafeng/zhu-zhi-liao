@@ -197,6 +197,24 @@
   font: 400 11px/1.2 var(--font-body);
   opacity: .75;
 }
+.chronicle-track {
+  display: grid;
+  grid-template-columns: 22px 1fr 22px;
+  align-items: center;
+  gap: 6px;
+}
+.chronicle-era {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font: 400 16px/1 var(--font-body);
+  color: #fffef5cc;
+  transition: background-color .15s, color .15s;
+}
+.chronicle-era:disabled {
+  opacity: .28;
+  pointer-events: none;
+}
 .chronicle-slider {
   width: 100%;
   height: 4px;

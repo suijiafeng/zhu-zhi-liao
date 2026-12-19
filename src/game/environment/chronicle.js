@@ -6,7 +6,7 @@ import { nestAt } from './nest.js'
 import { fishingAt, riverFamily } from './fishing.js'
 import { chairVisit } from './rockingChair.js'
 import { ferryAt, yearsAfloat } from './boatPass.js'
-import { bridgeHistory, peachHistory } from './bankHistory.js'
+import { bridgeHistory, dockHistory, peachHistory, villageRefreshSummary } from './bankHistory.js'
 import { peachStorm } from './peachStorm.js'
 import { riverResident } from './riverLife.js'
 import { inheritanceAt } from './inheritance.js'
@@ -32,6 +32,7 @@ export function chronicleMilestones(seed) {
   const cat = firstCatMilestones(seed)
   const stormDay = firstStormDay(seed)
   const boatSwitchYear = 40 - yearsAfloat(0, seed)
+  const peachCycle = peachHistory(seed, 0).cycle
   const silverYear = growingYear(cat.silverLeavesDay + 20) + 1
   const soloYear = growingYear(cat.gingerLeavesDay + 20) + 1
   const list = [
@@ -41,10 +42,11 @@ export function chronicleMilestones(seed) {
     { year: 5, seconds: 4 * previewYear + 14, label: '第 5 年 · 回头鸭与童伴招手' },
     { year: silverYear, seconds: Math.max(0, previewAtDay(cat.silverLeavesDay + 30)), label: `第 ${silverYear} 年 · 灰猫远去` },
     { year: soloYear, seconds: Math.max(0, previewAtDay(cat.gingerLeavesDay + 30)), label: `第 ${soloYear} 年 · 白额独坐` },
-    { year: 17, seconds: 16 * previewYear + 24, label: '第 17 年 · 空位四年' },
-    { year: 21, seconds: 20 * previewYear + 24, label: '第 21 年 · 旧篓归来' },
+    { year: 17, seconds: 16 * previewYear + 24, label: '第 17 年 · 空位四年与次代猫' },
+    { year: 21, seconds: 20 * previewYear + 24, label: '第 21 年 · 旧篓归来与新藤椅' },
     { year: boatSwitchYear + 1, seconds: boatSwitchYear * previewYear + 24, label: `第 ${boatSwitchYear + 1} 年 · 新船夫接桨` },
     { year: 60, seconds: 59 * previewYear + 82, label: '第 60 年 · 柳下摇椅听竹蝉' },
+    { year: peachCycle + 2, seconds: (peachCycle + 1) * previewYear + 12, label: `第 ${peachCycle + 2} 年 · 老桩抽出新桃苗` },
   ]
   if (stormDay != null) {
     const stormYear = growingYear(stormDay) + 1
@@ -144,10 +146,12 @@ export function chronicleCast(scene) {
       ? `${secondCycle ? '当年接过竹竿的孩子已成白发老人，如今' : '老爷爷'}在右岸看漂，身旁的红绳孩子悄悄记住了旧竹篓的模样。`
       : `这一年，${secondCycle ? '新一代白发老人' : '老爷爷'}常带着孩子去右岸看漂，也在左岸柳下摇椅打盹。`
   } else if (!family.elder) {
-    bankTag = family.year >= 49 ? '晚年摇椅' : '故人归来'
+    bankTag = family.year >= 49 ? '晚年摇椅' : family.year < 26 ? '故人归来 · 新藤' : '故人归来'
     bankLine = chair
-      ? '当年在石阶旁看漂的孩子也老了，如今坐上了左岸柳下同一把摇椅。'
-      : '当年的孩子长大后，提着那只旧竹篓重新坐回了右岸平石。'
+      ? '当年在石阶旁看漂的孩子也老了，如今坐上了左岸柳下包浆温润的同一把摇椅。'
+      : family.year < 26
+        ? '当年的孩子长大后提着旧竹篓坐回平石，左岸那把老木摇椅也换上了浅色新藤条。'
+        : '当年的孩子长大后，提着那只旧竹篓重新坐回了右岸平石。'
   } else {
     bankTag = secondCycle ? '白发新一代' : '老爷爷'
     bankLine = chair
@@ -193,18 +197,39 @@ export function chronicleCast(scene) {
     : `河湾里的白鹭如今 ${egretAge} 岁，十六年换一代，退水时会走近晒背石旁等小橙鱼。`
 
   const peach = peachHistory(seed, year, worldDay)
-  const peachTag = peach.sprouting ? '断口抽芽' : peach.scar > .08 ? '留疤愈合' : `树龄 ${year + 1} 年`
-  const peachLine = peach.stormDay != null && worldDay >= peach.stormDay
-    ? '那场夏日强风刚吹折了一根低枝，树身留下浅色新疤，折枝落进水里成了别人的故事。'
-    : peach.sprouting
-      ? '去年折断的枝口今年抽出了两片嫩绿新芽，其余花枝照常在春风里落瓣入水。'
-      : peach.scar > .08
-        ? '树干越长越粗，当年风暴留下的断口正在一年年慢慢长合。'
-        : `右岸这株桃树已在水边长了 ${year + 1} 年，春落花瓣、夏遮浓荫、冬枝挂雪。`
+  const peachTag = peach.stump > .2 || peach.prop > .2
+    ? `第 ${peach.generation + 1} 株 · 新苗`
+    : peach.senile > .45
+      ? '老树苍疏'
+      : peach.sprouting ? '断口抽芽' : peach.scar > .08 ? '留疤愈合' : `第 ${peach.generation + 1} 株 · ${peach.localAge + 1} 年`
+  const peachLine = peach.stump > .2 || peach.prop > .2
+    ? `上一代老桃树枯去后留下一截苍老旧桩，旁边已靠木棍扶起第 ${peach.generation + 1} 株新桃苗，正一点点长出花枝。`
+    : peach.senile > .45
+      ? `这株桃树已长到第 ${peach.localAge + 1} 年，树皮苍灰、花势渐疏，正慢慢把岸边留给下一株新苗。`
+      : peach.stormDay != null && worldDay >= peach.stormDay
+        ? '那场夏日强风刚吹折了一根低枝，树身留下浅色新疤，折枝落进水里成了别人的故事。'
+        : peach.sprouting
+          ? '去年折断的枝口今年抽出了两片嫩绿新芽，其余花枝照常在春风里落瓣入水。'
+          : peach.scar > .08
+            ? '树干越长越粗，当年风暴留下的断口正在一年年慢慢长合。'
+            : `右岸这第 ${peach.generation + 1} 株桃树已长了 ${peach.localAge + 1} 年，春落花瓣、夏遮浓荫、冬枝挂雪。`
+
+  const dock = dockHistory(seed, year)
+  const freshPlanks = dock.planks.filter(p => p.fresh > .35).length
+  const mossyPlanks = dock.planks.filter(p => p.moss > .25).length
+  const dockTag = freshPlanks ? `新换 ${freshPlanks} 板` : dock.ropeFresh > .45 ? '新缠麻绳' : mossyPlanks ? '老木生苔' : '岁月木板'
+  const dockLine = freshPlanks
+    ? `栈桥刚分批换上 ${freshPlanks} 块色泽温暖的新木板，与旁边发灰生苔的老板交错并存，还会一同慢慢变旧。`
+    : dock.ropeFresh > .45
+      ? '木桩上刚重新缠紧了两匝金黄新麻绳，十块老木板在河风与爪痕里沉静发灰。'
+      : mossyPlanks
+        ? `十块码头木板经十余年日晒雨淋已发灰变旧，${mossyPlanks} 块板缘爬上了淡绿青苔，等着下一轮换新。`
+        : '十块木板与三根木桩在河汽与日照里慢慢变老，每隔十几年换几块新板，周而复始。'
 
   const stones = bridgeHistory(seed, year)
   const freshCount = stones.filter(st => st.fresh > .25).length
   const mossLevel = Math.round(stones.reduce((sum, st) => sum + st.moss, 0) / stones.length * 100)
+  const houses = villageRefreshSummary(seed, year)
   const passer = bridgeTraveler(s)
   const smoke = teahouseSmokeStrength(s) > .25
   const passerDesc = passer?.kind === 'umbrella' ? '有人撑着油纸伞缓缓走过石拱桥，伞影也落进河里。'
@@ -212,14 +237,16 @@ export function chronicleCast(scene) {
       : passer?.kind === 'pair' ? '一对大人牵着小孩慢慢走过石桥，成了桥下渡船与河岸的风景。'
         : passer?.kind === 'porter' ? '挑担的过客踩着石阶缓缓过桥，担子随步子微微起伏。'
           : passer ? '一位独行的过客慢慢走过石桥，在桥头停了一瞬又走远。' : null
-  const bridgeTag = passer ? '桥上有客' : smoke ? '茶铺炊烟' : freshCount ? `新补 ${freshCount} 石` : `青苔 ${mossLevel}%`
+  const bridgeTag = passer ? '桥上有客' : houses.fresh ? '白墙新刷' : smoke ? '茶铺炊烟' : freshCount ? `新补 ${freshCount} 石` : `青苔 ${mossLevel}%`
   const bridgeLine = passerDesc
     ? passerDesc + (smoke ? '岸边茶铺屋脊正飘起淡淡炊烟。' : '')
-    : smoke
-      ? `岸边茶铺升起一缕随风斜飘的炊烟，石桥桥脚覆着 ${mossLevel}% 的青苔与四季石缝细草。`
-      : freshCount
-        ? `石拱桥桥脚有 ${freshCount} 处刚换过浅色新石料，旧石缝随季节抽芽转枯，默默看着百年船来船往。`
-        : `无人细看时，石桥桥脚的青苔已爬到 ${mossLevel}%，石缝里随季节抽芽挂霜，见证了桥下众生的百年。`
+    : houses.fresh
+      ? `两岸有 ${houses.fresh} 户民居刚重新粉刷过雪白墙面，与旁边经年斑驳洇渍的老墙错落相邻，石桥青苔已达 ${mossLevel}%。`
+      : smoke
+        ? `岸边茶铺升起一缕随风斜飘的炊烟，老墙根覆着梅雨水渍，石桥桥脚留着 ${mossLevel}% 青苔与四季石缝细草。`
+        : freshCount
+          ? `石拱桥桥脚有 ${freshCount} 处刚换过浅色新石料，两岸白墙在泛黄与翻新间轮回，默默看着百年船来船往。`
+          : `无人细看时，石桥桥脚的青苔已爬到 ${mossLevel}%，两岸白墙在梅雨里渐生斑驳，见证了桥下众生的循环往复。`
 
   const guestHere = ['otter', 'magpie', 'kingfisher', 'frog'].includes(s.life)
   const guestTag = s.life === 'otter' ? '水獭抱贝'
@@ -247,19 +274,19 @@ export function chronicleCast(scene) {
     { id: 'koi', label: '锦鲤', present: s.life === 'koi', tag: `${koiAge} 岁`, line: koiLine },
     { id: 'egret', label: '白鹭', present: egretHere, tag: `${egretAge} 岁`, line: egretLine },
     { id: 'peach', label: '桃树', present: true, tag: peachTag, line: peachLine },
-    { id: 'bridge', label: '石桥茶铺', present: Boolean(passer || smoke), tag: bridgeTag, line: bridgeLine },
+    { id: 'dock', label: '木码头', present: true, tag: dockTag, line: dockLine },
+    { id: 'bridge', label: '石桥白墙', present: Boolean(passer || smoke || houses.fresh), tag: bridgeTag, line: bridgeLine },
   ]
 }
 
-// 单一时间主线时钟：在同一座水乡（同一个 seed）上连续推进百年，支持无闪烁变速与暂停。
+// 单一时间主线时钟：在同一座水乡（同一个 seed）上无尽向前流逝，周而复始，支持无闪烁变速与暂停。
 export function createChronicleClock(seed, anchorSeconds, startTime, initialSpeed = 1) {
   let baseTime = startTime
-  let baseSeconds = ((anchorSeconds % TIMELINE_SPAN) + TIMELINE_SPAN) % TIMELINE_SPAN
+  let baseSeconds = Math.max(0, anchorSeconds)
   let speed = initialSpeed
 
   function secondsAt(t) {
-    const raw = baseSeconds + Math.max(0, t - baseTime) * speed
-    return ((raw % TIMELINE_SPAN) + TIMELINE_SPAN) % TIMELINE_SPAN
+    return baseSeconds + Math.max(0, t - baseTime) * speed
   }
 
   return {
