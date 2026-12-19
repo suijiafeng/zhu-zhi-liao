@@ -21,8 +21,12 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
   const onSampleRef = useRef(timeline?.onSample)
   onSampleRef.current = timeline?.onSample
   const timelineSeed = timeline?.seed ?? null
-  const timelineAnchor = timeline?.anchor ?? null
-  const timelineSpeed = timeline ? (timeline.paused ? 0 : timeline.speed) : null
+  const timelineAnchor = timeline?.anchor ?? 0
+  const timelineSeekId = timeline?.seekId ?? 0
+  const timelineSpeed = timeline ? (timeline.paused ? 0 : timeline.speed) : 1
+  const speedRef = useRef(timelineSpeed)
+  speedRef.current = timelineSpeed
+  const forceSample = useRef(false)
 
   useLayoutEffect(() => {
     const canvas = layer.current
@@ -32,23 +36,30 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
     const view = { top: 0, height: 1, quiet, air: air.current }
     if (!game || daily) {
       world.current = !game && timelineSeed != null
-        ? createChronicleClock(timelineSeed, timelineAnchor, time.current, timelineSpeed)
+        ? createChronicleClock(timelineSeed, timelineAnchor, time.current)
         : createWorldClock(daily ? false : preview, time.current)
       // 首页原画和岸景读取同一帧年历；闲甩对局沿用逐日观景并同步当前环境。
-      let lastReport = -1
       view.year = t => {
         const scene = world.current.at(t)
         if (daily) game.environment = scene
-        if (!game && timelineSeed != null && (lastReport < 0 || Math.abs(t - lastReport) >= .35)) {
-          lastReport = t
-          onSampleRef.current?.(scene)
-        }
         if (portrait) {
           const owner = inheritanceAt(scene.worldDay)
           portrait.current.owner = owner
           if (quiet) portrait.current.paint?.(owner)
         }
         return scene
+      }
+      if (!game && timelineSeed != null) {
+        let lastReport = -1
+        // 在 waterside.js 完成 prepareStormStory / fishing / chairVisit 后采样，确保文案与画面一致。
+        view.sample = scene => {
+          const now = performance.now()
+          if (forceSample.current || lastReport < 0 || now - lastReport >= 300) {
+            forceSample.current = false
+            lastReport = now
+            onSampleRef.current?.(scene)
+          }
+        }
       }
       if (document.hidden) world.current.stop(time.current)
       if (!game && quiet && portrait) {
@@ -103,11 +114,15 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [game, staticEnv, daily, readyRef, fieldRef, quiet, preview, timelineSeed, timelineAnchor, sharedFrame, portrait])
+  }, [game, staticEnv, daily, readyRef, fieldRef, quiet, preview, timelineSeed, sharedFrame, portrait])
 
+  // 拖动滑块或点击刻度时原地 seek，不销毁画布也不丢弃岸景离屏缓存。
   useEffect(() => {
-    if (!game && timelineSeed != null) world.current?.setSpeed?.(timelineSpeed, time.current)
-  }, [game, timelineSeed, timelineSpeed])
+    if (game || timelineSeed == null || !world.current?.seek) return
+    world.current.seek(timelineAnchor, time.current)
+    forceSample.current = true
+    paint.current?.(time.current, game)
+  }, [game, timelineSeed, timelineAnchor, timelineSeekId])
 
   useEffect(() => {
     if (!active) return
@@ -115,10 +130,15 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
     let frame, last, next
     function animate(now) {
       if (now >= next) {
-        time.current += Math.min(.1, (now - last) / 1000)
+        const scale = speedRef.current
+        const dt = Math.min(.1, (now - last) / 1000)
         last = now
         next = now + FRAME_MS - (now - next) % FRAME_MS
-        paint.current?.(time.current, game)
+        if (scale > 0) {
+          // 纪年模式暂停时真正定格，倍速时让年历与飞鸟、水波、落叶等比推进。
+          time.current += dt * scale
+          paint.current?.(time.current, game)
+        }
       }
       frame = requestAnimationFrame(animate)
     }

@@ -1,9 +1,10 @@
 import { homeEnvironment } from './home.js'
 import { stormCalendar } from './stormStory.js'
-import { growingYear, previewAtDay, previewYear, seasons } from './seasons.js'
-import { CAT_COAT_NAMES, dockCats, firstCatMilestones } from './cats.js'
+import { growingYear, previewAtDay, previewSeconds, previewYear, seasonOrder, seasons } from './seasons.js'
+import { previewFor } from './preview.js'
+import { CAT_COAT_NAMES, catLifecycleAt, dockCats } from './cats.js'
 import { nestAt } from './nest.js'
-import { fishingAt, riverFamily } from './fishing.js'
+import { ferryYear, fishingAt, riverFamily } from './fishing.js'
 import { chairVisit } from './rockingChair.js'
 import { ferryAt, yearsAfloat } from './boatPass.js'
 import { bridgeHistory, dockHistory, peachHistory, villageRefreshSummary } from './bankHistory.js'
@@ -16,9 +17,20 @@ import { bridgeTraveler, teahouseSmokeStrength } from '../draw/villageLife.js'
 
 export const TIMELINE_YEARS = 100
 export const TIMELINE_SPAN = TIMELINE_YEARS * previewYear
+export const TIMELINE_OFFSET = 4 * previewSeconds / 24
 export const TIMELINE_SPEEDS = [1, 4, 12]
 
 const seasonNames = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' }
+
+export function centuryOf(seconds) {
+  return Math.max(0, Math.floor((seconds + TIMELINE_OFFSET) / TIMELINE_SPAN))
+}
+
+export function centuryBounds(century) {
+  const min = century === 0 ? 0 : century * TIMELINE_SPAN - TIMELINE_OFFSET
+  const max = (century + 1) * TIMELINE_SPAN - TIMELINE_OFFSET - 1
+  return { min, max, startYear: century * TIMELINE_YEARS + 1, endYear: (century + 1) * TIMELINE_YEARS }
+}
 
 export function formatTimelineStamp(scene) {
   const year = (scene.yearIndex ?? 0) + 1
@@ -27,45 +39,103 @@ export function formatTimelineStamp(scene) {
   return `第 ${year} 年 · ${season}${weather ? ' · ' + weather : ''}`
 }
 
-// 为当前水乡种子动态算出百年间的真实转折刻度（猫历、船夫交桨、折枝风暴均按真实种子推算）。
-export function chronicleMilestones(seed) {
-  const cat = firstCatMilestones(seed)
-  const stormDay = firstStormDay(seed)
-  const boatSwitchYear = 40 - yearsAfloat(0, seed)
-  const peachCycle = peachHistory(seed, 0).cycle
-  const silverYear = growingYear(cat.silverLeavesDay + 20) + 1
-  const soloYear = growingYear(cat.gingerLeavesDay + 20) + 1
-  const list = [
-    { year: 1, seconds: 2, label: '第 1 年 · 独猫初春' },
-    { year: 1, seconds: Math.max(4, previewAtDay(cat.meetDay) + 2), label: '第 1 年 · 两猫相遇' },
-    { year: 1, seconds: Math.max(60, previewAtDay(cat.birthDay) + 3), label: '第 1 年 · 添丁三口' },
-    { year: 5, seconds: 4 * previewYear + 14, label: '第 5 年 · 回头鸭与童伴招手' },
-    { year: silverYear, seconds: Math.max(0, previewAtDay(cat.silverLeavesDay + 30)), label: `第 ${silverYear} 年 · 灰猫远去` },
-    { year: soloYear, seconds: Math.max(0, previewAtDay(cat.gingerLeavesDay + 30)), label: `第 ${soloYear} 年 · 白额独坐` },
-    { year: 17, seconds: 16 * previewYear + 24, label: '第 17 年 · 空位四年与次代猫' },
-    { year: 21, seconds: 20 * previewYear + 24, label: '第 21 年 · 旧篓归来与新藤椅' },
-    { year: boatSwitchYear + 1, seconds: boatSwitchYear * previewYear + 24, label: `第 ${boatSwitchYear + 1} 年 · 新船夫接桨` },
-    { year: 60, seconds: 59 * previewYear + 82, label: '第 60 年 · 柳下摇椅听竹蝉' },
-    { year: peachCycle + 2, seconds: (peachCycle + 1) * previewYear + 12, label: `第 ${peachCycle + 2} 年 · 老桩抽出新桃苗` },
-  ]
-  if (stormDay != null) {
-    const stormYear = growingYear(stormDay) + 1
-    const sec = Math.max(0, previewAtDay(stormDay) - 12)
-    list.push({ year: stormYear, seconds: sec, label: `第 ${stormYear} 年 · 折枝风暴` })
-  }
-  return list.sort((a, b) => a.seconds - b.seconds)
-}
-
-function firstStormDay(seed) {
-  for (let year = 16; year < 36; year++) {
-    const day = peachStorm(seed, year)
-    if (day != null && growingYear(day) === year) return day
+function realBoatSecond(seed, fromYear, maxYear) {
+  for (let yr = fromYear; yr <= maxYear; yr++) {
+    if (!ferryYear(seed, yr)) continue
+    const p = previewFor(seed, yr)
+    const crossing = p.crossings[0]
+    if (!crossing) continue
+    const midClock = crossing.start + (crossing.end - crossing.start) * .35
+    return { year: yr + 1, seconds: yr * previewYear + midClock * previewSeconds / 24 - TIMELINE_OFFSET }
   }
   return null
 }
 
-// 读取同一时刻、同一座水乡里所有角色与背景的真实处境。
-// 无论是否在镜头中央，每一个角色和物件在时间线上都有自己的故事。
+function realChairSecond(seed, yr) {
+  const p = previewFor(seed, yr)
+  const season = p.rest ?? 'summer'
+  const idx = seasonOrder.indexOf(season)
+  const hour = season === 'autumn' ? 13 : season === 'spring' ? 8.5 : 5.5
+  return yr * previewYear + (idx * 24 + hour) * previewSeconds / 24 - TIMELINE_OFFSET
+}
+
+function stormInRange(seed, fromYear, toYear) {
+  for (let yr = fromYear; yr <= toYear; yr++) {
+    const day = peachStorm(seed, yr)
+    if (day != null && growingYear(day) === yr) return day
+  }
+  return null
+}
+
+// 为指定百年卷动态算出该百年内真实存在的转折刻度（猫历、船夫交桨、第 60 年摇椅、桃树枯荣与风暴）。
+export function chronicleMilestones(seed, century = 0) {
+  const startYr = century * TIMELINE_YEARS
+  const endYr = startYr + TIMELINE_YEARS - 1
+  const list = []
+
+  if (century === 0) {
+    const cat = catLifecycleAt(seed, seasons.spring.start - 1, 0)
+    const silverYr = growingYear(cat.silverLeavesDay + 20) + 1
+    const soloYr = growingYear(cat.gingerLeavesDay + 20) + 1
+    list.push(
+      { year: 1, seconds: 2, label: '第 1 年 · 独猫初春' },
+      { year: 1, seconds: Math.max(4, previewAtDay(cat.meetDay) + 2), label: '第 1 年 · 两猫相遇' },
+      { year: 1, seconds: Math.max(60, previewAtDay(cat.birthDay) + 3), label: '第 1 年 · 添丁三口' },
+      { year: 5, seconds: 4 * previewYear + 14, label: '第 5 年 · 回头鸭与童伴招手' },
+      { year: silverYr, seconds: Math.max(0, previewAtDay(cat.silverLeavesDay + 30)), label: `第 ${silverYr} 年 · 灰猫远去` },
+      { year: soloYr, seconds: Math.max(0, previewAtDay(cat.gingerLeavesDay + 30)), label: `第 ${soloYr} 年 · 白额独坐` },
+      { year: 17, seconds: 16 * previewYear + 24, label: '第 17 年 · 空位四年与次代猫' },
+      { year: 21, seconds: 20 * previewYear + 24, label: '第 21 年 · 旧篓归来与新藤椅' },
+    )
+  } else {
+    const catGen = Math.ceil(startYr / 16)
+    const catYr = catGen * 16
+    if (catYr <= endYr) {
+      list.push({ year: catYr + 1, seconds: catYr * previewYear + 12, label: `第 ${catYr + 1} 年 · 第 ${catGen + 1} 代新猫初来` })
+    }
+    const emptyYr = Math.ceil((startYr - 16) / 60) * 60 + 16
+    if (emptyYr >= startYr && emptyYr <= endYr) {
+      list.push({ year: emptyYr + 1, seconds: emptyYr * previewYear + 24, label: `第 ${emptyYr + 1} 年 · 空位四年` })
+    }
+    const returnYr = Math.ceil((startYr - 20) / 60) * 60 + 20
+    if (returnYr >= startYr && returnYr <= endYr) {
+      list.push({ year: returnYr + 1, seconds: returnYr * previewYear + 24, label: `第 ${returnYr + 1} 年 · 旧篓归来与新藤椅` })
+    }
+  }
+
+  // 本百年内的船夫交桨后第一趟真实出船
+  const offset = yearsAfloat(0, seed)
+  const firstSwitch = Math.ceil((startYr + offset) / 40) * 40 - offset
+  if (firstSwitch >= startYr && firstSwitch <= endYr) {
+    const boat = realBoatSecond(seed, firstSwitch, Math.min(endYr, firstSwitch + 6))
+    if (boat) list.push({ year: boat.year, seconds: boat.seconds, label: `第 ${boat.year} 年 · 新船夫接桨` })
+  }
+
+  // 本百年内的六十年柳下摇椅（按真实 rest 季定位，不再落空）
+  const chairYr = Math.ceil((startYr - 59) / 60) * 60 + 59
+  if (chairYr >= startYr && chairYr <= endYr) {
+    list.push({ year: chairYr + 1, seconds: realChairSecond(seed, chairYr), label: `第 ${chairYr + 1} 年 · 柳下摇椅听竹蝉` })
+  }
+
+  // 本百年内的桃树枯荣新苗
+  const peachCycle = peachHistory(seed, 0).cycle
+  const peachGen = Math.max(1, Math.ceil(startYr / peachCycle))
+  const saplingYr = peachGen * peachCycle + 1
+  if (saplingYr >= startYr && saplingYr <= endYr) {
+    list.push({ year: saplingYr + 1, seconds: saplingYr * previewYear + 12, label: `第 ${saplingYr + 1} 年 · 老桩抽出新桃苗` })
+  }
+
+  // 本百年内首次夏日折枝风暴
+  const stormDay = stormInRange(seed, Math.max(16, startYr), endYr)
+  if (stormDay != null) {
+    const stormYear = growingYear(stormDay) + 1
+    list.push({ year: stormYear, seconds: Math.max(0, previewAtDay(stormDay) - 12), label: `第 ${stormYear} 年 · 折枝风暴` })
+  }
+
+  return list.sort((a, b) => a.seconds - b.seconds)
+}
+
+// 读取同一时刻、同一座水乡里所有角色与背景的真实处境（在 prepareStormStory 之后采样）。
 export function chronicleCast(scene) {
   const year = scene.yearIndex ?? 0
   const seed = scene.worldSeed ?? 0
@@ -75,9 +145,10 @@ export function chronicleCast(scene) {
   const cats = dockCats(s)
   const catsLiveHere = dockCats({ ...s, shelter: 0 }).length > 0
   const catIds = cats.map(c => c.id)
-  const catGen = Math.floor(year / 16) + 1
-  const leadCoat = CAT_COAT_NAMES[cats.find(c => c.id === 'ginger')?.coat ?? cats[0]?.coat] ?? '橘猫'
-  const mateCoat = CAT_COAT_NAMES[cats.find(c => c.id === 'silver')?.coat] ?? '灰猫'
+  const catLife = catLifecycleAt(seed, worldDay, year)
+  const catGen = catLife.generation + 1
+  const leadCoat = CAT_COAT_NAMES[catLife.coats.ginger] ?? '橘猫'
+  const mateCoat = CAT_COAT_NAMES[catLife.coats.silver] ?? '灰猫'
   const snowyDock = (s.snowCover ?? winterCover(s)) > .18
   let catTag = snowyDock ? (catsLiveHere ? '雪地猫印' : '雪地雀印') : '空码头'
   let catLine = snowyDock
@@ -97,14 +168,24 @@ export function chronicleCast(scene) {
     catTag = catGen > 1 ? `1 只 · ${leadCoat}` : '1 只 · 独坐'
     catLine = `第 ${catGen} 代${leadCoat}独自占着栈桥，无所事事地晒太阳、舔毛、看河面发呆。`
   } else if (catIds.length === 2 && catIds.includes('silver') && catIds.includes('ginger')) {
-    catTag = '2 只 · 相伴'
-    catLine = `${mateCoat}也上了栈桥，与${leadCoat}相向而坐，在风声与水影里静静你侬我侬。`
+    if (catLife.born) {
+      catTag = '2 只 · 留守'
+      catLine = `长大的小猫正出门闲逛，${leadCoat}与${mateCoat}静静守在栈桥上等它回来。`
+    } else {
+      catTag = '2 只 · 相伴'
+      catLine = `${mateCoat}也上了栈桥，与${leadCoat}相向而坐，在风声与水影里静静你侬我侬。`
+    }
   } else if (catIds.length === 3) {
     catTag = catGen > 1 ? `第 ${catGen} 代一家` : '3 只 · 一家'
     catLine = `第 ${catGen} 代一家三口挤在栈桥上，两只大猫守在两侧，中间的小猫一天天长圆。`
   } else if (catIds.length === 2 && catIds.includes('blaze')) {
-    catTag = '2 只 · 相守'
-    catLine = `${mateCoat}已经离开，步子变慢的老${leadCoat}仍和早已长大的孩子守在同一块木板上。`
+    if (catLife.silverGone) {
+      catTag = '2 只 · 相守'
+      catLine = `${mateCoat}已经离开，步子变慢的老${leadCoat}仍和早已长大的孩子守在同一块木板上。`
+    } else {
+      catTag = '2 只 · 等伴归'
+      catLine = `${mateCoat}晚年时常出去走走，老${leadCoat}和长大的孩子守着栈桥，过些日子它还会回来。`
+    }
   } else if (catIds.length === 1 && catIds[0] === 'blaze') {
     catTag = '1 只 · 独守'
     catLine = '两只老猫相继离开，长圆的独苗胖猫独自坐在码头上无所事事地打盹，像极了最初那年春天。'
@@ -122,8 +203,8 @@ export function chronicleCast(scene) {
         : `第 ${duckGen} 代鸭一家在河湾里各自长大，羽毛渐丰，水路也熟了。`
 
   const family = riverFamily(year)
-  const fish = fishingAt(s)
-  const chair = chairVisit(s)
+  const fish = s.fishing ?? fishingAt(s)
+  const chair = s.chairVisit ?? chairVisit(s)
   const owner = inheritanceAt(worldDay)
   const bankHere = Boolean(fish || chair)
   const secondCycle = owner.generation >= 1
@@ -159,7 +240,7 @@ export function chronicleCast(scene) {
       : `${secondCycle ? '六十年前那个孩子如今已成白发老人，' : '老爷爷'}提着旧竹篓来去，右岸平石与左岸摇椅记着他半辈子的晴雨。`
   }
 
-  const nest = nestAt(s)
+  const nest = s.nest ?? nestAt(s)
   const layerCount = nest?.layers?.length ?? 1
   const nestTag = nest?.single ? '孤燕独守' : `${layerCount} 层泥痕`
   const nestLine = nest?.single
@@ -214,7 +295,7 @@ export function chronicleCast(scene) {
             ? '树干越长越粗，当年风暴留下的断口正在一年年慢慢长合。'
             : `右岸这第 ${peach.generation + 1} 株桃树已长了 ${peach.localAge + 1} 年，春落花瓣、夏遮浓荫、冬枝挂雪。`
 
-  const dock = dockHistory(seed, year)
+  const dock = dockHistory(seed, year, worldDay)
   const freshPlanks = dock.planks.filter(p => p.fresh > .35).length
   const mossyPlanks = dock.planks.filter(p => p.moss > .25).length
   const dockTag = freshPlanks ? `新换 ${freshPlanks} 板` : dock.ropeFresh > .45 ? '新缠麻绳' : mossyPlanks ? '老木生苔' : '岁月木板'
@@ -279,29 +360,23 @@ export function chronicleCast(scene) {
   ]
 }
 
-// 单一时间主线时钟：在同一座水乡（同一个 seed）上无尽向前流逝，周而复始，支持无闪烁变速与暂停。
-export function createChronicleClock(seed, anchorSeconds, startTime, initialSpeed = 1) {
+// 单一时间主线时钟：与绘制时钟 t 同步变速与暂停，支持原地 seek 而不重建画布。
+export function createChronicleClock(seed, anchorSeconds, startTime) {
   let baseTime = startTime
-  let baseSeconds = Math.max(0, anchorSeconds)
-  let speed = initialSpeed
-
-  function secondsAt(t) {
-    return baseSeconds + Math.max(0, t - baseTime) * speed
-  }
+  let baseSeconds = Math.max(-TIMELINE_OFFSET, anchorSeconds)
 
   return {
     at(t) {
-      const sec = secondsAt(t)
+      const sec = Math.max(-TIMELINE_OFFSET, baseSeconds + (t - baseTime))
       const frame = homeEnvironment(sec, seed)
       frame.previewDay = frame.worldDay
       frame.worldDay = stormCalendar(frame.previewDay, seed)
       frame.timelineSeconds = sec
       return frame
     },
-    setSpeed(nextSpeed, t) {
-      baseSeconds = secondsAt(t)
+    seek(targetSeconds, t) {
+      baseSeconds = Math.max(-TIMELINE_OFFSET, targetSeconds)
       baseTime = t
-      speed = nextSpeed
     },
     stop() {},
     resume() { return false },

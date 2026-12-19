@@ -64,8 +64,16 @@ export function previewOutings(worldSeed, yearIndex, windows, crossings) {
   const visits = crossings.map(({ start }) => seasonOrder[Math.floor(start / 24)])
     .filter(season => trips.includes(season))
   if (!visits.length && trips.length) visits.push(trips[seedFor(worldSeed, yearIndex) % trips.length])
-  const rest = family.elder || family.year >= 49 ? ['summer', 'autumn', 'spring'].find(season =>
+  let rest = family.elder || family.year >= 49 ? ['summer', 'autumn', 'spring'].find(season =>
     !trips.includes(season) && (season !== 'spring' || windows[0].dry)) : null
+  // 第六十年必留一季给柳下摇椅听竹蝉，确保红衣孩子这一幕在每个水乡种子都能遇见。
+  if (!rest && family.year === 59) {
+    const ferrySeasons = crossings.map(({ start }) => seasonOrder[Math.floor(start / 24)])
+    rest = ['summer', 'autumn', 'spring'].find(season =>
+      !ferrySeasons.includes(season) && (season !== 'spring' || windows[0].dry)) ?? 'summer'
+    const drop = visits.indexOf(rest)
+    if (drop >= 0) visits.splice(drop, 1)
+  }
   // 摇椅还要用原来的干湿时段决定老人几点出门。
   const fishing = windows.map((window, i) =>
     visits.includes(seasonOrder[i]) || rest === seasonOrder[i] ? window : null)
@@ -74,7 +82,7 @@ export function previewOutings(worldSeed, yearIndex, windows, crossings) {
 
 export function fishingAt(scene) {
   const { fishingWindow: window, worldSeed, yearIndex, dayIndex, season } = scene
-  if (!window || !scene.titleScreen || scene.shelter >= 1) return null
+  if (!window || !scene.titleScreen || scene.shelter >= 1 || (dayIndex == null && scene.chairDay)) return null
   const daily = dayIndex != null
   const hour = daily ? scene.solarHour : scene.seasonProgress * 24
   if (hour < window.start || hour >= window.end) return null
