@@ -1,11 +1,49 @@
 import { edges } from './almanac.js'
 import { duckPassage } from './boatPass.js'
 import { riverFamily } from './fishing.js'
+import { seedFor } from './random.js'
 import { growingYear } from './seasons.js'
 import { boatOptions } from './water.js'
-import { ease } from './time.js'
+import { ease, sunlit } from './time.js'
 import { isSevereWeather } from './weather.js'
 import { wildlife } from './wildlife.js'
+
+const scenicGuests = [
+  { id: 'kingfisher', visibility: sunlit,
+    when: s => s.season !== 'winter' && partOfDay(s) === 1 && (s.weather === 'clear' || s.weather === 'cloudy') && !s.rain && calm(s) && s.waterId !== 'sea' },
+  { id: 'magpie', visibility: sunlit,
+    when: s => s.season !== 'summer' && partOfDay(s) === 1 && (s.weather === 'clear' || s.weather === 'cloudy' || s.weather === 'overcast' || s.weather === 'snow') && !s.rain },
+  { id: 'otter', visibility: sunlit,
+    when: s => s.season !== 'winter' && partOfDay(s) === 1 && s.rain < .6 && calm(s) && s.waterId !== 'sea' },
+]
+
+// 逐日观景在白天未排其他来客、渡船与浅滩白鹭的空档里，偶遇翠鸟、喜鹊或水獭。
+function quietDayGuest(slots, daytime, crossing, hunt) {
+  const day = slots[0]?.local
+  if (!day) return null
+  const roll = seedFor(day.dayIndex ^ 0x67756573, day.visualSeed ?? 0)
+  if (roll % 2 !== 0) return null
+  const free = s => !active(daytime, s.hour) && !active(crossing, s.hour) && !active(hunt, s.hour)
+  for (let k = 0; k < scenicGuests.length; k++) {
+    const life = scenicGuests[((roll >>> 2) + k) % scenicGuests.length]
+    const allowed = s => free(s) && life.when(s)
+    for (const [i, { local }] of slots.entries()) {
+      if (!allowed(local)) continue
+      const window = visit(slots, i, allowed, 4)
+      if (!window) continue
+      // 避开与其他窗口重合的边界段，保持完全错峰且至少停留四小时。
+      let { start, end } = window
+      for (const other of [daytime, crossing, hunt]) {
+        if (!other || other.end <= start || other.start >= end) continue
+        if (other.start <= start) start = other.end
+        else if (other.end >= end) end = other.start
+        else return null
+      }
+      if (end - start >= 4) return { start, end, life, changeLead: false }
+    }
+  }
+  return null
+}
 
 // 按太阳时找到连续适合停留的时段。风暴有一段渐强和渐弱，提前留出避雨的时间。
 function visit(slots, index, allowed, minHours) {
@@ -105,6 +143,8 @@ export function dailyVisits(slots, dryDay = false) {
   }
 
   const hunt = dryDay && shallowWindow(slots, daytime, crossing)
+  const extra = quietDayGuest(slots, daytime, crossing, hunt)
+  if (extra) cast.push(extra)
   return (light, weather) => {
     const hour = light.solarHour
     const visitor = cast.find(v => active(v, hour))
