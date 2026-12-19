@@ -89,10 +89,14 @@ function sitter(c, visit, t, ink) {
 export function drawRockingChair(c, scene, t, breeze, snow) {
   if (!scene.titleScreen || scene.worldDay == null) return
   const { chairVisit: visit = chairVisit(scene) } = scene
-  const { darkness: dark, fog = 0 } = scene
+  const { darkness: dark, fog = 0, yearIndex = 0 } = scene
+  const cycle = yearIndex % 60
+  const patina = cycle < 20 ? ease(cycle / 18) : ease((cycle - 20) / 36)
+  const reCane = cycle >= 20 ? 1 - ease((cycle - 20) / 7) : 0
   const ink = mixColor('#292535', '#0a1325', dark)
-  const wood = mixColor('#763a20', '#291d25', dark)
-  const cane = mixColor('#f2b956', '#785442', dark)
+  const wood = mixColor(mixColor('#763a20', '#482216', patina * .7), '#291d25', dark)
+  const agedCane = mixColor('#f2b956', '#b87c35', patina * .75)
+  const cane = mixColor(mixColor(agedCane, '#ffe28e', reCane * .85), '#785442', dark)
   const rest = visit?.seated ?? 0
   // 椅背无人时，秋风或阵风会推着空摇椅轻轻晃两下，再慢慢阻尼停稳。
   const gust = (t * .16 + (scene.worldSeed ?? 0) % 7) % 1
