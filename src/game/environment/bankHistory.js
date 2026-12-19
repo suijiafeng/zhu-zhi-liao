@@ -28,6 +28,30 @@ export function bridgeHistory(seed, year) {
   })
 }
 
+// 栈桥十块木板与麻绳错峰风化、分批翻修：老木发灰生苔，每隔十几年换上数块色泽温暖的新木板。
+export function dockHistory(seed, year) {
+  const pattern = seedFor(seed, 0x646f636b)
+  const cycle = 18 + pattern % 5
+  const planks = Array.from({ length: 10 }, (_, index) => {
+    const batch = (index + (pattern >>> 4)) % 4
+    const first = 7 + batch * Math.floor(cycle / 4)
+    const repaired = year < first ? null : first + Math.floor((year - first) / cycle) * cycle
+    const age = repaired == null ? year : year - repaired
+    return {
+      fresh: repaired == null ? 0 : 1 - ease(age / 5.5),
+      wear: ease(age / (cycle * .82)),
+      moss: ease((age - cycle * .45) / (cycle * .5)),
+    }
+  })
+  const ropeCycle = 14 + (pattern >>> 8) % 4
+  const ropeAge = (year + (pattern >>> 12) % ropeCycle) % ropeCycle
+  return {
+    planks,
+    ropeFresh: 1 - ease(ropeAge / 4),
+    ropeWear: ease(ropeAge / (ropeCycle * .85)),
+  }
+}
+
 // 树干持续增粗，约八十年一轮枯荣：青壮繁花、晚年苍劲疏朗，老去后在旧桩旁抽出新桃苗。
 export function peachHistory(seed, year, worldDay = year * daysPerYear + seasons.spring.start - 1) {
   const pattern = seedFor(seed, 0x9a63)

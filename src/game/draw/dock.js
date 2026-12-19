@@ -1,4 +1,5 @@
 import { dockCats } from '../environment/cats.js'
+import { dockHistory } from '../environment/bankHistory.js'
 import { mixColor, mixPalette } from './color.js'
 import { winterCover } from './foliage.js'
 import { fill, line, oval, stroke, wash } from './ink.js'
@@ -82,32 +83,47 @@ function post(c, x, y, r, light, aspect, t) {
     oval(c, x - 1, y - 3, r * 1.09, r * .39, snow)
     c.restore()
   }
-  // 麻绳在桩身上叠两匝。
+  // 麻绳在桩身上叠两匝，随年代由金黄新麻渐转泛白旧绳。
+  const ropeDark = mixColor(mixColor(darkWood, '#5e462d', light.ropeWear ?? 0), '#7a4b1f', light.ropeFresh ?? 0)
+  const ropePale = mixColor(mixColor(paleWood, '#b8b0a1', light.ropeWear ?? 0), '#ffdfa0', light.ropeFresh ?? 0)
   for (const j of [1.15, 1.47]) {
     c.beginPath()
     c.moveTo(x - r, y + r * j)
     c.quadraticCurveTo(x, y + r * (j + .5), x + r, y + r * (j - .12))
-    stroke(c, darkWood, r * .44)
-    stroke(c, paleWood, r * .27)
+    stroke(c, ropeDark, r * .44)
+    stroke(c, ropePale, r * .27)
     c.setLineDash([1.5, 4])
-    stroke(c, darkWood, r * .26)
+    stroke(c, ropeDark, r * .26)
     c.setLineDash([])
   }
   c.restore()
 }
 
 function jetty(c, light, breeze, aspect, t, scene) {
-  const { darkness, winter, snow } = light
+  const { darkness, winter, snow, history } = light
   const deep = mixColor('#513327', '#12172c', darkness)
   const rim = mixColor('#ffdd92', '#e2a567', darkness)
   oval(c, 236, 130, 280, 32, '#09212f42', -.16)
   post(c, 187, 51, 18, light, aspect, t)
   post(c, 387, 16, 18, light, aspect, t)
   post(c, 148, -94, 15, light, aspect, t)
-  const boards = wash(c, 0, 40, 490, -8, ...mixPalette(
-    ['#88522f', '#dc9957', '#bd7943', '#ffda90'], ['#382939', '#925243', '#433343', '#c8834d'], darkness))
+  const baseTone = mixPalette(
+    ['#88522f', '#dc9957', '#bd7943', '#ffda90'], ['#382939', '#925243', '#433343', '#c8834d'], darkness)
+  const agedTone = mixPalette(
+    ['#5e5047', '#96897b', '#74685e', '#b9afa0'], ['#222233', '#564e58', '#2d2d3d', '#766b6e'], darkness)
+  const freshTone = mixPalette(
+    ['#ba773a', '#f5c27c', '#e09d55', '#ffecaf'], ['#583a3c', '#b67653', '#66484a', '#e3a568'], darkness)
+  const defaultBoards = wash(c, 0, 40, 490, -8, ...baseTone)
+  const mossColor = mixColor('#486843', '#1d3738', darkness)
   // 靠近岸边的一头在画面左下方，外端收窄。
   for (let i = 9; i >= 0; i--) {
+    const plank = history?.planks[i]
+    const boards = plank
+      ? wash(c, 0, 40, 490, -8, ...mixPalette(mixPalette(baseTone, agedTone, plank.wear * .82), freshTone, plank.fresh * .9))
+      : defaultBoards
+    const plankRim = plank
+      ? mixColor(mixColor(rim, mixColor('#b8afa0', '#696873', darkness), plank.wear * .65), '#fff1bd', plank.fresh * .75)
+      : rim
     const x = 500 - 56 * i
     const y = 6 + i * 10
     c.beginPath()
@@ -129,7 +145,7 @@ function jetty(c, light, breeze, aspect, t, scene) {
     c.moveTo(x - 55, y + 7)
     c.lineTo(x - 1, y - 2)
     c.lineTo(146 - 44 * i, -63 + i * 5)
-    stroke(c, rim, 1.6)
+    stroke(c, plankRim, 1.6)
     for (let j = 0; j < 3; j++) {
       const u = x - 16 * j - 9
       const v = y + 3 * j - 5
@@ -139,7 +155,15 @@ function jetty(c, light, breeze, aspect, t, scene) {
       stroke(c, j === 1 ? '#ffefb857' : '#54181050', 1.5)
     }
     oval(c, x - 45, y - 1, 3.4, 1.6, deep)
-    oval(c, x - 44, y - 2, 1.8, .65, rim)
+    oval(c, x - 44, y - 2, 1.8, .65, plankRim)
+    // 老木板边缘在梅雨和河汽里渐生淡绿青苔。
+    if (plank?.moss > .08 && !winter) {
+      c.save()
+      c.globalAlpha *= plank.moss * .58
+      oval(c, x - 24, y + 2, 14, 2.8, mossColor, -.17)
+      oval(c, x - 44, y + 5, 9, 2.2, mossColor, -.15)
+      c.restore()
+    }
     if (winter) {
       c.save()
       c.globalAlpha *= winter
@@ -184,9 +208,12 @@ export function dockLayout(w, h, shore) {
 
 export function drawDock(ctx, scene, t, wind, alert) {
   const { darkness } = scene
+  const history = scene.titleScreen && scene.worldSeed != null && scene.yearIndex != null
+    ? dockHistory(scene.worldSeed, scene.yearIndex) : null
   const light = {
     drop: (scene.baskingSite?.waterShift ?? 0) / scene.dock.deckScale,
     darkness, winter: scene.snowCover ?? winterCover(scene),
+    history, ropeFresh: history?.ropeFresh ?? 0, ropeWear: history?.ropeWear ?? 0,
     snow: mixColor('#fcffff', '#c1d8ee', darkness),
     darkWood: mixColor('#613e2a', '#11192d', darkness),
     paleWood: mixColor('#ffd48b', '#af855d', darkness),
