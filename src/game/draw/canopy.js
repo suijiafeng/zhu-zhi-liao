@@ -1,4 +1,5 @@
 import { mixColor, mixPalette } from './color.js'
+import { peachHistory } from '../environment/bankHistory.js'
 import { mapleGrowth, peachInBloom } from '../environment/vegetation.js'
 import { windAt, windDirection } from '../environment/wind.js'
 import { branchPainter, drawSeasonLayers } from './foliage.js'
@@ -352,7 +353,9 @@ function fallingLeaves(ctx, scene, season, progress, t, wind) {
       ctx.globalAlpha = opacity * Math.min(1, 4 - afloat)
       ctx.scale(.25 * k, .12 * k)
     } else {
-      const top = spring ? peach.y - (158 + Math.cos(i * 5) * 31) * peach.size : 0
+      const treeGrowth = spring && scene.titleScreen && scene.worldSeed != null && scene.yearIndex != null
+        ? .34 + .66 * peachHistory(scene.worldSeed, scene.yearIndex, scene.worldDay).growth : 1
+      const top = spring ? peach.y - (158 + Math.cos(i * 5) * 31) * peach.size * treeGrowth : 0
       const sway = k * (46 * Math.sin(phase) + 32 * air) + source - x
       ctx.translate(x + sway * (1 - p), y * p + (top + 9 * Math.sin(phase * 2)) * (1 - p))
       ctx.rotate(.61 * Math.cos(phase) + .29)

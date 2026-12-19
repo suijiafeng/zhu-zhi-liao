@@ -8,11 +8,12 @@ import { windAt } from './wind.js'
 const storms = new Map()
 const fierce = s => (s.weather === 'storm' || s.weather === 'thunderstorm') && s.rain > .95 && s.windStrength > .85
 
-// 快览把整季压进一天。只在两本天气表同时风急雨骤的午后折枝，保留同一个绝对时刻。
-function findStorm(seed, first) {
+// 快览把整季压进一天。只在两本天气表同时风急雨骤的午后折枝，并避开新桃苗生长期。
+function findStorm(seed, first, cycle) {
   const forecast = createWeather(seed)
   const preview = day => homeEnvironment(previewAtDay(day), seed)
   for (let year = first; year < first + 8; year++) {
+    if (year >= cycle && year % cycle < 15) continue
     const start = year * daysPerYear
     for (let d = seasons.summer.start; d < seasons.autumn.start; d++) {
       const day = start + d - 1
@@ -37,12 +38,13 @@ function findStorm(seed, first) {
 export function peachStorm(seed, year, pattern = seedFor(seed, 0x9a63)) {
   const mature = 16 + (pattern >>> 16) % 6
   if (year < mature) return null
+  const cycle = 76 + (pattern >>> 4) % 9
   const interval = 26 + (pattern >>> 8) % 10
   const first = year - (year - mature) % interval
   const key = seed + '/' + first
   if (!storms.has(key)) {
     if (storms.size >= 4) storms.delete(storms.keys().next().value)
-    storms.set(key, findStorm(seed, first))
+    storms.set(key, findStorm(seed, first, cycle))
   }
   return storms.get(key)
 }
