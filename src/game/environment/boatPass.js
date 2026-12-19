@@ -19,7 +19,7 @@ function glide(t, half) {
 const duckDistance = p => 1.1 * p - glide(p - .27, .09) + 1.4 * glide(p - .55, .1)
 const sternReach = 215
 
-const yearsAfloat = (yearIndex, worldSeed) => yearIndex + seedFor(worldSeed, 7) % 16
+export const yearsAfloat = (yearIndex, worldSeed) => yearIndex + seedFor(worldSeed, 7) % 16
 
 // 船每隔几年换一块板，船夫四十年交一次桨。两者独立记年，换人时旧船不翻新。
 export function ferryAt({ titleScreen, yearIndex, worldSeed, boat, stormStory }) {

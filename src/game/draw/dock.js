@@ -1,3 +1,4 @@
+import { dockCats } from '../environment/cats.js'
 import { mixColor, mixPalette } from './color.js'
 import { winterCover } from './foliage.js'
 import { fill, line, oval, stroke, wash } from './ink.js'
@@ -5,19 +6,22 @@ import { drawTabby } from './tabby.js'
 
 const endPost = { x: 462, radius: 21 }
 
-// 冬雪落在栈桥木板上时，留下一串猫的梅花脚印和麻雀找食的细碎爪印，化雪时随之淡去。
+// 冬雪落在栈桥木板上时，有猫居住的年份留梅花猫印与麻雀爪印，无猫空窗年只留麻雀爪印。
 function snowTracks(c, { winter, darkness }, scene) {
   if (winter <= .18 || !scene?.titleScreen) return
   const print = mixColor('#6f8fa8', '#2c415c', darkness)
+  const hasCats = dockCats({ ...scene, shelter: 0 }).length > 0
   c.save()
   c.globalAlpha *= Math.min(1, (winter - .18) / .45) * .62
-  // 猫从左岸走到栈桥中段的梅花小脚印
-  for (let i = 0; i < 6; i++) {
-    const x = 42 + i * 44
-    const y = 18 - i * 4.2 + (i % 2 ? 4 : -2)
-    oval(c, x, y, 4.2, 2.2, print, -.18)
-    for (const [dx, dy] of [[-4, -2.5], [0, -3.5], [4.2, -2.2]]) {
-      oval(c, x + dx, y + dy, 1.4, 1, print)
+  if (hasCats) {
+    // 猫从左岸走到栈桥中段的梅花小脚印
+    for (let i = 0; i < 6; i++) {
+      const x = 42 + i * 44
+      const y = 18 - i * 4.2 + (i % 2 ? 4 : -2)
+      oval(c, x, y, 4.2, 2.2, print, -.18)
+      for (const [dx, dy] of [[-4, -2.5], [0, -3.5], [4.2, -2.2]]) {
+        oval(c, x + dx, y + dy, 1.4, 1, print)
+      }
     }
   }
   // 麻雀在靠近木桩一侧留下的几枚小爪印
