@@ -6,11 +6,13 @@ import { villageScale } from './village.js'
 
 const bridgeHalf = 137
 const crest = x => -11 - 36 * (1 + Math.cos(x * Math.PI / bridgeHalf)) / 2
+const lockedTravelers = new Map()
 
-// 按当前时刻决定石桥上是否有过客。快览与逐日共享同一套确定性判断，不耗费主随机流。
+// 按当前时刻决定石桥上是否有过客。出场瞬间锁定装束，避免走到桥中因起雨或入夜突然变形。
 export function bridgeTraveler(scene) {
   if (!scene.titleScreen || scene.worldSeed == null || scene.worldDay == null) return null
-  if (scene.shelter >= 1) return null
+  const shelterFade = 1 - ease((scene.shelter ?? 0) / .35)
+  if (shelterFade <= .01) return null
   // 每半天或快览每段时段至多安排一位过客，在桥面停留约 14 秒。
   const quick = scene.dayIndex == null
   const cycle = quick ? 26 : 18
@@ -25,17 +27,22 @@ export function bridgeTraveler(scene) {
   const progress = (local - start) / span
   if (progress <= 0 || progress >= 1) return null
 
-  const wet = (scene.rain ?? 0) > .18 || (scene.snow ?? 0) > .18
-  const dark = (scene.darkness ?? 0) > .48
-  const dir = (roll >>> 12) & 1 ? 1 : -1
-  let kind = 'stroller'
-  if (wet) kind = 'umbrella'
-  else if (dark) kind = 'lantern'
-  else {
-    const pick = (roll >>> 14) % 3
-    kind = pick === 0 ? 'pair' : pick === 1 ? 'porter' : 'stroller'
+  const key = `${scene.worldSeed}/${quick ? 'q' : 'd'}/${slot}`
+  let kind = lockedTravelers.get(key)
+  if (!kind) {
+    const wet = (scene.rain ?? 0) > .18 || (scene.snow ?? 0) > .18
+    const dark = (scene.darkness ?? 0) > .48
+    if (wet) kind = 'umbrella'
+    else if (dark) kind = 'lantern'
+    else {
+      const pick = (roll >>> 14) % 3
+      kind = pick === 0 ? 'pair' : pick === 1 ? 'porter' : 'stroller'
+    }
+    if (lockedTravelers.size >= 16) lockedTravelers.delete(lockedTravelers.keys().next().value)
+    lockedTravelers.set(key, kind)
   }
-  return { progress, dir, kind, roll }
+  const dir = (roll >>> 12) & 1 ? 1 : -1
+  return { progress, dir, kind, roll, shelterFade }
 }
 
 export function teahouseSmokeStrength(scene) {
@@ -78,8 +85,8 @@ function drawPerson(c, x, y, dir, step, height, coat, ink, hat) {
 function drawBridgeTraveler(c, scene, t, breeze) {
   const guest = bridgeTraveler(scene)
   if (!guest) return
-  const { progress, dir, kind, roll } = guest
-  const alpha = ease(progress / .08) * ease((1 - progress) / .08)
+  const { progress, dir, kind, roll, shelterFade } = guest
+  const alpha = ease(progress / .08) * ease((1 - progress) / .08) * shelterFade
   const x = dir > 0 ? -bridgeHalf + 2 * bridgeHalf * progress : bridgeHalf - 2 * bridgeHalf * progress
   const y = crest(x) - 5.5
   const dark = scene.darkness ?? 0
@@ -140,20 +147,23 @@ function drawTeahouseSmoke(c, scene, t, wind) {
   if (strength <= .02 || !scene.eaves?.length) return
   const dark = scene.darkness ?? 0
   const smokeColor = mixColor('#f5f7f8', '#8aa5be', dark * .75)
-  // 选两处临水檐口（左岸与右岸各一处，若窄屏则取首位）升起细柔炊烟。
-  const spots = scene.eaves.length > 2 ? [scene.eaves[1], scene.eaves[scene.eaves.length - 1]] : [scene.eaves[0]]
+  // 优先对准挂着“茶”旗的茶铺屋脊，另取对岸一户远屋升起细柔炊烟。
+  const teahouse = scene.eaves.find(e => e.tea) ?? scene.eaves[0]
+  const farHouse = scene.eaves.findLast(e => !e.tea && e !== teahouse)
+  const spots = farHouse ? [teahouse, farHouse] : [teahouse]
   c.save()
   for (let s = 0; s < spots.length; s++) {
     const eave = spots[s]
     if (!eave) continue
-    const baseX = eave.x + (s ? -10 : 12) * eave.scale
-    const baseY = eave.y - 34 * eave.scale
+    const unit = eave.size ?? 1
+    const baseX = eave.x + (eave.tea ? 8 : -10) * unit
+    const baseY = eave.y - (eave.tea ? 38 : 30) * unit
     const drift = wind(baseX)
     for (let i = 0; i < 6; i++) {
       const p = (t * .14 + i / 6 + s * .37) % 1
-      const rise = p * 54 * eave.scale
-      const sway = drift * p * 34 * eave.scale + Math.sin(t * 1.4 + i * 1.9 + s) * 5 * p * eave.scale
-      const r = (2.6 + 8.5 * p) * eave.scale
+      const rise = p * 54 * unit
+      const sway = drift * p * 34 * unit + Math.sin(t * 1.4 + i * 1.9 + s) * 5 * p * unit
+      const r = (2.6 + 8.5 * p) * unit
       c.globalAlpha = strength * .26 * Math.sin(p * Math.PI) * (1 - .35 * (scene.fog ?? 0))
       oval(c, baseX + sway, baseY - rise, r, r * .62, smokeColor)
     }

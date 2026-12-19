@@ -360,6 +360,7 @@ export function drawHouses(c, width, side, end, style, random) {
         x: (side === 1 ? x : width - x) * scale,
         y: shore - (15 + 66 * size) * scale,
         size: size * scale,
+        tea,
       })
     }
     x -= 93 * size
