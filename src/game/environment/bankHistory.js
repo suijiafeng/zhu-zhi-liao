@@ -28,6 +28,30 @@ export function bridgeHistory(seed, year) {
   })
 }
 
+// 两岸每户民居按 24～34 年错峰经历白墙泛黄、墙脚洇渍与重新粉刷一新。
+export function houseAging(seed, year, side, index) {
+  const h = seedFor(seed ^ 0x686f7573, side * 100 + index)
+  const cycle = 24 + h % 11
+  const age = (year + (h >>> 5) % cycle) % cycle
+  return {
+    fresh: 1 - ease(age / 5),
+    patina: ease(age / (cycle * .8)),
+    stain: ease((age - cycle * .38) / (cycle * .55)),
+  }
+}
+
+export function villageRefreshSummary(seed, year) {
+  let fresh = 0, aged = 0
+  for (const side of [1, -1]) {
+    for (let i = 0; i < 6; i++) {
+      const a = houseAging(seed, year, side, i)
+      if (a.fresh > .4) fresh++
+      else if (a.patina > .68) aged++
+    }
+  }
+  return { fresh, aged }
+}
+
 // 栈桥十块木板与麻绳错峰风化、分批翻修：老木发灰生苔，每隔十几年换上数块色泽温暖的新木板。
 export function dockHistory(seed, year) {
   const pattern = seedFor(seed, 0x646f636b)

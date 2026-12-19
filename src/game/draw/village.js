@@ -220,6 +220,8 @@ export function drawVillage(ctx, scene) {
   const dated = scene.titleScreen && scene.worldSeed != null && scene.yearIndex != null
   const style = {
     stones: dated ? bridgeHistory(scene.worldSeed, scene.yearIndex) : null,
+    worldSeed: dated ? scene.worldSeed : null,
+    yearIndex: dated ? scene.yearIndex : null,
     peach: scene.peach,
     night, season, scale, shore, stage, foliage, eaves: scene.eaves?.length ? null : scene.eaves,
     snow: stage === 'snow' && (night ? '#cfe6ff' : '#fffefa'),

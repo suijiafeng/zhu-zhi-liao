@@ -1,3 +1,5 @@
+import { houseAging } from '../environment/bankHistory.js'
+import { mixColor } from './color.js'
 import { fill, line, oval, stroke, wash } from './ink.js'
 
 function lantern(ctx, x, y, night) {
@@ -295,8 +297,8 @@ const rightStreet = [garden, shop, inn, cottage, garden, gable, shop, cottage]
 const beyondTea = [gable, cottage, garden, inn, shop]
 
 export function drawHouses(c, width, side, end, style, random) {
-  const { night, scale, shore, eaves } = style
-  const palette = {
+  const { night, scale, shore, eaves, worldSeed, yearIndex } = style
+  const base = {
     ...style, side,
     ink: night ? '#07152b' : '#203749',
     rim: night ? '#7193b4' : '#ffedc0',
@@ -319,10 +321,39 @@ export function drawHouses(c, width, side, end, style, random) {
     else if (teaIndex >= 0) house = beyondTea[(i - teaIndex - 1) % beyondTea.length]
     // 最外侧的房子有时超过两倍大，避免二楼越过岸景缓存上沿。
     if (house === inn && size > 1.95) house = pavilion
+    const aging = worldSeed != null && yearIndex != null ? houseAging(worldSeed, yearIndex, side, i) : null
+    const palette = aging ? {
+      ...base,
+      plaster: mixColor(
+        mixColor(base.plaster, night ? '#4e5f74' : '#cfc5ad', aging.patina * .72),
+        night ? '#7f98b3' : '#ffffff',
+        aging.fresh * .75,
+      ),
+      shade: mixColor(
+        mixColor(base.shade, night ? '#1b2c43' : '#858f86', aging.patina * .65),
+        night ? '#375274' : '#c0cac4',
+        aging.fresh * .55,
+      ),
+      wood: mixColor(
+        mixColor(base.wood, night ? '#482825' : '#7c533c', aging.patina * .5),
+        night ? '#7a4033' : '#be7a4c',
+        aging.fresh * .45,
+      ),
+    } : base
     c.save()
     c.translate(x, -15 - 66 * size)
     c.scale(size, size)
     house(c, { ...palette, lights }, tea)
+    // 老墙根经十余年梅雨洇出青灰水渍与淡苔，新刷白墙后消退。
+    if (aging?.stain > .12 && house !== pavilion) {
+      c.save()
+      c.globalAlpha *= aging.stain * (night ? .28 : .42)
+      c.fillStyle = night ? '#182b3b' : '#6f7f6d'
+      c.fillRect(-46, 54, 92, 12)
+      oval(c, -22, 56, 15, 5, night ? '#1c333c' : '#5f765a')
+      oval(c, 18, 57, 13, 4.5, night ? '#1c333c' : '#5f765a')
+      c.restore()
+    }
     c.restore()
     if (eaves && house !== gable && size > 1 && x > 0) {
       eaves.push({
