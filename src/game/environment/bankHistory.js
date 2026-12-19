@@ -28,19 +28,33 @@ export function bridgeHistory(seed, year) {
   })
 }
 
-// 树干持续增粗，越老长得越慢。侧枝先伸长，受损后从留下的枝杈重新抽芽。
+// 树干持续增粗，约八十年一轮枯荣：青壮繁花、晚年苍劲疏朗，老去后在旧桩旁抽出新桃苗。
 export function peachHistory(seed, year, worldDay = year * daysPerYear + seasons.spring.start - 1) {
   const pattern = seedFor(seed, 0x9a63)
-  const age = 1 - Math.exp(-year / (24 + pattern % 9))
+  const cycle = 76 + (pattern >>> 4) % 9
+  const generation = Math.floor(year / cycle)
+  const localAge = year - generation * cycle
+  const growth = generation === 0 ? 1 : ease((localAge + .8) / 11)
+  const age = 1 - Math.exp(-localAge / (22 + pattern % 9))
+  const senile = ease((localAge - (cycle - 15)) / 13)
+  const stump = generation > 0 ? 1 - ease((localAge - 8) / 14) : 0
+  const prop = generation > 0 ? 1 - ease((localAge - 5) / 3) : 0
   const storm = peachStorm(seed, year, pattern)
   const since = storm != null && worldDay >= storm ? year - growingYear(storm) : Infinity
   return {
-    trunk: 20 + 19 * age,
+    generation,
+    localAge,
+    cycle,
+    growth,
+    senile,
+    stump,
+    prop,
+    trunk: (14 + 26 * age) * (.34 + .66 * growth),
     bark: age,
     stormDay: storm != null && growingYear(storm) === year ? storm : null,
-    scar: 1 - ease(since / 16),
+    scar: growth > .7 ? 1 - ease(since / 16) : 0,
     shoot: since === 0 ? 0 : .25 + .75 * ease((since - 1) / 8),
     sprouting: since === 1,
-    lower: ease((year - 5 - (pattern >>> 24) % 5) / 16),
+    lower: growth > .6 ? ease((localAge - 5 - (pattern >>> 24) % 5) / 16) : 0,
   }
 }
