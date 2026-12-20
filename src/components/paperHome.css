@@ -374,26 +374,49 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: .5em;
-  height: clamp(48px, 6.5cqh, 62px);
-  width: clamp(128px, 17.5cqh, 172px);
-  font: 500 clamp(18px, 2.5cqmin, 23px)/1 var(--font-body);
-  letter-spacing: .18em;
-  text-shadow: 0 1px 4px #0138449c;
-  border-radius: 100px;
-  border: 1px solid #fffeeddb;
-  color: #fffef5;
-  background: #d7fffa1f;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  transition: background-color .2s, transform .2s;
+  gap: .56em;
+  height: clamp(46px, 6.2cqh, 58px);
+  width: clamp(134px, 18.2cqh, 174px);
+  padding-left: .14em;
+  font: 600 clamp(17px, 2.4cqmin, 22px)/1 var(--song);
+  letter-spacing: .22em;
+  text-shadow: 0 1px 3px #04141cb3;
+  border-radius: 9px;
+  border: 1px solid #fff1c8b8;
+  color: #fff8e2;
+  background: linear-gradient(180deg, #13364096, #0a242eb8);
+  box-shadow:
+    inset 0 0 0 3px #0c263059,
+    inset 0 0 0 4px #f7dc987d,
+    0 6px 20px #04182261;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  transition: background .2s, border-color .2s, box-shadow .2s, transform .18s;
 }
-.home-start svg { width: 1.12em; filter: drop-shadow(0 1px 2px #0e505956); }
+.home-start-seal {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: #d85a43;
+  border: 1px solid #ffeec6c0;
+  rotate: 45deg;
+  box-shadow: 0 1px 3px #04141c66;
+}
+.home[data-night=true] .home-start {
+  border-color: #f4d38ec4;
+  background: linear-gradient(180deg, #142a40ad, #08182ac9);
+  box-shadow:
+    inset 0 0 0 3px #07142266,
+    inset 0 0 0 4px #f5cd7f88,
+    0 6px 22px #020b187a;
+}
 @container (min-aspect-ratio: 9/10) {
   .home-layout { --title-y: 20cqh; --title-x: 49.5cqw; --title-width: min(30cqh, 36cqw); }
 }
 @container (max-height: 530px) {
-  .home-start { --offset: 3cqh; height: 44px; width: 114px; font-size: 16px; }
+  .home-start { --offset: 3cqh; height: 42px; width: 120px; font-size: 16px; }
+  .home-start-seal { width: 7px; height: 7px; }
 }
 /* 矮方屏给划过河心的桨尖留出空隙。 */
 @container (max-height: 360px) and (max-aspect-ratio: 5/4) {
@@ -465,7 +488,16 @@
   .home[data-owner-on-bank]:has(.home-menu) .home-layout { --title-x: 24cqw; }
 }
 @media (hover: hover) {
-  .home-start:hover { background: #f4fffb33; }
+  .home-start:hover {
+    border-color: #ffe8a8e0;
+    background: linear-gradient(180deg, #194552ad, #0d303dc9);
+    box-shadow:
+      inset 0 0 0 3px #0c263059,
+      inset 0 0 0 4px #fae1a0a8,
+      0 8px 24px #04182275;
+    transform: translateY(-1px);
+  }
+  .home-start:active { transform: scale(.96); }
 }
 @keyframes steady-grip {
   0%, 100% { rotate: 0deg; }
