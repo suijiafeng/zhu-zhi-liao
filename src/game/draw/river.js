@@ -2,6 +2,7 @@ import { visualRand } from '../utils.js'
 import { currents } from '../environment/water.js'
 import { emberLight } from './atmosphere.js'
 import { mixColor, mixPalette } from './color.js'
+import { renderWebGLWater } from './webglOptics.js'
 
 // 远岸、河心、近水。雪天和深秋从天色里透出不同的底色。
 const daytime = {
@@ -202,7 +203,10 @@ export function drawRiver(ctx, scene, t, wind, clock) {
   water.addColorStop(1, colors[2])
   ctx.fillStyle = water
   ctx.fillRect(0, 0, w, depth)
-  reflect(ctx, scene, depth, waveTime, chop)
+  const driftFlow = travel + 23 * (scene.windTravel ?? 0)
+  if (!renderWebGLWater(ctx, scene, depth, t, waveTime, chop, driftFlow)) {
+    reflect(ctx, scene, depth, waveTime, chop)
+  }
 
   const sheen = ctx.createLinearGradient(0, 0, w, 0)
   sheen.addColorStop(0, '#022c3b66')

@@ -87,8 +87,9 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, momentRe
         view.top = field.offsetTop / h
         view.height = field.clientHeight / h
       }
-      // 给前景的输入和物理模拟留出帧预算，背景独立限制像素数。
-      const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_000_000 / (w * h)), 4096 / Math.max(w, h))
+      // 对局给物理与输入留出帧预算，纯风景放宽像素上限以提升高分屏细节锐度。
+      const pixelCap = !game && !quiet ? 3_600_000 : 2_000_000
+      const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(pixelCap / (w * h)), 4096 / Math.max(w, h))
       const width = Math.max(1, Math.round(w * scale))
       const height = Math.max(1, Math.round(h * scale))
       if (paint.current && canvas.width === width && canvas.height === height) return

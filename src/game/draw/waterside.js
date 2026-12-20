@@ -34,6 +34,7 @@ import {
   drawSkyAtmospherePolish,
   drawVillageGlowDynamic,
 } from './visualPolish.js'
+import { renderWebGLBloom } from './webglOptics.js'
 
 function drawBoatAndMist(ctx, scene, t, boat) {
   drawBoat(ctx, scene, t, boat)
@@ -143,6 +144,7 @@ export function createWaterside(ctx, view) {
     drawFoliageAndMotes(ctx, scene, t)
     if (!scene.quiet) drawCanopy(ctx, scene, t, wind)
     drawWeather(ctx, scene, t, wind)
+    renderWebGLBloom(ctx, scene)
     drawPaperGrain(ctx, scene)
     drawColorGradeAndVignette(ctx, scene)
   }
