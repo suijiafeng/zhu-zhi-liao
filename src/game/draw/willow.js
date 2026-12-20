@@ -136,13 +136,15 @@ export function drawWillows(ctx, scene, t, wind) {
   const unit = villageScale(scene)
   const dated = scene.titleScreen && scene.worldDay != null
   const years = dated ? (scene.natural?.worldYears ?? scene.yearIndex ?? 0) : 0
-  // 左岸大柳树随九十年周期缓慢增粗再新生；桥边小柳树打破冻龄，五十五年由嫩柳长成茂柳再轮回。
-  const bigBulk = dated ? .88 + .32 * ease((years % 90) / 72) : 1
+  // 左岸大柳树九十年由壮而老再平滑回春；桥边小柳树五十五年由嫩柳长茂再平滑轮回，跨周期不跳变。
+  const bigAge = dated ? years % 90 : 0
+  const bigCycle = dated ? ease(bigAge / 72) * (1 - ease((bigAge - 72) / 18)) : 0
+  const bigBulk = dated ? .88 + .32 * bigCycle : 1
   const smallAge = dated ? (years + ((scene.worldSeed ?? 0) % 9)) % 55 : 0
-  const smallSize = dated
-    ? .36 + .32 * ease(smallAge / 34) * (1 - .25 * ease((smallAge - 46) / 9))
-    : .42
-  for (const [x, size, bulk, main] of [[w * .12, 1, bigBulk, true], [w * .38, smallSize, .85 + .22 * ease(smallAge / 34), false]]) {
+  const smallCycle = dated ? ease(smallAge / 34) * (1 - ease((smallAge - 43) / 12)) : 0
+  const smallSize = dated ? .36 + .32 * smallCycle : .42
+  const smallBulk = dated ? .85 + .22 * smallCycle : .85
+  for (const [x, size, bulk, main] of [[w * .12, 1, bigBulk, true], [w * .38, smallSize, smallBulk, false]]) {
     ctx.save()
     // 树身缩小，树根仍在同一排石岸上沿。
     ctx.translate(x, shore - 16 * unit * (1 - size))

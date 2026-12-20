@@ -365,11 +365,18 @@ function drawRoofSheen(c, scene) {
   const dark = scene.darkness ?? 0
   const wet = Math.max(scene.rain ?? 0, scene.afterRain ? .65 : 0, scene.waterside === 'eaveDrips' ? .55 : 0)
   const cover = scene.snowCover ?? winterCover(scene)
-  const thaw = scene.season === 'winter' && (scene.snow ?? 0) < .05 &&
-    (scene.sun?.visibility ?? 0) > .25 && cover > .15
-    ? scene.sun.visibility * Math.min(1, cover * 1.4) * .58 : 0
-  if (wet <= .05 && thaw <= .05) return
-  const sunSide = (scene.sun?.x ?? scene.w * .5) < scene.w * .5 ? -1 : 1
+  const thaw = scene.season === 'winter'
+    ? ease((.08 - (scene.snow ?? 0)) / .06) *
+      ease(((scene.sun?.visibility ?? 0) - .2) / .3) *
+      ease((cover - .12) / .2) * .58
+    : 0
+  if (wet <= .05 && thaw <= .02) return
+  // 按太阳横向位置连续分配左右屋坡的融雪权重：上午偏左、正午双坡同融、下午偏右，跨正午不翻面。
+  const sunFrac = (scene.sun?.x ?? scene.w * .5) / Math.max(1, scene.w)
+  const slopeThaws = [
+    [-1, ease((.78 - sunFrac) / .48)],
+    [1, ease((sunFrac - .22) / .48)],
+  ]
   for (const eave of scene.eaves) {
     const unit = eave.size ?? 1
     const ridge = eave.ridge ?? 32
@@ -388,16 +395,19 @@ function drawRoofSheen(c, scene) {
       c.quadraticCurveTo(43, -6, 52, -9)
       stroke(c, mixColor('#e8f6ff', '#9ec5ea', dark), 2.2)
     }
-    if (thaw > .05) {
-      c.globalAlpha = thaw * .68
+    if (thaw > .02) {
       const slate = mixColor('#4a6675', '#1d3247', dark)
-      c.beginPath()
-      c.moveTo(0, -h + 1)
-      c.lineTo(sunSide * ridge, -h + 1)
-      c.quadraticCurveTo(sunSide * 45, -7, sunSide * 54, -10)
-      c.quadraticCurveTo(sunSide * 34, -3, 0, -5)
-      c.closePath()
-      fill(c, slate)
+      for (const [side, weight] of slopeThaws) {
+        if (weight <= .01) continue
+        c.globalAlpha = thaw * .68 * weight
+        c.beginPath()
+        c.moveTo(0, -h + 1)
+        c.lineTo(side * ridge, -h + 1)
+        c.quadraticCurveTo(side * 45, -7, side * 54, -10)
+        c.quadraticCurveTo(side * 34, -3, 0, -5)
+        c.closePath()
+        fill(c, slate)
+      }
     }
     c.restore()
   }
