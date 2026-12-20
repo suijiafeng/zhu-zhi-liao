@@ -1,7 +1,7 @@
-import { bridgeHistory } from '../environment/bankHistory.js'
+import { bridgeHistory, villageHistory } from '../environment/bankHistory.js'
 import { drawBridgeStone } from './bridgeStone.js'
-import { mixPalette } from './color.js'
-import { oval, stroke, wash } from './ink.js'
+import { mixColor, mixPalette } from './color.js'
+import { fill, line, oval, stroke, wash } from './ink.js'
 import { drawHouses } from './houses.js'
 import { drawPeachTree } from './peach.js'
 
@@ -50,22 +50,29 @@ function hills(ctx, width, { night, season }, random) {
   })
 }
 
-// 远塔的每一层都有檐底、斗拱和窗格；白天呈暗木窗洞，入夜透暖灯，随六十年缓慢风化修缮。
-function pagoda(ctx, x, { night, snow, yearIndex }) {
-  const patina = yearIndex != null ? Math.min(1, (yearIndex % 60) / 50) : 0
+// 远塔的每一层都有檐底、斗拱和窗格；白天呈暗木窗洞，入夜透暖灯，随一代人（16～20年）风化、生苔、搭架修缮并焕新。
+function pagoda(ctx, x, { night, snow, season, village }) {
+  const state = village?.pagoda
+  const patina = state?.patina ?? 0
+  const fresh = state?.fresh ?? 0
+  const moss = state?.moss ?? 0
   ctx.save()
   ctx.translate(x, -199)
   // 低矮的院墙后仍能看到塔身下部，向下接到岸上，前面的树篱会挡住塔脚。
-  ctx.fillStyle = night ? '#132942' : mixPalette(['#8a8f83'], ['#72786e'], patina)[0]
+  ctx.fillStyle = night ? '#132942' : mixColor(mixColor('#8a8f83', '#6b7268', patina), '#9ca298', fresh * .45)
   ctx.fillRect(-18, 114, 36, 69)
-  ctx.fillStyle = night ? '#263544' : mixPalette(['#c2b496'], ['#a79c86'], patina)[0]
+  ctx.fillStyle = night ? '#263544' : mixColor(mixColor('#c2b496', '#9e937d', patina), '#d4c6a8', fresh * .5)
   ctx.fillRect(-21, 120, 42, 63)
-  ctx.fillStyle = night ? '#0b1c37' : '#436073'
+  ctx.fillStyle = fresh > .45 ? (night ? '#c8a55d' : '#b8893c') : (night ? '#0b1c37' : '#436073')
   ctx.fillRect(-1, -25, 2, 30)
   for (let j = 0; j < 4; j++) oval(ctx, 0, -19 + j * 5, 1 + j * .5, 2, ctx.fillStyle)
+  const mossTone = season === 'autumn' ? (night ? '#3d4032' : '#85854b') : (night ? '#1c3e3a' : '#5e8453')
   for (let i = 0; i < 5; i++) {
     const r = 21 + i * 2
-    ctx.fillStyle = night ? '#381f29' : mixPalette(['#bb8b69'], ['#96735c'], patina)[0]
+    const wall = night
+      ? mixColor('#381f29', '#4c262a', fresh * .45)
+      : mixColor(mixColor('#bb8b69', '#8a6b57', patina), '#ce7b55', fresh * .65)
+    ctx.fillStyle = wall
     ctx.fillRect(-r * .6, 11, r * 1.2, 20)
     ctx.fillStyle = night ? '#ffcd64' : '#3a4a57'
     for (let j = -2; j <= 2; j++) ctx.fillRect(j * r * .23 - 1.8, 17, 3.6, 6)
@@ -75,9 +82,17 @@ function pagoda(ctx, x, { night, snow, yearIndex }) {
     ctx.quadraticCurveTo(r * .66, 12, r, 6)
     ctx.quadraticCurveTo(r * .79, 22, -r * .9, 13)
     ctx.closePath()
-    ctx.fillStyle = night ? '#081d3d' : '#42637a'
+    ctx.fillStyle = night ? '#081d3d' : mixColor('#42637a', '#576d72', patina * .45)
     ctx.fill()
     stroke(ctx, night ? '#dea868' : '#fff2ca', 1)
+    if (moss > .32 && !snow && i >= 1 && i <= 3) {
+      ctx.save()
+      ctx.globalAlpha *= Math.min(.7, (moss - .25) * .85)
+      const side = i % 2 ? 1 : -1
+      oval(ctx, side * (r * .72), 8, 3.5, 1.4, mossTone)
+      line(ctx, mossTone, .9, side * (r * .72), 7.5, side * (r * .78), 3.5)
+      ctx.restore()
+    }
     if (snow) {
       ctx.beginPath()
       ctx.moveTo(-r, 5)
@@ -86,6 +101,17 @@ function pagoda(ctx, x, { night, snow, yearIndex }) {
       stroke(ctx, snow, 3)
     }
     ctx.translate(0, 22)
+  }
+  // 远塔修缮年在顶层两檐外侧竖起一圈轻细竹脚手架，次年朱檐焕新。
+  if (state?.scaffold) {
+    ctx.translate(0, -110)
+    const pole = night ? '#6f5f49' : '#baa068'
+    ctx.save()
+    ctx.globalAlpha *= .84
+    for (const px of [-24, -10, 10, 24]) line(ctx, pole, 1.35, px, -4, px, 58)
+    for (const py of [8, 28, 48]) line(ctx, pole, 1.1, -26, py, 26, py)
+    line(ctx, pole, .95, -24, 48, 24, 8)
+    ctx.restore()
   }
   ctx.restore()
 }
@@ -130,29 +156,96 @@ function thicket(ctx, x, y, r, { foliage, blossom, snow }, random) {
   }
 }
 
+// 远岸石墙脚随年代更替系船木桩，部分年份静静泊着一叶空乌篷小舟。
+function drawQuayLife(ctx, side, end, { night, snow, village }) {
+  if (!village || end < 140) return
+  const postWood = night ? '#3b2c2a' : '#73513a'
+  const postCap = night ? '#6f5c4e' : '#b28f66'
+  for (const frac of [.24, .56, .82]) {
+    const px = end * frac
+    ctx.fillStyle = postWood
+    ctx.fillRect(px - 2, -22, 4, 10)
+    ctx.fillStyle = postCap
+    ctx.fillRect(px - 2.3, -22.5, 4.6, 2)
+  }
+  const boat = village.mooredBoat
+  if (!boat || boat.side !== side) return
+  const bx = end * boat.pos
+  const hull = night ? '#1b2738' : '#463329'
+  const deck = night ? '#344052' : '#806145'
+  const canopy = boat.darkCanopy
+    ? (night ? '#162336' : '#313d48')
+    : (night ? '#2c3849' : '#6f6553')
+  ctx.save()
+  ctx.translate(bx, -1)
+  // 系缆绳拴在旁侧木桩上
+  ctx.fillStyle = postWood
+  ctx.fillRect(-30, -21, 3.5, 10)
+  line(ctx, night ? '#6c6860' : '#9c8c6e', .95, -28, -17, -18, -5)
+  // 船身与乌篷
+  ctx.beginPath()
+  ctx.moveTo(-24, -4)
+  ctx.quadraticCurveTo(-20, 0, 0, 0)
+  ctx.quadraticCurveTo(20, 0, 24, -4.5)
+  ctx.lineTo(20, -6.5)
+  ctx.lineTo(-20, -6)
+  ctx.closePath()
+  fill(ctx, hull, deck, .9)
+  ctx.beginPath()
+  ctx.moveTo(-11, -5.5)
+  ctx.quadraticCurveTo(-9, -15, 0, -15.5)
+  ctx.quadraticCurveTo(9, -15, 11, -5.5)
+  ctx.closePath()
+  fill(ctx, canopy, deck, .9)
+  if (snow) {
+    ctx.beginPath()
+    ctx.moveTo(-9, -12)
+    ctx.quadraticCurveTo(0, -16.5, 9, -12)
+    stroke(ctx, snow, 2.2)
+  }
+  ctx.restore()
+}
+
 function bank(ctx, width, side, end, style, random) {
-  const { night, snow } = style
+  const { night, snow, season, village } = style
   ctx.save()
   if (side === -1) {
     ctx.translate(width, 0)
     ctx.scale(-1, 1)
   }
-  for (let x = end; x >= -60; x -= 52) {
+  for (let x = end, slot = 0; x >= -60; x -= 52, slot++) {
     const size = 1.6 - x / end
-    thicket(ctx, x, -72 * size, 58 * size, style, random)
+    const growth = village ? village.thicketGrowth(side, slot) : 1
+    thicket(ctx, x, -72 * size * (.92 + .08 * growth), 58 * size * growth, style, random)
   }
   drawHouses(ctx, width, side, end, style, random)
   ctx.fillStyle = night ? '#16263a' : '#4f6461'
   ctx.fillRect(0, -16, end + 24, 16)
-  for (let x = 0; x < end; x += 24) {
+  const mossTone = season === 'autumn' ? (night ? '#3d4032' : '#7b7c48') : (night ? '#1c3e3a' : '#547b4d')
+  for (let x = 0, seg = 0; x < end; x += 24, seg++) {
+    const segAge = village ? village.bankStone(side, seg) : null
     for (let j = 0; j < 2; j++) {
-      ctx.fillStyle = night ? '#364153' : x % 72 ? '#abac93' : '#c5bca2'
+      let tone = night ? '#364153' : x % 72 ? '#abac93' : '#c5bca2'
+      if (segAge) {
+        if (segAge.fresh > .2) tone = mixColor(tone, night ? '#576880' : '#e5dcc3', segAge.fresh * .68)
+        if (segAge.moss > .25) tone = mixColor(tone, night ? '#20383a' : '#71856c', (segAge.moss - .25) * .65)
+      }
+      ctx.fillStyle = tone
       ctx.fillRect(x - 10 * j, -16 + j * 7, 23, 6)
     }
     ctx.fillStyle = snow || (night ? '#bc9952' : '#ffe4ac')
     ctx.fillRect(x, snow ? -19 : -17, 24, snow ? 4 : 1.6)
+    if (segAge && segAge.grass > .35 && !snow) {
+      ctx.save()
+      ctx.globalAlpha *= Math.min(.75, (segAge.grass - .3) * .9)
+      oval(ctx, x + 9, -14.5, 4.5, 1.5, mossTone)
+      line(ctx, mossTone, 1, x + 8, -15, x + 6.5, -10.5)
+      line(ctx, mossTone, 1, x + 11, -15, x + 13, -11)
+      ctx.restore()
+    }
     if (random() < .58) thicket(ctx, x, -17, 6 + 17 * random(), style, random)
   }
+  drawQuayLife(ctx, side, end, style)
   ctx.restore()
 }
 
@@ -202,6 +295,18 @@ function bridge(ctx, style) {
     ctx.fillStyle = stone
     ctx.fillRect(x, y - 14, 2, 15)
     oval(ctx, x, y - 14, 2.7, 2.5, light)
+    // 村落兴旺年间，石桥两端石柱挂出暖色桥头灯笼。
+    if (style.village?.festive && Math.abs(x) === 130) {
+      if (night) {
+        const halo = ctx.createRadialGradient(x, y - 18, 1.5, x, y - 18, 14)
+        halo.addColorStop(0, '#ffae38cc')
+        halo.addColorStop(1, '#ff801400')
+        ctx.fillStyle = halo
+        ctx.fillRect(x - 14, y - 32, 28, 28)
+      }
+      oval(ctx, x, y - 18.5, 3.2, 4.4, night ? '#ff8b2b' : '#c63d28', 0, edge, .7)
+      oval(ctx, x + .4, y - 18.5, 1.8, 3.2, night ? '#ffe47a' : '#f27c44')
+    }
   }
 }
 
@@ -221,6 +326,7 @@ export function drawVillage(ctx, scene) {
   const dated = scene.titleScreen && scene.worldSeed != null && scene.yearIndex != null
   const style = {
     stones: dated ? bridgeHistory(scene.worldSeed, scene.yearIndex) : null,
+    village: dated ? villageHistory(scene.worldSeed, scene.yearIndex) : null,
     worldSeed: dated ? scene.worldSeed : null,
     yearIndex: dated ? scene.yearIndex : null,
     titleScreen: !!scene.titleScreen,
