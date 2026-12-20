@@ -171,6 +171,128 @@ function drawTeahouseSmoke(c, scene, t, wind) {
   c.restore()
 }
 
+// 随风摆动的茶铺“茶”字幡、晴雨自收的跨年晾衣，以及黄昏陆续点灯→深夜逐户熄灯的作息叠层。
+function drawHouseProps(c, scene, t, wind) {
+  if (!scene.eaves?.length) return
+  const dark = scene.darkness ?? 0
+  const pulse = scene.natural?.villagePulse
+  const year = scene.yearIndex ?? 0
+  const laundryPalette = [
+    ['#c85d47', '#ffe6ab'],
+    ['#487893', '#f5ebd1'],
+    ['#68845a', '#f2cf8d'],
+    ['#a3596d', '#e4eff0'],
+  ]
+  const [clothA, clothB] = laundryPalette[(year + (scene.worldSeed ?? 0)) % laundryPalette.length]
+
+  for (let i = 0; i < scene.eaves.length; i++) {
+    const eave = scene.eaves[i]
+    const unit = eave.size ?? 1
+    const breeze = wind(eave.x)
+
+    // 1. 茶铺“茶”字幡：随风轻摆
+    if (eave.tea) {
+      const sway = breeze * 3.8 + Math.sin(t * 2.4) * 1.4
+      c.save()
+      c.translate(eave.x, eave.y)
+      c.scale(unit, unit)
+      c.beginPath()
+      c.moveTo(26, 10)
+      c.lineTo(45, 10)
+      c.quadraticCurveTo(45 + sway * .5, 27, 45 + sway, 44)
+      c.lineTo(26 + sway, 44)
+      c.quadraticCurveTo(26 + sway * .5, 27, 26, 10)
+      c.closePath()
+      fill(c, mixColor('#a42c1c', '#b74320', dark))
+      c.fillStyle = '#ffedac'
+      c.font = 'bold 16px "Kaiti SC", serif'
+      c.textAlign = 'center'
+      c.fillText('茶', 35.5 + sway * .45, 32)
+      line(c, '#efb953', 2, 26 + sway * .88, 40, 45 + sway * .88, 40)
+      c.restore()
+    }
+
+    // 2. 偏门民居晾衣：下雨、下雪、大风时自动收进屋，晴暖时挂出并随风微摆，跨年换色
+    if (eave.laundry && (pulse ? pulse.laundryOut : !scene.rain && !scene.snow)) {
+      const flap = breeze * 2.6 + Math.sin(t * 2.8 + i) * 1.2
+      c.save()
+      c.translate(eave.x, eave.y)
+      c.scale(unit, unit)
+      c.beginPath()
+      c.moveTo(-13, 9)
+      c.lineTo(-1, 9)
+      c.lineTo(-1 + flap, 28)
+      c.lineTo(-13 + flap, 28)
+      c.closePath()
+      fill(c, mixColor(clothA, '#4c3846', dark * .72))
+      c.beginPath()
+      c.moveTo(-25, 9)
+      c.lineTo(-16, 9)
+      c.lineTo(-16 + flap * .8, 22)
+      c.lineTo(-25 + flap * .8, 22)
+      c.closePath()
+      fill(c, mixColor(clothB, '#7c8c96', dark * .72))
+      c.restore()
+    }
+
+    // 3. 窗灯昼夜作息：黄昏提前点亮先归人家的暖灯，深夜逐户熄灭（茶铺与桥头留守灯）。
+    if (pulse) {
+      const lamp = pulse.houseLamp(i, eave.tea || i === 0)
+      if (dark < .55 && lamp > .12) {
+        c.save()
+        c.translate(eave.x, eave.y)
+        c.scale(unit, unit)
+        c.globalAlpha *= lamp * (1 - dark) * .72
+        c.fillStyle = '#ffce6b'
+        c.fillRect(-34, 18, 22, 18)
+        c.restore()
+      } else if (dark >= .5 && pulse.lateSleep > .15 && lamp < .85) {
+        c.save()
+        c.translate(eave.x, eave.y)
+        c.scale(unit, unit)
+        c.globalAlpha *= (1 - lamp) * dark * .68
+        c.fillStyle = '#122036'
+        c.fillRect(-40, 14, 78, 34)
+        c.restore()
+      }
+    }
+  }
+}
+
+// 整条河道的连续水位湿线（春涨夏汛淹高石岸，冬枯晴燥露出浅色干石边）与闪电照亮岸墙反光。
+function drawShoreWaterline(c, scene) {
+  const { w, shore, darkness = 0, natural } = scene
+  if (!natural) return
+  const scale = villageScale(scene)
+  const level = natural.waterLevel ?? 0
+  c.save()
+  if (level > .04) {
+    // 涨水时深色湿线沿两岸石墙与桥脚向上洇湿。
+    const wetH = (2 + 6.5 * level) * scale
+    c.globalAlpha = Math.min(.52, level * .55)
+    c.fillStyle = mixColor('#1e3a3e', '#081829', darkness)
+    c.fillRect(0, shore - wetH, w, wetH + 1)
+  } else if (level < -.08) {
+    // 枯水退潮时石墙底部露出一道浅灰干石边线。
+    const dryH = (1.5 + 3.5 * -level) * scale
+    c.globalAlpha = Math.min(.42, -level * .48)
+    c.fillStyle = mixColor('#dfd5bc', '#5c6e80', darkness)
+    c.fillRect(0, shore - dryH, w, dryH)
+  }
+  // 强闪电一刹那照亮对岸白墙与石桥。
+  if (natural.lightning?.glare > .02) {
+    const bx = w * natural.lightning.xFrac
+    const flash = c.createRadialGradient(bx, shore - 45 * scale, 10, bx, shore - 45 * scale, w * .45)
+    flash.addColorStop(0, '#eef5ff')
+    flash.addColorStop(.55, '#c4dcff44')
+    flash.addColorStop(1, '#98b8f000')
+    c.globalAlpha = natural.lightning.glare * .65
+    c.fillStyle = flash
+    c.fillRect(0, Math.max(0, shore - 220 * scale), w, 220 * scale)
+  }
+  c.restore()
+}
+
 export function drawVillageLife(ctx, scene, t, wind) {
   if (!scene.titleScreen) return
   const scale = villageScale(scene)
@@ -178,6 +300,8 @@ export function drawVillageLife(ctx, scene, t, wind) {
   const center = width * .6
   const size = Math.min(1.28, width / 1360)
 
+  drawHouseProps(ctx, scene, t, wind)
+  drawShoreWaterline(ctx, scene)
   drawTeahouseSmoke(ctx, scene, t, wind)
 
   ctx.save()

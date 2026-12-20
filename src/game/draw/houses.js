@@ -151,8 +151,10 @@ function gable(c, p) {
   c.fillRect(-49, 57, 92, 9)
   c.fillRect(43, -5, 6, 71)
   door(c, 0, p)
+  // 春联在初春鲜红，年末渐褪，来年重新贴新。
+  const couplet = mixColor(night ? '#842720' : '#bb3021', night ? '#5d3738' : '#b27a6b', (p.coupletFade ?? 0) * .62)
   for (const x of [-21, 21]) {
-    line(c, night ? '#842720' : '#bb3021', 4, x, 23, x, 54)
+    line(c, couplet, 4, x, 23, x, 54)
     for (let y = 26; y < 52; y += 5) line(c, '#f9b24d', 1, x - 1, y + 2, x + 1, y)
   }
   c.save()
@@ -186,10 +188,13 @@ function cottage(c, p) {
   line(c, timber, 3, -46, 45, 0, 45)
   if (laundry && !snow) {
     line(c, wood, 2, -47, 9, 42, 9)
-    c.fillStyle = night ? '#704151' : '#c85d47'
-    c.fillRect(-13, 9, 12, 19)
-    c.fillStyle = night ? '#aec3c7' : '#ffe6ab'
-    c.fillRect(-25, 9, 9, 13)
+    // 首页与观景由 villageLife 动态绘制晾衣（下雨和大风自动收起、跨年换色）；对局保留静景。
+    if (!p.titleScreen) {
+      c.fillStyle = night ? '#704151' : '#c85d47'
+      c.fillRect(-13, 9, 12, 19)
+      c.fillStyle = night ? '#aec3c7' : '#ffe6ab'
+      c.fillRect(-25, 9, 9, 13)
+    }
   }
   if (!snow) {
     const leaves = blossom || foliage
@@ -266,13 +271,16 @@ function shop(c, p, tea) {
   if (tea) {
     lantern(c, -42, 19, night)
     line(c, timber, 2, 24, 10, 49, 10)
-    c.fillStyle = night ? '#b74320' : '#a42c1c'
-    c.fillRect(26, 10, 19, 34)
-    c.fillStyle = '#ffedac'
-    c.font = 'bold 16px "Kaiti SC", serif'
-    c.textAlign = 'center'
-    c.fillText('茶', 35.5, 32)
-    line(c, '#efb953', 2, 26, 40, 45, 40)
+    // 观景时由 villageLife 画随风轻摆的“茶”字幡，对局保留静景。
+    if (!p.titleScreen) {
+      c.fillStyle = night ? '#b74320' : '#a42c1c'
+      c.fillRect(26, 10, 19, 34)
+      c.fillStyle = '#ffedac'
+      c.font = 'bold 16px "Kaiti SC", serif'
+      c.textAlign = 'center'
+      c.fillText('茶', 35.5, 32)
+      line(c, '#efb953', 2, 26, 40, 45, 40)
+    }
     line(c, wood, 4, -41, 45, 22, 45)
     for (const x of [-29, -17, 7]) {
       oval(c, x, 41, 4.5, 3.6, night ? '#78a497' : '#81bfad')
@@ -361,6 +369,9 @@ export function drawHouses(c, width, side, end, style, random) {
         y: shore - (15 + 66 * size) * scale,
         size: size * scale,
         tea,
+        side,
+        index: i,
+        laundry: side === 1 && house === cottage,
       })
     }
     x -= 93 * size
