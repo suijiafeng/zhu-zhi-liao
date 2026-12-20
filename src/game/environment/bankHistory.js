@@ -28,15 +28,82 @@ export function bridgeHistory(seed, year) {
   })
 }
 
-// 两岸每户民居按 24～34 年错峰经历白墙泛黄、墙脚洇渍与重新粉刷一新。
+// 两岸每户民居按约一代人（14～19 年）错峰经历焕新、盛年、斑驳补灰、老墙爬藤与一年搭架翻修，保证二十年内每户皆有跨代变化。
 export function houseAging(seed, year, side, index) {
   const h = seedFor(seed ^ 0x686f7573, side * 100 + index)
-  const cycle = 24 + h % 11
-  const age = (year + (h >>> 5) % cycle) % cycle
+  const cycle = 14 + h % 6
+  const raw = year + (h >>> 5) % cycle
+  const era = Math.floor(raw / cycle)
+  const age = raw % cycle
+  const scaffold = age === cycle - 1
+  const midPeriod = 7 + ((h >>> 15) % 4)
+  const midShift = (Math.floor((year + ((h >>> 19) % midPeriod)) / midPeriod) + ((h >>> 23) & 3)) % 4
   return {
-    fresh: 1 - ease(age / 5),
-    patina: ease(age / (cycle * .8)),
-    stain: ease((age - cycle * .38) / (cycle * .55)),
+    cycle,
+    era,
+    age,
+    fresh: 1 - ease(age / 3.5),
+    patina: ease(age / (cycle * .78)),
+    stain: ease((age - cycle * .28) / (cycle * .52)),
+    moss: ease((age - cycle * .4) / (cycle * .45)),
+    vine: scaffold ? .3 : ease((age - cycle * .48) / (cycle * .38)),
+    patch: age >= Math.floor(cycle * .44) && !scaffold,
+    reTile: age <= 2,
+    scaffold,
+    style: (era + ((h >>> 11) & 3)) % 4,
+    midShift,
+    gardenGrowth: scaffold ? .22 : ease((age + 1) / (cycle - 1)),
+  }
+}
+
+// 整座村庄按 16～20 年节律演化：兴旺与古朴起伏、远塔修缮、驳岸补石生苔、屋后林木消长与远岸泊舟。
+export function villageHistory(seed, year) {
+  const p = seedFor(seed, 0x76696c6c)
+  const prosperCycle = 16 + p % 5
+  const prosperPhase = ((year + (p >>> 5) % prosperCycle) % prosperCycle) / prosperCycle
+  const prosperity = .5 + .5 * Math.sin(prosperPhase * Math.PI * 2)
+
+  const pagodaCycle = 16 + (p >>> 9) % 4
+  const pagodaAge = (year + (p >>> 13) % pagodaCycle) % pagodaCycle
+  const pagodaScaffold = pagodaAge === pagodaCycle - 1
+
+  // 远岸空乌篷小舟按 3～5 年间歇停泊并变换左右岸与位置，避免静止二十年。
+  const boatSlot = Math.floor((year + ((p >>> 18) % 4)) / 4)
+  const boatHash = seedFor(seed ^ 0x626f6174, boatSlot)
+  const mooredBoat = boatHash % 5 < 3 ? {
+    side: (boatHash >>> 3) & 1 ? 1 : -1,
+    pos: .34 + ((boatHash >>> 6) % 42) / 100,
+    darkCanopy: Boolean((boatHash >>> 12) & 1),
+  } : null
+
+  return {
+    prosperity,
+    festive: prosperity > .7,
+    pagoda: {
+      cycle: pagodaCycle,
+      age: pagodaAge,
+      fresh: 1 - ease(pagodaAge / 3.5),
+      patina: ease(pagodaAge / (pagodaCycle * .78)),
+      moss: pagodaScaffold ? .2 : ease((pagodaAge - pagodaCycle * .42) / (pagodaCycle * .45)),
+      scaffold: pagodaScaffold,
+    },
+    mooredBoat,
+    bankStone(side, segment) {
+      const s = seedFor(seed ^ 0x71756179, side * 200 + segment)
+      const cycle = 12 + s % 7
+      const age = (year + (s >>> 5) % cycle) % cycle
+      return {
+        fresh: 1 - ease(age / 3),
+        moss: ease((age - cycle * .36) / (cycle * .48)),
+        grass: ease((age - cycle * .52) / (cycle * .4)),
+      }
+    },
+    thicketGrowth(side, slot) {
+      const s = seedFor(seed ^ 0x74726565, side * 120 + slot)
+      const cycle = 14 + s % 7
+      const phase = ((year + (s >>> 5) % cycle) % cycle) / cycle
+      return .84 + .32 * (.5 - .5 * Math.cos(phase * Math.PI * 2))
+    },
   }
 }
 
