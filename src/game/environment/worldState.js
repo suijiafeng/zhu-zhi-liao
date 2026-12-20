@@ -37,12 +37,14 @@ export function naturalState(scene) {
   const hour = scene.solarHour ?? scene.hour ?? 12
   const dusk = ease((hour - 17.2) / 2.2)
   const dawn = 1 - ease((hour - 4.8) / 1.8)
-  const afterMidnight = hour < 6 ? hour + 24 : hour
+  // 熬过清晨天亮（9:00）再回绕深夜作息，避免 6:00 整窗灯与河面灯影瞬间闪亮。
+  const afterMidnight = hour < 9 ? hour + 24 : hour
   const lateSleep = ease((afterMidnight - 21.8) / 3.4)
   const darkness = scene.darkness ?? 0
   const lampBase = Math.max(darkness, dusk * (hour >= 17 ? 1 : 0)) * (hour >= 4.5 && hour < 12 ? dawn : 1)
+  const snowyGround = scene.season === 'winter' && (scene.snowCover ?? 1) > .08
   const laundryOut = !((scene.rain ?? 0) > .08 || (scene.snow ?? 0) > .08 ||
-    (scene.hail ?? 0) > .08 || (scene.windStrength ?? 0) > .72)
+    (scene.hail ?? 0) > .08 || (scene.windStrength ?? 0) > .72 || snowyGround)
   // 春联在初春鲜红，入冬渐褪；来年春初重新贴新。
   const springDay = (dayOfYear - seasons.spring.start + daysPerYear) % daysPerYear
   const coupletFade = ease((springDay - 40) / 290)

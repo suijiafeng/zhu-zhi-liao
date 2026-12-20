@@ -298,28 +298,44 @@ function shop(c, p, tea) {
   }
 }
 
-function houseMeta(house, side, tea) {
+function houseMeta(house, side, tea, litMask) {
   if (house === inn) {
     return {
+      kind: 'inn',
       roofY: -43, ridge: 27, roofHeight: 30,
-      windows: [0, 1, 2].flatMap(i => [[i * 26 - 37, -34, 21, 25], [i * 26 - 37, 14, 21, 32]]),
+      windows: [0, 1, 2].flatMap(i => [
+        { x: i * 26 - 37, y: -34, w: 21, h: 25, lit: litMask[i], rail: true },
+        { x: i * 26 - 37, y: 14, w: 21, h: 32, lit: litMask[i + 3] },
+      ]),
     }
   }
   if (house === cottage) {
     const laundry = side === 1
     return {
+      kind: 'cottage',
       roofY: 0, ridge: laundry ? 35 : 44, roofHeight: laundry ? 29 : 15,
-      windows: laundry ? [[-41, 16, 36, 25]] : [[-30, -25, 31, 20], [-41, 16, 36, 25]],
+      windows: laundry
+        ? [{ x: -41, y: 16, w: 36, h: 25, lit: litMask[1] }]
+        : [
+          { x: -30, y: -25, w: 31, h: 20, lit: litMask[0] },
+          { x: -41, y: 16, w: 36, h: 25, lit: litMask[1] },
+        ],
     }
   }
   if (house === shop) {
     return {
+      kind: 'shop',
       roofY: 0, ridge: tea ? 21 : 36, roofHeight: tea ? 38 : 25,
-      windows: [0, 1, 2, 3].map(i => [-38 + i * 20, 18, 16, 26]),
+      windows: [0, 1, 2, 3].map(i => (tea
+        ? { x: -38 + i * 20, y: 18, w: 16, h: 26, lit: litMask[i] }
+        : { x: -38 + i * 20, y: 27, w: 16, h: 17, fullY: 18, fullH: 26, lit: litMask[i] })),
     }
   }
-  if (house === garden) return { roofY: 0, ridge: 46, roofHeight: 11, windows: [] }
-  return { roofY: 0, ridge: 4, roofHeight: 37, windows: [] }
+  if (house === gable) {
+    return { kind: 'gable', windows: [{ round: true, x: 0, y: -18, r: 8.8, lit: litMask[0] }] }
+  }
+  if (house === garden) return { kind: 'garden', roofY: 0, ridge: 46, roofHeight: 11, windows: [] }
+  return { kind: 'pavilion', roofY: 0, ridge: 4, roofHeight: 37, windows: [] }
 }
 
 // 两岸由桥头向外排，沿用原有间距和每一户的六个随机数。
@@ -329,7 +345,7 @@ const rightStreet = [garden, shop, inn, cottage, garden, gable, shop, cottage]
 const beyondTea = [gable, cottage, garden, inn, shop]
 
 export function drawHouses(c, width, side, end, style, random) {
-  const { night, scale, shore, eaves, worldSeed, yearIndex } = style
+  const { night, scale, shore, eaves, houses, worldSeed, yearIndex } = style
   const base = {
     ...style, side,
     ink: night ? '#07152b' : '#203749',
@@ -345,7 +361,8 @@ export function drawHouses(c, width, side, end, style, random) {
   let teaIndex = -1
   for (let x = end - 22, i = 0; x >= -90; i++) {
     const size = (.57 + 1.32 * (1 - x / end)) * (.81 + .28 * random())
-    const lights = Array.from({ length: 6 }, () => random() < .68 && night)
+    const litMask = Array.from({ length: 6 }, () => random() < .68)
+    const lights = litMask.map(on => on && night)
     const tea = side === 1 && teaIndex === -1 && x < width * .34 && size > 1
     if (tea) teaIndex = i
     let house = street[i % street.length]
@@ -387,8 +404,8 @@ export function drawHouses(c, width, side, end, style, random) {
       c.restore()
     }
     c.restore()
-    if (eaves && house !== gable && size > 1 && x > 0) {
-      eaves.push({
+    if (eaves || houses) {
+      const record = {
         x: (side === 1 ? x : width - x) * scale,
         y: shore - (15 + 66 * size) * scale,
         size: size * scale,
@@ -396,8 +413,10 @@ export function drawHouses(c, width, side, end, style, random) {
         side,
         index: i,
         laundry: side === 1 && house === cottage,
-        ...houseMeta(house, side, tea),
-      })
+        ...houseMeta(house, side, tea, litMask),
+      }
+      if (eaves && house !== gable && size > 1 && x > 0) eaves.push(record)
+      if (houses && x > -58 * size) houses.push(record)
     }
     x -= 93 * size
   }
