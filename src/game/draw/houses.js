@@ -298,6 +298,30 @@ function shop(c, p, tea) {
   }
 }
 
+function houseMeta(house, side, tea) {
+  if (house === inn) {
+    return {
+      roofY: -43, ridge: 27, roofHeight: 30,
+      windows: [0, 1, 2].flatMap(i => [[i * 26 - 37, -34, 21, 25], [i * 26 - 37, 14, 21, 32]]),
+    }
+  }
+  if (house === cottage) {
+    const laundry = side === 1
+    return {
+      roofY: 0, ridge: laundry ? 35 : 44, roofHeight: laundry ? 29 : 15,
+      windows: laundry ? [[-41, 16, 36, 25]] : [[-30, -25, 31, 20], [-41, 16, 36, 25]],
+    }
+  }
+  if (house === shop) {
+    return {
+      roofY: 0, ridge: tea ? 21 : 36, roofHeight: tea ? 38 : 25,
+      windows: [0, 1, 2, 3].map(i => [-38 + i * 20, 18, 16, 26]),
+    }
+  }
+  if (house === garden) return { roofY: 0, ridge: 46, roofHeight: 11, windows: [] }
+  return { roofY: 0, ridge: 4, roofHeight: 37, windows: [] }
+}
+
 // 两岸由桥头向外排，沿用原有间距和每一户的六个随机数。
 // 灯火与建筑分开选，换季、入夜不会挪动燕巢，也不改变下游桃树的枝形。
 const leftStreet = [pavilion, cottage, gable, inn, garden, shop, cottage]
@@ -372,6 +396,7 @@ export function drawHouses(c, width, side, end, style, random) {
         side,
         index: i,
         laundry: side === 1 && house === cottage,
+        ...houseMeta(house, side, tea),
       })
     }
     x -= 93 * size
