@@ -16,7 +16,7 @@ import ToyPortrait from './ToyPortrait.jsx'
 import { currentWorldMoment } from '../game/environment/worldClock.js'
 import { previewYear } from '../game/environment/seasons.js'
 import {
-  centuryBounds, centuryOf, chronicleCast, chronicleMilestones, formatTimelineStamp,
+  centuryBounds, centuryOf, chronicleMilestones, formatTimelineStamp,
   TIMELINE_SPEEDS,
 } from '../game/environment/chronicle.js'
 import title from '../assets/title.webp'
@@ -84,7 +84,6 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   const [chronicleHidden, setChronicleHidden] = useState(false)
   const [panelOffset, setPanelOffset] = useState({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
-  const [focusRole, setFocusRole] = useState('cats')
   const [milestoneOpen, setMilestoneOpen] = useState(false)
   const [liveSnap, setLiveSnap] = useState(null)
   const [seen] = useState(readSeenMods)
@@ -145,11 +144,8 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
     onSample: scene => setLiveSnap({
       seconds: scene.timelineSeconds ?? 0,
       stamp: formatTimelineStamp(scene),
-      cast: chronicleCast(scene),
     }),
   } : null
-  const cast = liveSnap?.cast ?? []
-  const focused = cast.find(c => c.id === focusRole) ?? cast[0]
   const cycleSpeed = () => {
     const next = TIMELINE_SPEEDS[(TIMELINE_SPEEDS.indexOf(chronicleSpeed) + 1) % TIMELINE_SPEEDS.length]
     setChronicleSpeed(next)
@@ -257,17 +253,6 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
               ))}
             </ol>
           )}
-          {cast.length > 0 && (
-            <div className="story-arcs" role="group" aria-label="切换此时视角">
-              {cast.map(role => (
-                <button key={role.id} type="button" aria-pressed={focusRole === role.id}
-                  data-present={role.present || undefined}
-                  onClick={() => setFocusRole(role.id)}>
-                  {role.label}
-                </button>
-              ))}
-            </div>
-          )}
           <div className="chronicle-panel"
             onPointerDown={e => startDrag(e, false)}
             onPointerMove={moveDrag}
@@ -308,12 +293,6 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
                 title="下十年" aria-label="下十年"
                 onClick={() => seekChronicle(currentSec + 10 * previewYear)}>›</button>
             </div>
-            {focused && (
-              <p className="chronicle-line">
-                <em>{focused.label} · {focused.tag}</em>
-                <span>{focused.line}</span>
-              </p>
-            )}
           </div>
         </aside>
       )}
