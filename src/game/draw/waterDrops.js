@@ -84,15 +84,21 @@ export function wetPad(c, pad, x, y, r, tilt, colors, t, alpha) {
 export function drawEaves(c, scene, t) {
   const { eaves, waterside, detailAlpha = 1, darkness } = scene
   const ice = waterside === 'icicles'
-  if (!eaves?.length || !(ice || waterside === 'eaveDrips')) return
+  const rain = scene.rain ?? 0
+  const rainDrip = scene.titleScreen && !ice && (rain > .15 || scene.afterRain)
+    ? Math.min(1, Math.max(rain * 1.15, scene.afterRain ? .58 : 0)) : 0
+  if (!eaves?.length || !(ice || waterside === 'eaveDrips' || rainDrip > 0)) return
+  const baseAlpha = ice || waterside === 'eaveDrips' ? Math.max(detailAlpha, rainDrip) : rainDrip
+  const extraDrip = !ice && rain > .3 ? ease((rain - .3) / .35) : 0
+  const step = ice ? 1 : extraDrip > .02 ? 2 : 4
   c.save()
-  c.globalAlpha *= detailAlpha
+  c.globalAlpha *= baseAlpha
   c.lineCap = 'round'
   for (const { x, y, size } of eaves) {
     c.save()
     c.translate(x, y)
     c.scale(size, size)
-    for (let j = -8; j <= 8; j += ice ? 1 : 4) {
+    for (let j = -8; j <= 8; j += step) {
       const u = j * 5.4, v = 4 - 12 * (j / 10) ** 4
       const offset = j * 7.83 + x * .08
       const d = ice ? 11 + Math.sin(offset) * 7 + 6 * Math.cos(offset * .43) : 0
@@ -110,7 +116,10 @@ export function drawEaves(c, scene, t) {
         glint(c, u, v + d * .65, 6.3, (1 - darkness) * Math.max(0, Math.cos(2 * t + offset)) ** 30)
         if (j % 4 !== 0) continue
       }
+      const dropAlpha = !ice && j % 4 !== 0 ? extraDrip : 1
       const cycle = (t / (ice ? 3.9 : 1.95) + 100 + offset) % 1
+      c.save()
+      c.globalAlpha *= dropAlpha
       if (cycle < .76) {
         bead(c, u, v + d + 1, cycle * 2.65, 0)
       } else {
@@ -123,6 +132,7 @@ export function drawEaves(c, scene, t) {
         c.strokeStyle = '#d8f6ffdb'
         c.stroke()
       }
+      c.restore()
     }
     c.restore()
   }

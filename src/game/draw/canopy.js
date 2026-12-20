@@ -44,6 +44,31 @@ const winterNight = [
   ['#192e49', '#395668', '#abbdd2'],
   ['#20536e', '#6092a4', '#d0dcfe'],
 ]
+// 老竹经年由翠转微黄，再由新篁接替，保持淡雅不夺主景。
+const agedBambooSun = [
+  ['#474b23', '#6b6a26', '#bfa84f'],
+  ['#5a5b21', '#8c8328', '#d9c45b'],
+  ['#7a7624', '#b6a736', '#f4df7a'],
+  ['#a3992d', '#d5c548', '#fff1a6'],
+]
+const agedBambooMoon = [
+  ['#1a2526', '#2b392d', '#798959'],
+  ['#25332a', '#3c503a', '#8c9a66'],
+  ['#354833', '#586d4c', '#b6bd7a'],
+  ['#56633b', '#86894c', '#e5bf68'],
+]
+
+function bambooAge(worldYears, side, slot) {
+  const period = 14 + (slot % 3) * 3
+  const phase = ((worldYears + slot * 4.3 + (side < 0 ? 6.5 : 0)) % period) / period
+  if (phase < .14) return 0
+  if (phase > .9) return (1 - phase) / .1 * .42
+  return ((phase - .14) / .76) * .42
+}
+
+function mixLeafPalette(a, b, amount) {
+  return amount <= .01 ? a : a.map((shades, i) => mixPalette(shades, b[i], amount))
+}
 
 function leafPalette(season, darkness) {
   const sun = season === 'autumn' ? autumnLeaves : season === 'winter' ? winterLeaves : sunLeaves
@@ -292,13 +317,22 @@ export function drawCanopy(ctx, scene, t, wind) {
         mapleCrown(ctx, span, t, breeze, colors)
         return
       }
-      bambooBranch(ctx, -23, 74, span * .66, -102, 36, t, breeze, 0, colors)
-      bambooBranch(ctx, -15, -6, span * .84, 71, -44, t, breeze, 4, colors)
-      bambooBranch(ctx, span * .34, -37, span * .64, 92, -4, t, side * wind(x + side * span * scale), 1, colors)
-      bambooBranch(ctx, 36, -40, span * .47, left ? 207 : 184, -77, t, breeze, 2, colors)
-      bambooBranch(ctx, -46, 9, 86, (left ? 250 : 201) + (tall ? 92 : 0), -12, t, breeze, 3, colors)
-      culm(ctx, colors.palette, -32, left ? 307 : 248, .53, 14)
-      culm(ctx, colors.palette, -41, left ? 385 : 306, .61, 7)
+      const agedYears = scene.titleScreen && scene.worldDay != null && season !== 'winter'
+        ? Math.max(0, (scene.worldDay - 59) / 365) : null
+      const agedPalette = agedYears != null
+        ? agedBambooSun.map((shades, i) => mixPalette(shades, agedBambooMoon[i], darkness)) : null
+      const agedFor = slot => agedPalette
+        ? { ...colors, palette: mixLeafPalette(colors.palette, agedPalette, bambooAge(agedYears, side, slot)) }
+        : colors
+      bambooBranch(ctx, -23, 74, span * .66, -102, 36, t, breeze, 0, agedFor(0))
+      bambooBranch(ctx, -15, -6, span * .84, 71, -44, t, breeze, 4, agedFor(1))
+      bambooBranch(ctx, span * .34, -37, span * .64, 92, -4, t, side * wind(x + side * span * scale), 1, agedFor(2))
+      bambooBranch(ctx, 36, -40, span * .47, left ? 207 : 184, -77, t, breeze, 2, agedFor(3))
+      bambooBranch(ctx, -46, 9, 86, (left ? 250 : 201) + (tall ? 92 : 0), -12, t, breeze, 3, agedFor(4))
+      const culmAgeA = agedYears != null ? bambooAge(agedYears, side, 5) : 0
+      const culmAgeB = agedYears != null ? bambooAge(agedYears, side, 6) : 0
+      culm(ctx, agedFor(5).palette, -32, left ? 307 : 248, .53, 14 * (.94 + .22 * culmAgeA))
+      culm(ctx, agedFor(6).palette, -41, left ? 385 : 306, .61, 7 * (.9 + .32 * culmAgeB))
     })
     ctx.restore()
   }
