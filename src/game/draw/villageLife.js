@@ -293,6 +293,40 @@ function drawShoreWaterline(c, scene) {
   c.restore()
 }
 
+// 雨中与雨后湿瓦透出柔和微光；冬雪放晴后向阳一侧屋坡先融出青瓦色，不再整块同步淡出。
+function drawRoofSheen(c, scene) {
+  if (!scene.eaves?.length) return
+  const dark = scene.darkness ?? 0
+  const wet = Math.max(scene.rain ?? 0, scene.afterRain ? .65 : 0, scene.waterside === 'eaveDrips' ? .55 : 0)
+  const thaw = scene.season === 'winter' && (scene.snow ?? 0) < .05 &&
+    (scene.sun?.visibility ?? 0) > .25 && (scene.snowCover ?? 0) > .15
+    ? scene.sun.visibility * .55 : 0
+  if (wet <= .05 && thaw <= .05) return
+  const sunSide = (scene.sun?.x ?? scene.w * .5) < scene.w * .5 ? -1 : 1
+  for (const eave of scene.eaves) {
+    const unit = eave.size ?? 1
+    c.save()
+    c.translate(eave.x, eave.y)
+    c.scale(unit, unit)
+    if (wet > .05) {
+      c.globalAlpha = wet * (dark > .5 ? .2 : .3)
+      line(c, mixColor('#e8f6ff', '#9ec5ea', dark), 2.2, -48, -9, -18, -22, 18, -22, 48, -9)
+    }
+    if (thaw > .05) {
+      c.globalAlpha = thaw * .68
+      const slate = mixColor('#4a6675', '#1d3247', dark)
+      c.beginPath()
+      c.moveTo(0, -24)
+      c.lineTo(sunSide * 46, -10)
+      c.lineTo(sunSide * 30, -4)
+      c.lineTo(0, -14)
+      c.closePath()
+      fill(c, slate)
+    }
+    c.restore()
+  }
+}
+
 export function drawVillageLife(ctx, scene, t, wind) {
   if (!scene.titleScreen) return
   const scale = villageScale(scene)
@@ -301,6 +335,7 @@ export function drawVillageLife(ctx, scene, t, wind) {
   const size = Math.min(1.28, width / 1360)
 
   drawHouseProps(ctx, scene, t, wind)
+  drawRoofSheen(ctx, scene)
   drawShoreWaterline(ctx, scene)
   drawTeahouseSmoke(ctx, scene, t, wind)
 
