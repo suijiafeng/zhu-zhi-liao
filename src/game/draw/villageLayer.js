@@ -3,7 +3,8 @@ import { bankStages } from '../environment/vegetation.js'
 import { previewSeconds, seasonLength } from '../environment/seasons.js'
 import { mixPalette } from './color.js'
 import { drawStormBranch } from './peach.js'
-import { drawVillage, foliageBySeason, peachPosition } from './village.js'
+import { drawVillageSplit, foliageBySeason, peachPosition } from './village.js'
+import { drawValleyMistRibbons } from './visualPolish.js'
 
 // 日夜、季节和树木可能同时处在交接中。每张岸景的权重之和始终为一。
 export function villageLayers(scene) {
@@ -37,14 +38,14 @@ export function villagePainter(ctx, scene) {
     canvas.height = height
     return canvas.getContext('2d')
   }
-  function layerFor({ season, stage, night, yearIndex, peach }) {
-    const key = [season, stage, night, scene.worldSeed, yearIndex].join('/')
+  function layerFor({ season, stage, night, yearIndex, peach }, part) {
+    const key = [part, season, stage, night, scene.worldSeed, yearIndex].join('/')
     if (!cache.has(key)) {
       const ink = surface()
       if (!ink) return
       ink.scale(width / w, height / (shore - top))
       ink.translate(0, -top)
-      drawVillage(ink, { ...scene, season, night, stage, yearIndex, peach })
+      drawVillageSplit(ink, { ...scene, season, night, stage, yearIndex, peach }, part)
       cache.set(key, ink.canvas)
     }
     const layer = cache.get(key)
@@ -52,13 +53,13 @@ export function villagePainter(ctx, scene) {
     cache.set(key, layer)
     return layer
   }
-  function paint(frames) {
-    const layers = frames.map(layerFor)
-    // 平日保留两张便于昼夜轮换。交接结束后释放额外的树色和积雪层。
-    while (cache.size > Math.max(2, frames.length)) cache.delete(cache.keys().next().value)
+  function paint(frames, part) {
+    const layers = frames.map(frame => layerFor(frame, part))
+    // 平日保留远山与近岸各两张，便于昼夜轮换；交接结束后释放多余缓存。
+    while (cache.size > Math.max(4, frames.length * 2)) cache.delete(cache.keys().next().value)
     if (frames.length > 1) blend ??= surface()
     if (layers.includes(undefined) || (frames.length > 1 && !blend)) {
-      drawVillage(ctx, { ...scene, ...frames.reduce((a, b) => a.alpha > b.alpha ? a : b) })
+      drawVillageSplit(ctx, { ...scene, ...frames.reduce((a, b) => a.alpha > b.alpha ? a : b) }, part)
       return
     }
     if (frames.length === 1) {
@@ -75,9 +76,11 @@ export function villagePainter(ctx, scene) {
     ctx.drawImage(blend.canvas, 0, top, w, shore - top)
   }
 
-  return () => {
+  return (t = 0) => {
     const frames = villageLayers(scene)
-    paint(frames)
+    paint(frames, 'far')
+    drawValleyMistRibbons(ctx, scene, t)
+    paint(frames, 'near')
     // 只把受风的低枝移出当年夏景的缓存。折断时刻相同，落地动作按各自的播放速度展开。
     const summer = frames.find(frame => frame.season === 'summer' && frame.peach?.stormDay != null)
     if (!summer) return

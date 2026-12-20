@@ -4,6 +4,7 @@ import { mixColor, mixPalette } from './color.js'
 import { fill, line, oval, stroke, wash } from './ink.js'
 import { drawHouses } from './houses.js'
 import { drawPeachTree } from './peach.js'
+import { drawEnhancedHills, drawVillagePolishStatic } from './visualPolish.js'
 
 // 河岸以水线为原点。窄屏减少两岸的房屋数，保留桥、塔和近处的柳树。
 export function villageScale({ w, h }) {
@@ -22,32 +23,6 @@ function randomStream() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-}
-
-const hillsBySeason = {
-  spring: [['#b4c9db', '#fff0e9'], ['#90becd', '#f1f5e3'], ['#72aaa8', '#e6f5d9']],
-  summer: [['#a6d6e0', '#fff6de'], ['#87c7d2', '#e3f6e9'], ['#63afba', '#cef0e2']],
-  autumn: [['#c9b3ad', '#ffedcf'], ['#afa99e', '#f9d2a1'], ['#ad7957', '#f4c978']],
-  winter: [['#e9f4fa', '#fffdf7'], ['#c5d9e9', '#f1f3fa'], ['#8ca9c3', '#e9f6fc']],
-}
-
-function hills(ctx, width, { night, season }, random) {
-  const colors = night
-    ? [['#135294', '#5ac3c8'], ['#0f3b72', '#2789ad'], ['#0b3354', '#116f87']]
-    : hillsBySeason[season] ?? hillsBySeason.summer
-  colors.forEach(([crest, mist], i) => {
-    const y = -152 + i * 46
-    ctx.fillStyle = wash(ctx, 0, y - 8, 0, y + 83, crest, mist)
-    ctx.beginPath()
-    ctx.moveTo(0, 0)
-    for (let x = 0; x <= width + 3; x += 3) {
-      const s = x * .011 + i * 13
-      const slope = 21 * Math.sin(s) + 12 * Math.sin(s * 2.7) + 4 * Math.cos(s * 7.3)
-      ctx.lineTo(x, Math.min(-23, y + slope + 3 * random()))
-    }
-    ctx.lineTo(width + 3, 0)
-    ctx.fill()
-  })
 }
 
 // 远塔的每一层都有檐底、斗拱和窗格；白天呈暗木窗洞，入夜透暖灯，随一代人（16～20年）风化、生苔、搭架修缮并焕新。
@@ -310,7 +285,7 @@ function bridge(ctx, style) {
   }
 }
 
-export function drawVillage(ctx, scene) {
+export function drawVillageSplit(ctx, scene, part = 'all') {
   const { w, shore, night, season = 'summer', stage } = scene
   const scale = villageScale(scene)
   const light = night ? 'night' : 'day'
@@ -333,8 +308,8 @@ export function drawVillage(ctx, scene) {
     coupletFade: scene.natural?.villagePulse?.coupletFade ?? 0,
     peach: scene.peach,
     night, season, scale, shore, stage, foliage,
-    eaves: scene.eaves?.length ? null : scene.eaves,
-    houses: scene.houses?.length ? null : scene.houses,
+    eaves: part !== 'far' && !scene.eaves?.length ? scene.eaves : null,
+    houses: part !== 'far' && !scene.houses?.length ? scene.houses : null,
     snow: stage === 'snow' && (night ? '#cfe6ff' : '#fffefa'),
     blossom: stage === 'bloom' && (night
       ? ['#34233e', '#65334e', '#a35077', '#ec91a8', '#ffdace']
@@ -348,18 +323,38 @@ export function drawVillage(ctx, scene) {
   ctx.beginPath()
   ctx.rect(0, -shore / scale, width, shore / scale)
   ctx.clip()
-  hills(ctx, width, style, random)
-  // 竖屏让远塔靠近桥头，避开右侧的握竿手。
-  pagoda(ctx, width * (w < scene.h * .85 ? .67 : .82), style)
+  if (part === 'far') {
+    drawEnhancedHills(ctx, width, style, random)
+    // 竖屏让远塔靠近桥头，避开右侧的握竿手。
+    pagoda(ctx, width * (w < scene.h * .85 ? .67 : .82), style)
+    ctx.restore()
+    return
+  }
+  if (part === 'all') {
+    drawEnhancedHills(ctx, width, style, random)
+    pagoda(ctx, width * (w < scene.h * .85 ? .67 : .82), style)
+  } else {
+    // 同步推进与远山层等量的随机流，保证两岸房屋、燕巢与桃树坐标与历史版本完全一致。
+    for (let i = 0; i < 3; i++) {
+      for (let x = 0; x <= width + 3; x += 3) random()
+    }
+  }
   // 超宽屏保持桥洞原有比例，两岸石墙各伸入桥头少许，倒影也随之接合。
   const center = width * .6
   const size = Math.min(1.28, width / 1360)
   const gap = Math.min(width * .06, (bridgeHalf - 2) * size)
   bank(ctx, width, 1, center - gap, style, random)
   bank(ctx, width, -1, width - center - gap, style, random)
+  ctx.save()
   ctx.translate(center, 0)
   ctx.scale(size, size)
   bridge(ctx, style)
   ctx.restore()
+  drawVillagePolishStatic(ctx, width, style)
+  ctx.restore()
   drawPeachTree(ctx, peachPosition(scene), style, random)
+}
+
+export function drawVillage(ctx, scene) {
+  drawVillageSplit(ctx, scene, 'all')
 }
