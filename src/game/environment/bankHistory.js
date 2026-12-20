@@ -40,18 +40,6 @@ export function houseAging(seed, year, side, index) {
   }
 }
 
-export function villageRefreshSummary(seed, year) {
-  let fresh = 0, aged = 0
-  for (const side of [1, -1]) {
-    for (let i = 0; i < 6; i++) {
-      const a = houseAging(seed, year, side, i)
-      if (a.fresh > .4) fresh++
-      else if (a.patina > .68) aged++
-    }
-  }
-  return { fresh, aged }
-}
-
 // 栈桥十块木板与麻绳按连续年历错峰风化、平滑翻修，跨冬春换年不跳色。
 export function dockHistory(seed, year, worldDay = null) {
   const pattern = seedFor(seed, 0x646f636b)

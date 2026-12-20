@@ -234,15 +234,6 @@
   text-align: left;
   transition: background-color .15s, color .15s;
 }
-.story-list button small {
-  font-size: 11px;
-  opacity: .72;
-  white-space: nowrap;
-}
-.story-list button[aria-current=true] {
-  background: #fffef52e;
-  color: #fffef5;
-}
 @media (hover: hover) {
   .story-list button:hover {
     background: #fffef522;

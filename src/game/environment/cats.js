@@ -3,14 +3,6 @@ import { daysPerYear, growingYear, seasons, seasonOrder, seasonLength, previewSe
 import { growthRandom } from './phenology.js'
 import { seedFor } from './random.js'
 
-export const CAT_COAT_NAMES = {
-  ginger: '橘猫',
-  silver: '灰猫',
-  tabby: '狸花猫',
-  tuxedo: '玄白猫',
-  calico: '三花猫',
-}
-
 // 供纪年时间轴按当前种子精确推算首代猫一家的相遇、添丁与离去日期，与 familyAt 共用同一随机流。
 export function firstCatMilestones(worldSeed) {
   const spring = seasons.spring.start - 1
