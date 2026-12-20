@@ -226,10 +226,28 @@ export function drawRiver(ctx, scene, t, wind, clock) {
     glimmer(ctx, sun.x, depth, span * (sun.night ? .53 : .86), waveTime,
       color, sun.visibility * sun.light * (sun.night ? .67 : 1))
   }
+  // 强闪电瞬间在河面投下银蓝色短促反光。
+  const bolt = scene.natural?.lightning
+  if (bolt?.glare > .02) {
+    const bx = w * bolt.xFrac
+    const flash = ctx.createRadialGradient(bx, depth * .12, 8, bx, depth * .22, w * .44)
+    flash.addColorStop(0, '#e3f0ff')
+    flash.addColorStop(.5, '#b6d2ff66')
+    flash.addColorStop(1, '#9ab8ef00')
+    ctx.globalAlpha = bolt.glare
+    ctx.fillStyle = flash
+    ctx.fillRect(0, 0, w, depth)
+    ctx.globalAlpha = 1
+  }
   if (darkness > 0) {
-    for (const x of [.06, .21, .29, .4, .49, .6, .72, .83, .94]) {
-      glimmer(ctx, x * w, depth * (x === .6 ? 1 : .56), 42, waveTime, '#ffbe58', darkness, true)
-    }
+    const pulse = scene.natural?.villagePulse
+    const lamps = [.06, .21, .29, .4, .49, .6, .72, .83, .94]
+    lamps.forEach((x, idx) => {
+      // 茶楼（左岸）与桥头（0.6）深夜仍留守灯，其余人家随深夜陆续熄灯。
+      const weight = pulse ? pulse.houseLamp(idx, idx === 1 || idx === 5) : darkness
+      if (weight <= .04) return
+      glimmer(ctx, x * w, depth * (x === .6 ? 1 : .56), 42, waveTime, '#ffbe58', weight, true)
+    })
   }
   ctx.strokeStyle = mixColor('#f8ffe2', '#b5e7ff', darkness)
   if (rainfall < 1) rings(ctx, w, depth, t, false, 1 - rainfall)
