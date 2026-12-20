@@ -17,10 +17,28 @@ export function starVisibility({ darkness, cloudCover, fog = 0, sun }, starry) {
 export function drawStars(ctx, scene, t, starry, radius) {
   const visibility = starVisibility(scene, starry)
   if (visibility <= 0) return
-  const { w, shore, sun, hour, dayOfYear = 0 } = scene
+  const { w, shore, sun, hour } = scene
+  const dayOfYear = scene.natural?.siderealDay ?? scene.dayOfYear ?? 0
   const span = Math.min(w, shore) * .35
   const night = dayOfYear && hour < 12 ? dayOfYear - 1 : dayOfYear
   const shift = night / 365 + ((hour + 12) % 24) / 48
+  // 夏秋晴夜（少月光、低云量）斜挂一缕淡银河，随恒星日缓慢移位。
+  const milky = ease((visibility - .32) / .42) *
+    ease(1 - Math.abs(dayOfYear - 205) / 85)
+  if (milky > .02) {
+    ctx.save()
+    ctx.translate(w * (.36 + .28 * ((shift * .6) % 1)), shore * .34)
+    ctx.rotate(-.44)
+    const band = ctx.createRadialGradient(0, 0, shore * .03, 0, 0, shore * .65)
+    band.addColorStop(0, '#c8e4ff24')
+    band.addColorStop(.48, '#9ec4f212')
+    band.addColorStop(1, '#7ea5df00')
+    ctx.scale(1.9, .34)
+    ctx.globalAlpha = milky
+    ctx.fillStyle = band
+    ctx.fillRect(-shore * .7, -shore * .7, shore * 1.4, shore * 1.4)
+    ctx.restore()
+  }
   for (const star of stars) {
     const { threshold, phase } = star
     if (threshold >= visibility) continue
@@ -76,20 +94,23 @@ function moonHalo(ctx, { sun, w, h }, t) {
   ctx.fillRect(sun.x - r, sun.y - r, 2 * r, 2 * r)
 }
 
-// 各条轨迹反向延伸到同一辐射点。尾迹随流星飞行拉长，燃尽时渐隐。
-function meteors(ctx, { w, shore, skyEvent }, t) {
+// 各条轨迹反向延伸到当季辐射点（随日期缓慢偏移，不再固定从右上角同一像素划出）。
+function meteors(ctx, { w, shore, skyEvent, natural, dayOfYear = 0 }, t) {
   const shower = skyEvent === 'meteorShower'
   const cycle = shower ? 8 : 13
   const size = Math.min(shore, w)
+  const day = natural?.siderealDay ?? dayOfYear
+  const radiantX = .26 + ((day * .137) % .58)
+  const baseAngle = radiantX > .5 ? 2.54 : .62
   for (const delay of shower ? [0, .38, .9, 2.1, 2.38, 4.65, 6.1] : [0]) {
     const elapsed = t - delay - .55
     const pass = Math.floor(elapsed / cycle)
     const seed = Math.sin(pass * 73 + delay * 52 + .7)
     const p = (elapsed - pass * cycle) / (.92 + seed * .24)
     if (p >= 1) continue
-    const angle = 2.59 + seed * .29
+    const angle = baseAngle + seed * .29
     const travel = size * (.15 + .23 * Math.cos(delay * 11 + pass) ** 2 + p * .44)
-    const x = .84 * w + Math.cos(angle) * travel
+    const x = radiantX * w + Math.cos(angle) * travel
     const y = .08 * shore + Math.sin(angle) * travel
     const trail = Math.min(.39, p) * size * .44
     ctx.save()
