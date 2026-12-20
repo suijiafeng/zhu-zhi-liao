@@ -92,6 +92,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   const dragRef = useRef(null)
   const homeRef = useRef(null)
   const panelRef = useRef(null)
+  const worldMoment = useRef(null)
   const exitScenic = () => {
     setMilestoneOpen(false)
     setChronicleHidden(false)
@@ -124,7 +125,11 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
     setChronicleSeekId(id => id + 1)
   }
   const openChronicle = () => {
-    const { seed, seconds } = currentWorldMoment()
+    if (scenicMode === 'chronicle') {
+      setChronicleHidden(false)
+      return
+    }
+    const { seed, seconds } = worldMoment.current?.() ?? currentWorldMoment()
     setChronicleSeed(seed)
     seekChronicle(seconds)
     setChronicleHidden(false)
@@ -197,6 +202,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
         preview={!scenic || scenicMode === 'preview'}
         timeline={timeline}
         portrait={portrait}
+        momentRef={worldMoment}
       />
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
         <defs>
@@ -213,7 +219,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
           onClick={() => { setScenicMode('preview'); setMilestoneOpen(false); setChronicleHidden(false) }}>快览</button>
         <button type="button" aria-pressed={scenicMode === 'daily'} title="逐日观景：二十四秒一天"
           onClick={() => { setScenicMode('daily'); setMilestoneOpen(false); setChronicleHidden(false) }}>逐日</button>
-        <button type="button" aria-pressed={scenicMode === 'chronicle'} title="百年纪年：同一座水乡的时间主线与众生视角"
+        <button type="button" aria-pressed={scenicMode === 'chronicle'} title="百年纪年：同一座水乡的时间轴"
           onClick={openChronicle}>纪年</button>
       </div>
       {inChronicle && chronicleHidden && (
@@ -276,7 +282,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
               </div>
             </div>
             <div className="chronicle-track">
-              <button type="button" className="chronicle-era" disabled={currentSec < 10 * previewYear}
+              <button type="button" className="chronicle-era" disabled={currentSec <= 1}
                 title="上十年" aria-label="上十年"
                 onClick={() => seekChronicle(Math.max(0, currentSec - 10 * previewYear))}>‹</button>
               <input

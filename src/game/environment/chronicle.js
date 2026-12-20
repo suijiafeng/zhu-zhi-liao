@@ -147,6 +147,9 @@ export function createChronicleClock(seed, anchorSeconds, startTime) {
       baseSeconds = Math.max(-TIMELINE_OFFSET, targetSeconds)
       baseTime = t
     },
+    moment(t) {
+      return { seed, seconds: Math.max(-TIMELINE_OFFSET, baseSeconds + (t - baseTime)) }
+    },
     stop() {},
     resume() { return false },
   }

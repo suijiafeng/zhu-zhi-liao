@@ -89,6 +89,12 @@ export function createWorldClock(preview, startTime, now = Date.now()) {
       frame.worldDay = stormCalendar(frame.previewDay, seed)
       return frame
     },
+    moment(t) {
+      return {
+        seed,
+        seconds: preview ? t + offset : previewAtDay(stormCalendar(dayAt(t), seed, true)),
+      }
+    },
     stop(t, now = Date.now()) {
       if (stoppedAt !== null) return
       stoppedAt = now

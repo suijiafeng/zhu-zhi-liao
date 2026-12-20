@@ -7,7 +7,7 @@ import { inheritanceAt } from '../game/environment/inheritance.js'
 
 const FRAME_MS = 1000 / 24
 
-export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = !!game && game.mode !== 'leisure', preview = quiet, timeline = null, active = true }) {
+export default function Landscape({ readyRef, fieldRef, game, portrait, momentRef, quiet = !!game && game.mode !== 'leisure', preview = quiet, timeline = null, active = true }) {
   const layer = useRef(null)
   const cover = useRef(null)
   const sharedFrame = useContext(LandscapeFrame)
@@ -39,6 +39,7 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
       world.current = !game && timelineSeed != null
         ? createChronicleClock(timelineSeed, timelineAnchor, clock.current)
         : createWorldClock(daily ? false : preview, clock.current)
+      if (momentRef) momentRef.current = () => world.current?.moment?.(clock.current) ?? null
       // 首页原画和岸景读取同一帧年历；闲甩对局沿用逐日观景并同步当前环境。
       view.year = () => {
         const scene = world.current.at(clock.current)
@@ -108,6 +109,7 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
     window.addEventListener('resize', resize)
     return () => {
       if (sharedFrame && paint.current) sharedFrame.current = captureLandscape(canvas, overlay)
+      if (momentRef) momentRef.current = null
       world.current?.stop(clock.current)
       world.current = null
       observer?.disconnect()
@@ -115,7 +117,7 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [game, staticEnv, daily, readyRef, fieldRef, quiet, preview, timelineSeed, sharedFrame, portrait])
+  }, [game, staticEnv, daily, readyRef, fieldRef, quiet, preview, timelineSeed, sharedFrame, portrait, momentRef])
 
   // 拖动滑块或点击刻度时原地 seek，不销毁画布也不丢弃岸景离屏缓存。
   useEffect(() => {
