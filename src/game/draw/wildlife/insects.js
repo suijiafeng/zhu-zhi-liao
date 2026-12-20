@@ -99,35 +99,60 @@ export function traceInsect(s, t, state) {
   if (butterfly) s.prey = { x: state.x, y: state.y }
 }
 
-export function butterfly(c, s, t, state) {
-  c.translate(state.x, state.y)
-  c.scale(state.scale, state.scale)
-  c.globalAlpha *= state.alpha
-  c.rotate(-.32 + .42 * Math.sin(t * 1.7) * (1 - state.rest))
+// 首年保留经典碧蓝，后续年份按年轮换鹅黄粉蝶、暖橙斑蝶与淡紫蝶。
+const butterflyPalettes = [
+  { hind: '#244871', hindIn: '#61c8e9', fore: '#17304c', foreIn: '#7ad3e7', vein: '#134668', spot: '#dcfffa', dot: '#ffe378' },
+  { hind: '#7d6b26', hindIn: '#f5e27c', fore: '#5d4d1b', foreIn: '#fff2a4', vein: '#7a6320', spot: '#fffce0', dot: '#f09c32' },
+  { hind: '#632818', hindIn: '#f28a38', fore: '#3d1914', foreIn: '#ffb856', vein: '#4d1e15', spot: '#fff5d6', dot: '#ffe896' },
+  { hind: '#48356e', hindIn: '#b49be8', fore: '#2c214d', foreIn: '#d6c4f8', vein: '#382a59', spot: '#f3edff', dot: '#ffe59c' },
+]
+
+function butterflyBody(c, t, rest, pal) {
+  c.rotate(-.32 + .42 * Math.sin(t * 1.7) * (1 - rest))
   const wave = .5 + .5 * Math.sin(t * 26)
-  const k = lerp(.28 + .72 * wave, .78 + .14 * Math.cos(t * 4), state.rest)
+  const k = lerp(.28 + .72 * wave, .78 + .14 * Math.cos(t * 4), rest)
   for (const side of [-1, 1]) {
     c.save()
     c.scale(side * k, 1)
-    oval(c, 10, 5, 10, 8, '#244871', .64, '#fff6ca93')
-    oval(c, 10, 5, 7, 6, '#61c8e9')
-    oval(c, 15, 9, 2, 2, '#ffe378')
+    oval(c, 10, 5, 10, 8, pal.hind, .64, '#fff6ca93')
+    oval(c, 10, 5, 7, 6, pal.hindIn)
+    oval(c, 15, 9, 2, 2, pal.dot)
     c.beginPath()
     c.moveTo(1, 0)
     c.quadraticCurveTo(9, -23, 26, -19)
     c.bezierCurveTo(27, -3, 19, 5, 1, 0)
-    fill(c, '#17304c', '#fff5ce94')
+    fill(c, pal.fore, '#fff5ce94')
     c.beginPath()
     c.moveTo(3, -1)
     c.quadraticCurveTo(8, -15, 19, -15)
     c.quadraticCurveTo(19, -2, 3, -1)
-    fill(c, '#7ad3e7')
-    line(c, '#134668', 1.1, 4, -2, 18, -11)
-    for (let j = 0; j < 3; j++) oval(c, 23 - j * 2, -15 + 5 * j, 1.4, 1.4, '#dcfffa')
+    fill(c, pal.foreIn)
+    line(c, pal.vein, 1.1, 4, -2, 18, -11)
+    for (let j = 0; j < 3; j++) oval(c, 23 - j * 2, -15 + 5 * j, 1.4, 1.4, pal.spot)
     c.restore()
     line(c, '#202d37', 1.4, 0, -6, side * 4, -13)
   }
   oval(c, 0, 1, 2.5, 10, '#213245')
+}
+
+export function butterfly(c, s, t, state) {
+  const year = s.titleScreen && s.yearIndex ? s.yearIndex : 0
+  const idx = year ? (year + (s.worldSeed ?? 0)) % butterflyPalettes.length : 0
+  const pal = butterflyPalettes[idx]
+  c.globalAlpha *= state.alpha
+  // 晴暖春日偶现第二只伴飞小蝶，错开节拍相随掠过。
+  if (s.titleScreen && s.weather === 'clear' && ((year + (s.worldSeed ?? 0)) & 1)) {
+    c.save()
+    const dx = -28 * state.scale + 18 * state.scale * Math.cos(t * 2.9)
+    const dy = -22 * state.scale + 12 * state.scale * Math.sin(t * 3.5)
+    c.translate(state.x + dx, state.y + dy)
+    c.scale(state.scale * .74, state.scale * .74)
+    butterflyBody(c, t + .7, state.rest * .5, butterflyPalettes[(idx + 1) % butterflyPalettes.length])
+    c.restore()
+  }
+  c.translate(state.x, state.y)
+  c.scale(state.scale, state.scale)
+  butterflyBody(c, t, state.rest, pal)
 }
 
 export function dragonfly(c, s, t, state) {

@@ -1,4 +1,5 @@
 import { padGrowth, pondGrowth, reedGrowth, stormPad, wetPadIndex } from '../environment/pond.js'
+import { seedFor } from '../environment/random.js'
 import { drawFishShelter } from './stormPond.js'
 import { pondScale } from './perspective.js'
 import { mixColor, mixPalette } from './color.js'
@@ -141,7 +142,7 @@ function lotus(c, x, y, size, t, breeze, colors, { growth, bloom, fruit, wilt, d
   c.restore()
 }
 
-function reeds(c, x, y, t, breeze, { cover, grass, tuft, fluff }, { age, blossom, ears }, vigor) {
+function reeds(c, x, y, t, breeze, { cover, grass, tuft, fluff }, { age, blossom, ears }, vigor, boost = 1) {
   c.save()
   c.translate(x, y + 21 * cover)
   for (let i = 0; i < 22; i++) {
@@ -149,7 +150,7 @@ function reeds(c, x, y, t, breeze, { cover, grass, tuft, fluff }, { age, blossom
     if (size < .04) continue
     const base = Math.sin(i * 31) * 86
     const tip = base + size * (base * (.45 + .36 * wilt) + breeze * 24 + Math.sin(t * 2 + i) * 3)
-    const height = (43 + (i * 29) % 75) * size
+    const height = (43 + (i * 29) % 75) * size * boost
     const rise = height * (1 - .57 * wilt)
     const width = 8 * size * (1 - .48 * wilt)
     c.beginPath()
@@ -220,28 +221,34 @@ function pond(ctx, scene, t, wind, scale, plants) {
     tuft: mixColor(mixColor('#ffedb4', '#edc787', darkness), snow, cover),
   }
   const air = wind(w)
+  // 跨年水势丰歉：丰水年荷叶圆大繁密，枯水年荷叶略收而芦苇挺拔。
+  const hydro = scene.titleScreen && scene.worldSeed != null && scene.yearIndex != null
+    ? ((seedFor(scene.worldSeed ^ 0x706f6e64, scene.yearIndex) % 100) / 100 - .5) * 2
+    : 0
+  const padBoost = 1 + .13 * hydro
+  const reedBoost = 1 - .16 * hydro
   for (let i = 0; i < 13; i++) {
     if (i === wetPadIndex && beads) continue
     const x = -36 - (i * 127 % 473) + 3 * Math.sin(t + i)
     const y = -24 - (i * 53 % 82) + 2 * Math.sin(2 * t + i)
-    const r = 20 + (i * 43 % 25)
+    const r = (20 + (i * 43 % 25)) * padBoost
     floatingPad(ctx, x, y, r, Math.sin(t + i) * .06, colors, padGrowth(plants, i), false)
   }
   if (beads) {
     wetPad(ctx, pad, -417 + 3 * Math.sin(t + 3), -101 - 18 * beads,
       24 + 39 * beads, Math.sin(t + 3) * .06, colors, t, beads)
   }
-  lotus(ctx, -289, -52, .68, t, wind(w - 289 * scale), colors, plants.farLotus, scene.perch)
-  lotus(ctx, -106, -60, 1.15, t, air, colors, plants.nearLotus)
+  lotus(ctx, -289, -52, .68 * (1 + .07 * hydro), t, wind(w - 289 * scale), colors, plants.farLotus, scene.perch)
+  lotus(ctx, -106, -60, 1.15 * (1 + .07 * hydro), t, air, colors, plants.nearLotus)
   for (let i = 0; i < 8; i++) {
     const x = -i * 44 + air * 6
     const y = -15 - (i * 61 % 42) + Math.sin(t * 1.8 + i) * 3
     const damage = i === 7 ? stormPad(scene) : null
     if (damage) drawFishShelter(ctx, scene, t, x, y, damage.ebb)
-    floatingPad(ctx, x, y, 66 + i % 3 * 9, Math.sin(i) * .33 + .08 * air, colors, padGrowth(plants, i + 13), true, damage)
+    floatingPad(ctx, x, y, (66 + i % 3 * 9) * padBoost, Math.sin(i) * .33 + .08 * air, colors, padGrowth(plants, i + 13), true, damage)
   }
-  reeds(ctx, -44, 17, t, air, colors, plants, plants.rightReeds)
-  reeds(ctx, -w / scale + 81, 13, t, wind(0), colors, plants, plants.leftReeds)
+  reeds(ctx, -44, 17, t, air, colors, plants, plants.rightReeds, reedBoost)
+  reeds(ctx, -w / scale + 81, 13, t, wind(0), colors, plants, plants.leftReeds, reedBoost)
 }
 
 export function drawPond(ctx, scene, t, wind) {
