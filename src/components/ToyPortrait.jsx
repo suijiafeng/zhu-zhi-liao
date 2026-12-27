@@ -1,51 +1,95 @@
-import { useEffect, useRef } from 'react'
-import { drawCicada } from '../game/draw/cicada.js'
+import { useEffect, useRef, useState } from 'react'
+import { createCicadaVoice } from '../audio/cicadaVoice.js'
+import { clamp } from '../game/utils.js'
+import cicada from '../assets/cicada.webp'
 
-// A still life made from the same bamboo whistle you pick up in the game.
-export default function ToyPortrait() {
-  const ref = useRef(null)
+// Keep the preview independent of the game clock, score and saved progress.
+export default function ToyPortrait({ soundOn }) {
+  const voice = useRef(null)
+  const drag = useRef(null)
+  const timer = useRef(null)
+  const [chirps, setChirps] = useState(0)
+
+  const silence = () => {
+    clearTimeout(timer.current)
+    voice.current?.stop()
+    voice.current = null
+  }
+  const release = (e) => {
+    const current = drag.current
+    if (!current || (e.pointerId != null && e.pointerId !== current.id)) return
+    drag.current = null
+    current.el.removeAttribute('data-held')
+    for (const prop of ['--dx', '--dy', '--tilt']) current.el.style.removeProperty(prop)
+  }
   useEffect(() => {
-    const el = ref.current
-    function paint() {
-      const width = el.getBoundingClientRect().width
-      if (!width) return
-      const ratio = Math.min(devicePixelRatio || 1, 3)
-      el.width = Math.round(width * ratio)
-      el.height = Math.round(el.width * 315 / 500)
-      const c = el.getContext('2d')
-      if (!c) return
-      c.scale(el.width / 500, el.height / 315)
-
-      // The slack thread crosses the paper in a single loose loop.
-      function thread(offset, stroke, lineWidth) {
-        c.save(); c.translate(0, offset); c.lineWidth = lineWidth; c.strokeStyle = stroke
-        c.lineCap = 'round'; c.beginPath(); c.moveTo(124, 158)
-        c.bezierCurveTo(116, 180, 76, 206, 50, 190)
-        c.bezierCurveTo(16, 168, 65, 133, 91, 171)
-        c.bezierCurveTo(121, 217, 171, 259, 230, 240)
-        c.bezierCurveTo(286, 223, 291, 167, 313, 140); c.stroke(); c.restore()
-      }
-      thread(3,'rgba(76,59,39,.12)',3); thread(0,'#826748',2)
-      c.save(); c.setLineDash([1,4]); thread(-.5,'#c4a87d',1.35); c.restore()
-
-      // Rosin at the tip, nodes and fibres in the handle, no decorative UI.
-      c.save(); c.translate(125,155); c.rotate(.52)
-      const wood = c.createLinearGradient(-5,0,6,0)
-      wood.addColorStop(0,'#8a7048'); wood.addColorStop(.27,'#d8b67e')
-      wood.addColorStop(.5,'#edcf97'); wood.addColorStop(.85,'#b2915c'); wood.addColorStop(1,'#80643e')
-      c.fillStyle=wood; c.shadowColor='rgba(81,55,30,.19)'; c.shadowBlur=4; c.shadowOffsetY=3
-      c.beginPath(); c.roundRect(-5,-14,11,148,4); c.fill(); c.shadowColor='transparent'
-      c.fillStyle='#c99953';c.fillRect(-4.4,-12,9.7,12)
-      for (const y of [-1,4,52,120]) {
-        c.beginPath();c.moveTo(-5,y);c.quadraticCurveTo(0,y+1.7,5,y+.25)
-        c.strokeStyle=y<5?'#806042':'#9c7b51'; c.lineWidth=y<5?1.8:1.05;c.stroke()
-      }
-      c.restore()
-      drawCicada(c,{speed:0,flight:0,tick:0},325,137,.54,1,{scale:4.05,pitch:.98,depth:.4})
+    if (!soundOn) silence()
+    window.addEventListener('blur', silence)
+    window.addEventListener('blur', release)
+    return () => {
+      window.removeEventListener('blur', silence)
+      window.removeEventListener('blur', release)
+      silence()
     }
-    paint()
-    const ro = new ResizeObserver(paint); ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return <canvas ref={ref} className="toy-portrait" aria-hidden="true" />
+  }, [soundOn])
+
+  const sing = (speed) => {
+    if (!soundOn) return
+    try {
+      voice.current ??= createCicadaVoice()
+      voice.current?.set(speed, false)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => {
+        voice.current?.set(0, true)
+        timer.current = setTimeout(silence, 120)
+      }, 230)
+    } catch {
+      silence()
+    }
+  }
+  const press = (e) => {
+    if (!e.isPrimary || e.button !== 0 || drag.current) return
+    const el = e.currentTarget
+    const rect = el.getBoundingClientRect()
+    try {
+      el.setPointerCapture(e.pointerId)
+      drag.current = { id: e.pointerId, el, x: e.clientX, y: e.clientY, w: rect.width, t: e.timeStamp }
+      el.setAttribute('data-held', '')
+    } catch {
+      // The tap still chirps if the browser has already released the pointer.
+      drag.current = null
+    }
+    setChirps(n => n + 1)
+    sing(.3 + (chirps % 3) * .13)
+  }
+  const move = (e) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const el = e.currentTarget
+    const dx = e.clientX - d.x, dy = e.clientY - d.y
+    el.style.setProperty('--dx', clamp(dx, -d.w * .8, d.w * .8) + 'px')
+    el.style.setProperty('--dy', clamp(dy, -d.w * .38, d.w * .38) + 'px')
+    el.style.setProperty('--tilt', clamp(dx * .1, -16, 16) + 'deg')
+    if (e.timeStamp - d.t > 45) {
+      sing(clamp(Math.hypot(dx - (d.dx || 0), dy - (d.dy || 0)) / d.w * 3, .14, .7))
+      Object.assign(d, { t: e.timeStamp, dx, dy })
+    }
+  }
+  return (
+    <div className="toy-stage">
+      <svg className="breeze" viewBox="0 0 660 230" fill="none" aria-hidden="true">
+        <path d="M180 199C-32 190 -37 122 151 74C-15 127 -21 175 180 199M410 191C672 152 720 -13 523 61C703 -23 706 157 410 191" fill="#fffbe1"/>
+        <path d="M21 167Q-19 121 156 72M362 201C580 164 699 58 614 47" stroke="#fff" strokeWidth="2" strokeDasharray="68 6 24 2"/>
+      </svg>
+      <button type="button" className="home-toy" aria-label="逗逗竹知了" title="点按听蝉鸣，按住拖动"
+        onPointerDown={press} onPointerMove={move} onPointerUp={release}
+        onLostPointerCapture={release} onPointerCancel={release}
+        onClick={e => { if (!e.detail) { setChirps(n => n + 1); sing(.48) } }}>
+        <span className="toy-move">
+          <img src={cicada} alt="" draggable="false" fetchpriority="high" />
+          {chirps > 0 && <span key={chirps} className="chirp" aria-hidden="true">{['哇哇', '哇～', '嘎哇'][chirps % 3]}</span>}
+        </span>
+      </button>
+    </div>
+  )
 }

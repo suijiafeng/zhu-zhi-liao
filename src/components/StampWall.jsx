@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { STAMPS } from '../game/stamps.js'
+import './collection.css'
 
 export default function StampWall({ earned }) {
   const [selectedId, setSelectedId] = useState(null)
