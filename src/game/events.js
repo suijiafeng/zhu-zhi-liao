@@ -147,6 +147,8 @@ export function updateEvent(S, { addToast, burstConfetti }) {
     return
   }
 
+  // 放飞时无法控速，当前事件等蝉回来再继续。
+  if (S.flight > 0) return
   const { w, cx } = S.layout
 
   if (ev.type === 'nap') {

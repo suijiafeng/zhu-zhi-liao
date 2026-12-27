@@ -14,22 +14,45 @@ test('flight and fever slowly advance event cooldown without spawning or overlap
   const helpers = createEventHelpers(S)
   S.fever = 90
   S.flight = 9
-  for (let i = 0; i < 12; i++) maybeSpawnEvent(S, helpers.addToast)
+  updateEvent(S, helpers)
+  assert.equal(S.eventCooldown, .75)
+  for (let i = 0; i < 11; i++) updateEvent(S, helpers)
   assert.equal(S.eventCooldown, 0)
   assert.equal(S.event, null)
   assert.equal(S.fever, 90)
   assert.equal(S.flight, 9)
 
   S.fever = 0
-  maybeSpawnEvent(S, helpers.addToast)
+  updateEvent(S, helpers)
   assert.equal(S.event, null)
   S.flight = 0
-  maybeSpawnEvent(S, helpers.addToast)
+  updateEvent(S, helpers)
   assert.ok(S.event)
   const active = S.event
   maybeSpawnEvent(S, helpers.addToast)
   assert.equal(S.event, active)
   assert.equal(S.eventCooldown, 0)
+})
+
+test('flight pauses every active event, including timers, progress and rewards', () => {
+  const S = createGameState('classic')
+  const helpers = createEventHelpers(S)
+  S.flight = 1
+  S.speed = .22
+  S.zone = { lo: .18, hi: .28 }
+  for (const event of [
+    { type: 'cat', stage: 'stalk', scare: 40 },
+    { type: 'duet', stage: 'answer', good: 110 },
+    { type: 'nap', warn: 0 },
+    { type: 'gust', active: true },
+    { type: 'golden', caught: false },
+    { type: 'rosin', got: false },
+  ]) {
+    S.event = { ...event, t: 1 }
+    updateEvent(S, helpers)
+    assert.deepEqual(S.event, { ...event, t: 1 })
+    assert.equal(S.score, 0)
+  }
 })
 
 test('a fully charged celebration waits one quiet frame for an overdue event', () => {

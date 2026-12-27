@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createClock, queueSpin, STEP_MS } from '../src/game/clock.js'
 import { createGameState, updateLayout, tryFly } from '../src/game/state.js'
 import { createEventHelpers } from '../src/game/events.js'
+import { breakThreshold, inZone, isScaringCat, zoneBounds } from '../src/game/physics.js'
 import { stepGame } from '../src/game/simulation.js'
 import { drawFrame } from '../src/game/draw/scene.js'
 import { setMuted } from '../src/audio/context.js'
@@ -93,4 +94,32 @@ test('desktop and mobile layout preserve aspect ratio and gauge clearance',()=>{
     assert.ok(Math.abs(l.w/l.h-w/h)<1e-8)
     assert.ok(l.cy+l.radius*.55+26+35 < l.h-118-78-7)
   }
+})
+
+test('red speeds cannot score or scare the cat even with a widened green zone', () => {
+  const S = createGameState('endless')
+  S.survived = 3600
+  S.zone = { lo: .26, hi: .35 }
+  S.fever = S.rosinBoost = 60
+  S.event = { type: 'cat', stage: 'stalk' }
+  S.speed = breakThreshold(S)
+  assert.equal(zoneBounds(S).hi, S.speed)
+  assert.ok(inZone(S) && isScaringCat(S))
+  S.speed += .001
+  assert.equal(inZone(S), false)
+  assert.equal(isScaringCat(S), false)
+})
+
+test('an active event waits while the toy is in flight', () => {
+  const S = createGameState()
+  const helpers = createEventHelpers(S)
+  S.event = { type: 'cat', stage: 'stalk', t: 60, scare: 42, fromLeft: true }
+  S.flyCharge = 100
+  assert.ok(tryFly(S, helpers))
+  while (S.flight > 1) stepGame(S, helpers, (S.tick + 1) * STEP_MS, true)
+  assert.equal(S.event.t, 60)
+  assert.equal(S.event.scare, 42)
+  assert.equal(S.brokenN, 0)
+  stepGame(S, helpers, (S.tick + 1) * STEP_MS, true)
+  assert.equal(S.event.t, 59)
 })
