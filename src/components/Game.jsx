@@ -10,7 +10,7 @@ import { createEventHelpers } from '../game/events.js'
 import { drawFrame } from '../game/draw/scene.js'
 import { classicHud } from '../game/modes/classic.js'
 import { endlessHud } from '../game/modes/endless.js'
-import { createClock, sampleTime, beginSpinPointer, moveSpinPointer, endSpinPointer } from '../game/clock.js'
+import { createClock, discardSkippedSpin, sampleTime, beginSpinPointer, moveSpinPointer, endSpinPointer } from '../game/clock.js'
 import { ROUND_TIME } from '../game/constants.js'
 import { canShakeToFly, motionEnabled, requiresMotionPermission } from '../game/motion.js'
 import { stepGame } from '../game/simulation.js'
@@ -209,7 +209,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
     const helpers = createEventHelpers(S)
     helpersRef.current = helpers
 
-    const clock = createClock(performance.now())
+    const clock = createClock(performance.now(), cutoff => discardSkippedSpin(S, cutoff))
     let ended = false
     const tick = (timestamp) => {
       if (ended) return false

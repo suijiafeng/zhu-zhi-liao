@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGameState } from '../src/game/state.js'
-import { sampleTime, beginSpinPointer, moveSpinPointer, endSpinPointer, consumeSpin } from '../src/game/clock.js'
+import { sampleTime, beginSpinPointer, moveSpinPointer, endSpinPointer, consumeSpin, createClock, discardSkippedSpin } from '../src/game/clock.js'
 const point = (angle,distance=80)=>({angle,distance})
 test('second finger cannot change or release active spin',()=>{
  const S=createGameState()
@@ -74,4 +74,43 @@ test('native events on another time base arrive on the next tick with coalesced 
   assert.equal(S.spinQueue.length, 0)
   assert.equal(sampleTime(6860, 6868, now), 6860)
   assert.equal(sampleTime(NaN, latest, now), now)
+})
+
+test('a resting finger cannot pump the toy by jittering across the angle seam', () => {
+  const S = createGameState()
+  beginSpinPointer(S, 1, point(Math.PI - .04, 20))
+  for (let i = 0; i < 120; i++) {
+    moveSpinPointer(S, 1, point(i % 2 ? Math.PI - .04 : -Math.PI + .04, 20), i)
+    consumeSpin(S, i)
+  }
+  assert.ok(Math.abs(S.speed - .08 * .09) < 1e-10)
+  // Once the reversal is deliberate, credit the full turn from the extremum.
+  moveSpinPointer(S, 1, point(Math.PI - .16, 20), 121)
+  consumeSpin(S, 121)
+  assert.ok(Math.abs(S.speed - .28 * .09) < 1e-10)
+  assert.equal(S.direction, -1)
+})
+
+test('mid-spin corrections keep inertia until the next slow start', () => {
+  const S = createGameState()
+  beginSpinPointer(S, 1, point(0))
+  moveSpinPointer(S, 1, point(-.6), 10)
+  moveSpinPointer(S, 1, point(.2), 20)
+  consumeSpin(S, 20)
+  assert.equal(S.direction, -1)
+  assert.ok(Math.abs(S.speed - 1.4 * .09) < 1e-10)
+  S.speed = 0
+  moveSpinPointer(S, 1, point(.3), 30)
+  consumeSpin(S, 30)
+  assert.equal(S.direction, 1)
+})
+
+test('a stalled animation frame retains only turns in the catch-up window', () => {
+  const S = createGameState()
+  const clock = createClock(0, cutoff => discardSkippedSpin(S, cutoff))
+  beginSpinPointer(S, 1, point(0))
+  for (let i = 1; i <= 100; i++) moveSpinPointer(S, 1, point(i * .03), i * 10)
+  clock.advance(1000, time => consumeSpin(S, time))
+  assert.ok(Math.abs(S.speed - 10 * .03 * .09) < 1e-10)
+  assert.equal(S.spinQueue.length, 0)
 })

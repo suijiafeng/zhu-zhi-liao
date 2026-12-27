@@ -33,11 +33,15 @@ function baseRoundFields(mode, mod, layout) {
     practice: mode === 'practice' ? newPractice() : null,
     mod: m,
     angle,
+    direction: 1,
+    guideAngle: -Math.PI / 2,
+    lastPtrDirection: 0,
     speed: 0,
     pinched: false,
     tension: 0,
     broken: 0,
     brokenN: 0,
+    breakReason: null,
     crowd: m.startCrowd || 0,
     cheerFrames: 0,
     score: 0,
@@ -172,7 +176,7 @@ export function tryFly(S, { addToast, burstConfetti }) {
     f.jump = visualRand(S, 12, 22)
     f.wa = 36
   })
-  addToast(S.mode === 'practice' ? '飞上天啦！' : `飞上天啦！+${bonus}`, true)
+  if (S.mode !== 'practice') addToast(`放飞 +${bonus}`, true)
   burstConfetti(30)
   return true
 }
