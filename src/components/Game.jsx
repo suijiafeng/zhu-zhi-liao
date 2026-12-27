@@ -10,7 +10,7 @@ import { createEventHelpers } from '../game/events.js'
 import { drawFrame } from '../game/draw/scene.js'
 import { classicHud } from '../game/modes/classic.js'
 import { endlessHud } from '../game/modes/endless.js'
-import { createClock, beginSpinPointer, moveSpinPointer, endSpinPointer } from '../game/clock.js'
+import { createClock, sampleTime, beginSpinPointer, moveSpinPointer, endSpinPointer } from '../game/clock.js'
 import { ROUND_TIME } from '../game/constants.js'
 import { canShakeToFly, motionEnabled, requiresMotionPermission } from '../game/motion.js'
 import { stepGame } from '../game/simulation.js'
@@ -67,9 +67,13 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   const onPtrMove = (e) => {
     if (phase !== 'playing' || S.spinPointerId !== e.pointerId) return
     e.preventDefault()
-    const samples = e.nativeEvent.getCoalescedEvents?.() || []
-    for (const sample of samples.length ? samples : [e]) {
-      moveSpinPointer(S, e.pointerId, mapPointer(sample), sample.timeStamp)
+    const batch = e.nativeEvent.getCoalescedEvents?.()
+    const samples = batch?.length ? batch : [e]
+    const now = performance.now()
+    const latest = samples[samples.length - 1].timeStamp
+    for (const sample of samples) {
+      const time = sampleTime(sample.timeStamp, latest, now)
+      moveSpinPointer(S, e.pointerId, mapPointer(sample), time)
     }
   }
 

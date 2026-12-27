@@ -30,6 +30,15 @@ export function createClock(now) {
   }
 }
 
+// WebKit can timestamp native pointer events against a different epoch
+// from requestAnimationFrame. Rebase the whole batch, preserving its spacing.
+export function sampleTime(timestamp, latest, now) {
+  if (!Number.isFinite(timestamp) || !Number.isFinite(latest)) return now
+  if (latest <= now && latest >= 0) return Math.min(timestamp, now)
+  const age = Math.max(0, latest - timestamp)
+  return Math.max(0, now - age)
+}
+
 export function queueSpin(S, angle, timestamp) {
   if (S.lastPtrAngle !== null) {
     let delta = angle - S.lastPtrAngle
@@ -49,6 +58,10 @@ export function consumeSpin(S, timestamp) {
   if (count) S.spinQueue.splice(0, count)
 }
 
+// The smallest intentional circle has a radius of 16 design units.
+// Keep the noise filter independent of screen aspect ratio and orbit art.
+const DEAD_ZONE = 15.6
+
 // Only the finger/mouse that began the spin controls it. Very close to
 // the pivot, tiny coordinate noise produces huge angular changes.
 // Sparse samples can jump across the whole dead zone on a straight swipe.
@@ -66,18 +79,17 @@ export function beginSpinPointer(S, id, point) {
   S.spinPointerId = id
   S.ptrActive = true
   S.lastPtrDistance = point.distance
-  S.lastPtrAngle = point.distance >= S.layout.radius * .13 ? point.angle : null
+  S.lastPtrAngle = point.distance >= DEAD_ZONE ? point.angle : null
   return true
 }
 
 export function moveSpinPointer(S, id, point, timestamp) {
   if (S.spinPointerId !== id) return
-  const deadZone = S.layout.radius * .13
-  if (S.broken || S.flight || point.distance < deadZone) {
+  if (S.broken || S.flight || point.distance < DEAD_ZONE) {
     S.lastPtrAngle = null
     return
   }
-  if (S.lastPtrAngle !== null && skipsAcrossPivot(S.lastPtrAngle, S.lastPtrDistance, point, deadZone)) {
+  if (S.lastPtrAngle !== null && skipsAcrossPivot(S.lastPtrAngle, S.lastPtrDistance, point, DEAD_ZONE)) {
     S.lastPtrAngle = null
   }
   S.lastPtrDistance = point.distance

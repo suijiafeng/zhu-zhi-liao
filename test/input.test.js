@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGameState } from '../src/game/state.js'
-import { beginSpinPointer, moveSpinPointer, endSpinPointer, consumeSpin } from '../src/game/clock.js'
+import { sampleTime, beginSpinPointer, moveSpinPointer, endSpinPointer, consumeSpin } from '../src/game/clock.js'
 const point = (angle,distance=80)=>({angle,distance})
 test('second finger cannot change or release active spin',()=>{
  const S=createGameState()
@@ -58,4 +58,20 @@ test('sparse arcs clear of the pivot and small circles at its rim keep their gai
     consumeSpin(S, steps)
     assert.ok(Math.abs(S.speed - steps * delta * .09) < 1e-10)
   }
+})
+
+test('native events on another time base arrive on the next tick with coalesced spacing intact', () => {
+  const S = createGameState()
+  const latest = 819569865783
+  const now = 6895
+  beginSpinPointer(S, 1, point(0))
+  moveSpinPointer(S, 1, point(.12), sampleTime(latest - 8, latest, now))
+  moveSpinPointer(S, 1, point(.22), sampleTime(latest, latest, now))
+  consumeSpin(S, now - 4)
+  assert.ok(Math.abs(S.speed - .12 * .09) < 1e-10)
+  consumeSpin(S, now + 16)
+  assert.ok(Math.abs(S.speed - .22 * .09) < 1e-10)
+  assert.equal(S.spinQueue.length, 0)
+  assert.equal(sampleTime(6860, 6868, now), 6860)
+  assert.equal(sampleTime(NaN, latest, now), now)
 })
