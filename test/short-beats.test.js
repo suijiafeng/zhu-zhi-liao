@@ -71,6 +71,23 @@ test('a shield is earned on the eighth beat and only replenished by a new qualif
   }
 })
 
+test('cheers, score notes, confetti and scenery timers leave gameplay randomness untouched', () => {
+  const { S, helpers, frames } = round()
+  S.crowd = 70
+  S.mod.thunder = S.mod.lightning = true
+  const original = Math.random
+  try {
+    Math.random = () => assert.fail('visual feedback used gameplay randomness')
+    frames(30)
+    helpers.burstConfetti(4)
+  } finally {
+    Math.random = original
+  }
+  assert.ok(S.crowdFaces.some(f => f.wa > 0))
+  assert.equal(S.notes.length, 1)
+  assert.equal(S.confetti.length, 4)
+})
+
 test('tiny, sparse green touches cannot keep rearming first-grace or farm points', () => {
   const { S, frames } = round()
   for (let i = 0; i < 30; i++) { frames(1); frames(90, .15) }

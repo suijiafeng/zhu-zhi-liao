@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { drawCicada } from '../game/draw/scene.js'
+import { drawCicada } from '../game/draw/cicada.js'
 
 // A still life made from the same bamboo whistle you pick up in the game.
 export default function ToyPortrait() {

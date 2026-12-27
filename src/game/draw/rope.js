@@ -3,14 +3,13 @@ import { clamp } from '../utils.js'
 // The string is purely visual. Its sag and sideways lag are integrated on
 // the 60 Hz simulation clock, not by the canvas renderer.
 export const HANDLE_TIE = { x: 8 * Math.sin(0.35), y: -8 * Math.cos(0.35) }
-export const BODY_TIE = { x: -5, y: -8 }
+export const BODY_TIE = { x: 4, y: 13 }
 
 export function toyPose(S) {
   const depth = Math.sin(S.angle)
-  const scale = .82 + (depth + 1) * .15
-  const pitch = .92 + (depth + 1) * .065
-  const whip = clamp((S.cicX - S.cicPrevX) * -2.2, -22, 22)
-  const rotation = S.angle + Math.PI / 2 + whip * .01
+  const scale = S.layout.toyWidth / 64 * (1 + depth * .10)
+  const pitch = 1 + depth * .04
+  const rotation = S.reducedMotion ? 0 : clamp(S.cicVY / S.layout.orbitY, -.24, .24) - depth * .06
   const x = BODY_TIE.x * scale
   const y = BODY_TIE.y * scale * pitch
   return {

@@ -1,5 +1,5 @@
 import { DUET_TARGET_TICKS } from './constants.js'
-import { clamp, rand } from './utils.js'
+import { clamp, rand, visualRand } from './utils.js'
 import { inZone, isQuietForNap, isScaringCat } from './physics.js'
 import { nextEventCooldown } from './scenarios.js'
 import { gain } from './state.js'
@@ -23,22 +23,21 @@ export function createEventHelpers(S) {
     const current = S.toasts[0]
     if (current && TOAST_PRIORITY[current.level] > TOAST_PRIORITY[level]) return
     // One message at a time: important actions never wait behind celebrations.
-    const { cy } = S.layout
-    S.toasts = [{ text, y: cy - 130, life: 75, big, level }]
+    S.toasts = [{ text, life: 75, big, level }]
   }
 
   const burstConfetti = (n = 40) => {
     const { w } = S.layout
     for (let i = 0; i < n; i++) {
       S.confetti.push({
-        x: rand(0, w),
+        x: visualRand(S, 0, w),
         y: -10,
-        vx: rand(-1, 1),
-        vy: rand(1, 3),
+        vx: visualRand(S, -1, 1),
+        vy: visualRand(S, 1, 3),
         color: ['#d9463e', '#f2b632', '#5aaa5a', '#5b7fa6', '#a67ab0'][i % 5],
-        rot: rand(0, 6),
-        vr: rand(-0.2, 0.2),
-        life: rand(80, 160),
+        rot: visualRand(S, 0, 6),
+        vr: visualRand(S, -0.2, 0.2),
+        life: visualRand(S, 80, 160),
       })
     }
   }
@@ -89,7 +88,7 @@ function spawnCat(S, addToast) {
     fromLeft,
     px: fromLeft ? -24 : w + 24,
   }
-  addToast('野猫盯上蝉了！甩快些吓走它', true, 'event')
+  addToast('野猫盯上蝉了！稳住橙区吓走它', true, 'event')
   sndMeow()
 }
 
@@ -146,9 +145,9 @@ export function updateEvent(S, { addToast, burstConfetti }) {
     maybeSpawnEvent(S, addToast)
     return
   }
-
   // 放飞时无法控速，当前事件等蝉回来再继续。
   if (S.flight > 0) return
+
   const { w, cx } = S.layout
 
   if (ev.type === 'nap') {

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createClock, queueSpin, STEP_MS } from '../src/game/clock.js'
-import { createGameState, updateLayout, tryFly } from '../src/game/state.js'
+import { createGameState, resetRound, updateLayout, tryFly } from '../src/game/state.js'
 import { createEventHelpers } from '../src/game/events.js'
 import { breakThreshold, inZone, isScaringCat, zoneBounds } from '../src/game/physics.js'
 import { stepGame } from '../src/game/simulation.js'
@@ -122,4 +122,14 @@ test('an active event waits while the toy is in flight', () => {
   assert.equal(S.brokenN, 0)
   stepGame(S, helpers, (S.tick + 1) * STEP_MS, true)
   assert.equal(S.event.t, 59)
+})
+
+test('the preview carries into play and fractional crowd levels still trigger cheers', () => {
+  const S = createGameState()
+  const preview = { id: 'test', startCrowd: 35.5 }
+  assert.equal(resetRound(S, 'classic', preview), preview)
+  const helpers = createEventHelpers(S)
+  S.pinched = true
+  for (let i = 1; i <= 55; i++) stepGame(S, helpers, i * STEP_MS, true)
+  assert.ok(S.crowdFaces.some(f => f.wa > 0))
 })

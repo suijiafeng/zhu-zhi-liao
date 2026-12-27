@@ -1,30 +1,45 @@
+import { visualRand } from './utils.js'
 import { newPractice } from './modes/practice.js'
 import { newLeisure } from './modes/leisure.js'
-import { DESIGN_W, DESIGN_H, ROUND_TIME } from './constants.js'
+import { DESIGN_W, DESIGN_H, FLIGHT_TICKS, ROUND_TIME } from './constants.js'
 import { pickMod, rollZone, MODS } from './scenarios.js'
 
 export function createCrowdFaces() {
-  return Array.from({ length: 9 }, (_, i) => ({
-    x: 34 + i * 51,
+  return Array.from({ length: 9 }, () => ({
     jump: 0,
     wa: 0,
   }))
 }
 
-function baseRoundFields(mode = 'classic', mod = null) {
+function makeLayout(w, h) {
+  const portrait = w < h
+  const orbitX = Math.min(w * (portrait ? .312 : .266), h * .49)
+  return {
+    w, h, cx: w / 2, cy: Math.round(h * (portrait ? .41 : .385)),
+    radius: Math.min(DESIGN_W, w, h) * .3,
+    orbitX, orbitY: Math.min(h * .135, orbitX * .76),
+    toyWidth: Math.min(w * (portrait ? .277 : .174), h * .28, orbitX * .9),
+  }
+}
+
+function baseRoundFields(mode, mod, layout) {
+  const angle = -.76
+  const cicX = Math.cos(angle) * layout.orbitX
+  const cicY = Math.sin(angle) * layout.orbitY
   const m = mod || (mode === 'practice' ? MODS[0] : pickMod())
   return {
     mode,
     leisure: mode === 'leisure' ? newLeisure() : null,
     practice: mode === 'practice' ? newPractice() : null,
     mod: m,
-    angle: 0,
+    angle,
     speed: 0,
     pinched: false,
     tension: 0,
     broken: 0,
     brokenN: 0,
     crowd: m.startCrowd || 0,
+    cheerFrames: 0,
     score: 0,
     combo: 0,
     comboT: 0,
@@ -59,18 +74,18 @@ function baseRoundFields(mode = 'classic', mod = null) {
     flyCharge: 0,
     flight: 0,
     rope: null,
-    cicX: 120,
-    cicY: 26,
+    cicX,
+    cicY,
     cicVX: 0,
     cicVY: 0,
-    cicPrevX: 120,
-    cicPrevY: 26,
   }
 }
 
 export function createGameState(mode = 'classic') {
+  const layout = makeLayout(DESIGN_W, DESIGN_H)
   return {
-    ...baseRoundFields(mode),
+    layout,
+    ...baseRoundFields(mode, null, layout),
     lastPtrAngle: null,
     lastPtrDistance: 0,
     ptrActive: false,
@@ -86,18 +101,11 @@ export function createGameState(mode = 'classic') {
     crowdFaces: createCrowdFaces(),
     toasts: [],
     voice: null,
-    layout: {
-      w: DESIGN_W,
-      h: DESIGN_H,
-      cx: DESIGN_W / 2,
-      cy: 280,
-      radius: 120,
-    },
   }
 }
 
-export function resetRound(S, mode) {
-  Object.assign(S, baseRoundFields(mode))
+export function resetRound(S, mode, mod) {
+  Object.assign(S, baseRoundFields(mode, mod, S.layout))
   S.lastPtrAngle = null
   S.ptrActive = false
   S.spinPointerId = null
@@ -111,13 +119,6 @@ export function resetRound(S, mode) {
   S.confetti = []
   S.scenery = []
   S.trail = []
-  const R = S.layout?.radius || 120
-  S.cicX = R
-  S.cicY = 26
-  S.cicVX = 0
-  S.cicVY = 0
-  S.cicPrevX = S.cicX
-  S.cicPrevY = S.cicY
   S.crowdFaces.forEach((f) => {
     f.jump = 0
     f.wa = 0
@@ -129,13 +130,25 @@ export function updateLayout(S, viewW, viewH) {
   if (viewW <= 0 || viewH <= 0) return S.layout
   const h = Math.max(DESIGN_H, DESIGN_W * viewH / viewW)
   const w = h * viewW / viewH
-  const cx = w / 2
-  const cy = Math.round(h * 0.42)
-  const radius = Math.min(DESIGN_W, w, h) * 0.3
-  const ratio = radius / S.layout.radius
-  for (const key of ['cicX', 'cicY', 'cicPrevX', 'cicPrevY', 'cicVX', 'cicVY']) S[key] *= ratio
-  if (ratio !== 1) S.rope = null
-  S.layout = { w, h, cx, cy, radius }
+  const old = S.layout
+  if (old.w === w && old.h === h) return old
+  const layout = makeLayout(w, h)
+  for (const key of ['cicX', 'cicVX']) S[key] *= layout.orbitX / old.orbitX
+  for (const key of ['cicY', 'cicVY']) S[key] *= layout.orbitY / old.orbitY
+  // A rotation also changes the world coordinates of airborne effects and visitors.
+  for (const particle of [...S.trail, ...S.scenery, ...S.confetti]) {
+    particle.x *= w / old.w
+    particle.y *= h / old.h
+  }
+  const ev = S.event
+  if (ev?.type === 'nap') ev.x += w - old.w
+  if (ev?.type === 'cat') ev.px *= w / old.w
+  if (ev?.type === 'rosin') {
+    ev.x += layout.cx - old.cx
+    ev.y += layout.cy - old.cy
+  }
+  S.rope = null
+  S.layout = layout
   return S.layout
 }
 
@@ -146,7 +159,7 @@ export function gain(S, n) {
 export function tryFly(S, { addToast, burstConfetti }) {
   if (S.flight > 0 || S.flyCharge < 100 || S.broken > 0) return false
   const bonus = gain(S, 500)
-  S.flight = 170
+  S.flight = FLIGHT_TICKS
   S.inZoneFrames = 0
   S.flyCharge = 0
   S.speed = 0
@@ -156,7 +169,7 @@ export function tryFly(S, { addToast, burstConfetti }) {
   S.stats.flights++
   S.shake = 8
   S.crowdFaces.forEach((f) => {
-    f.jump = 12 + Math.random() * 10
+    f.jump = visualRand(S, 12, 22)
     f.wa = 36
   })
   addToast(S.mode === 'practice' ? '飞上天啦！' : `飞上天啦！+${bonus}`, true)

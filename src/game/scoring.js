@@ -1,5 +1,5 @@
-import { COMBO_SHIELD_AT } from './constants.js'
-import { clamp, rand } from './utils.js'
+import { clamp, visualRand } from './utils.js'
+import { COMBO_SHIELD_AT, FEVER_TICKS } from './constants.js'
 import {
   beep,
   sndCombo,
@@ -19,7 +19,6 @@ export function stepScoring(S, { addToast, burstConfetti }) {
   const resting = S.event?.type === 'nap' && isQuietForNap(S)
   const tooFast = S.speed > breakThreshold(S)
   const scoring = !resting && !tooFast && inZone(S) && S.broken === 0 && !S.pinched
-  const { cx, cy } = S.layout
 
   if (scoring) {
     // Reuse the usual grace for the first beat; tiny green touches do not
@@ -44,14 +43,7 @@ export function stepScoring(S, { addToast, burstConfetti }) {
       const pts = gain(S, 5 * Math.min(S.combo, 15) * mult)
       S.score += pts
       sndCombo(S.combo)
-      S.notes.push({
-        x: cx + rand(-60, 60),
-        y: cy - 40,
-        vy: -1.5,
-        life: 50,
-        s: pts,
-        fever: S.fever > 0,
-      })
+      S.notes.push({ life: 50, s: pts })
       if (S.combo % 6 === 0) addToast(`${S.combo} 连拍！`, false, 'celebration')
     }
   } else {
@@ -89,7 +81,8 @@ export function stepScoring(S, { addToast, burstConfetti }) {
   const eventDue = !S.event && S.eventCooldown <= 0
   if (S.crowd >= feverAt && S.fever <= 0 && !eventDue) {
     S.crowd = 30
-    S.fever = 8 * 60
+    S.cheerFrames = 0
+    S.fever = FEVER_TICKS
     S.stats.feverN++
     S.score += gain(S, 100)
     sndCrowdWa()
@@ -98,32 +91,34 @@ export function stepScoring(S, { addToast, burstConfetti }) {
     burstConfetti(50)
     addToast('哇声一片！狂欢 ×2', true)
     S.crowdFaces.forEach((f) => {
-      f.jump = rand(14, 24)
+      f.jump = visualRand(S, 14, 24)
       f.wa = 40
     })
   }
 
   if (S.crowd > 40) S.crowdFailArmed = true
 
-  if (S.crowd > 25 && S.tick % Math.max(20, 90 - S.crowd) === 0) {
-    const f = S.crowdFaces[Math.floor(rand(0, S.crowdFaces.length))]
+  S.cheerFrames = S.crowd > 25 ? S.cheerFrames + 1 : 0
+  if (S.cheerFrames >= Math.max(20, 90 - S.crowd)) {
+    S.cheerFrames = 0
+    const f = S.crowdFaces[Math.floor(visualRand(S, 0, S.crowdFaces.length))]
     f.wa = 26
-    f.jump = rand(6, 12)
-    if (Math.random() < 0.4) beep(rand(300, 380), 0.3, 'sine', 0.04, -80)
+    f.jump = visualRand(S, 6, 12)
+    if (visualRand(S, 0, 1) < 0.4) beep(visualRand(S, 300, 380), 0.3, 'sine', 0.04, -80)
   }
 
   if (S.mod?.thunder && S.fever <= 0) {
-    S.thunderTimer = (S.thunderTimer ?? rand(160, 260)) - 1
+    S.thunderTimer = (S.thunderTimer ?? visualRand(S, 160, 260)) - 1
     if (S.thunderTimer <= 0) {
-      S.thunderTimer = rand(220, 360)
+      S.thunderTimer = visualRand(S, 220, 360)
       S.shake = 4
       sndThunder()
     }
   }
   if (S.mod?.lightning && S.fever <= 0) {
-    S.lightningTimer = (S.lightningTimer ?? rand(140, 240)) - 1
+    S.lightningTimer = (S.lightningTimer ?? visualRand(S, 140, 240)) - 1
     if (S.lightningTimer <= 0) {
-      S.lightningTimer = rand(200, 340)
+      S.lightningTimer = visualRand(S, 200, 340)
       S.flash = 1
       sndLightning()
     }

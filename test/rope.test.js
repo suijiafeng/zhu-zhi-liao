@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGameState, resetRound, updateLayout } from '../src/game/state.js'
 import { stepRope, ropePoints, ropeBead, toyPose, HANDLE_TIE } from '../src/game/draw/rope.js'
+import { FLIGHT_TICKS } from '../src/game/constants.js'
+import { flightPosition } from '../src/game/draw/toy.js'
 import { stepScene } from '../src/game/draw/scene.js'
 
 test('string anchors and arc length beads stay on the strand at every angle', () => {
@@ -34,4 +36,31 @@ test('low speed sag, high speed tension, continuous damped easing on release', (
   S.flight=0;stepRope(S);assert.ok(S.rope)
   resetRound(S,'classic');assert.equal(S.rope,null)
   stepRope(S);updateLayout(S,390,844);assert.equal(S.rope,null)
+})
+
+test('rotation keeps the projected orbit and flight inside both phone orientations', () => {
+  const S = createGameState()
+  S.speed = .22
+  S.angle = .92
+  stepScene(S)
+  const x = S.cicX / S.layout.orbitX
+  const y = S.cicY / S.layout.orbitY
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1440, 810], [768, 1024]]) {
+    const { cx, cy, orbitX, orbitY, toyWidth, w, h } = updateLayout(S, width, height)
+    assert.ok(Math.abs(S.cicX / orbitX - x) < 1e-9)
+    assert.ok(Math.abs(S.cicY / orbitY - y) < 1e-9)
+    assert.ok(orbitX + toyWidth * .57 < cx)
+    assert.ok(cy + orbitY + toyWidth * .42 < h - 215)
+    S.flight = FLIGHT_TICKS
+    const start = flightPosition(S)
+    assert.equal(start.fx, cx + S.cicX)
+    assert.equal(start.fy, cy + S.cicY)
+    for (; S.flight > 0; S.flight--) {
+      const { fx, fy } = flightPosition(S)
+      assert.ok(fx >= 0 && fx <= w && fy >= 0 && fy <= h - 215)
+    }
+    const end = flightPosition(S)
+    assert.ok(Math.abs(end.fx - cx - Math.cos(S.angle) * orbitX) < 1e-9)
+    assert.ok(Math.abs(end.fy - cy - Math.sin(S.angle) * orbitY) < 1e-9)
+  }
 })

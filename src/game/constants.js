@@ -2,6 +2,8 @@ export const DESIGN_W = 480
 export const DESIGN_H = 640
 
 export const ROUND_TIME = 60
+export const FLIGHT_TICKS = 170
+export const FEVER_TICKS = 8 * 60
 
 export const TITLES = [
   [0, '初学小艺人'],
