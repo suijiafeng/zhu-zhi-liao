@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { releasedPrimaryDuringChord } from '../game/clock.js'
 
 function Knot() {
   const id = useId()
@@ -44,6 +45,9 @@ export default function PinchButton({ held, onDown, onUp, practice }) {
           // Pointer leave/up also releases an uncaptured press.
         }
         onDown(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        if (releasedPrimaryDuringChord(e)) onUp(e.pointerId)
       }}
       onPointerUp={(e) => onUp(e.pointerId)}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) onUp(e.pointerId) }}

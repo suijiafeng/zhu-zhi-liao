@@ -126,3 +126,8 @@ export function endSpinPointer(S, id) {
   S.lastPtrAngle = null
   return true
 }
+
+// Chord changes arrive as pointermove; ordinary movement has button = -1.
+export function releasedPrimaryDuringChord({ pointerType, button, buttons }) {
+  return pointerType === 'mouse' && button === 0 && (buttons & 1) === 0
+}

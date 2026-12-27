@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGameState } from '../src/game/state.js'
-import { sampleTime, beginSpinPointer, moveSpinPointer, endSpinPointer, consumeSpin, createClock, discardSkippedSpin } from '../src/game/clock.js'
+import { releasedPrimaryDuringChord, sampleTime, beginSpinPointer, moveSpinPointer, endSpinPointer, consumeSpin, createClock, discardSkippedSpin } from '../src/game/clock.js'
 const point = (angle,distance=80)=>({angle,distance})
 test('second finger cannot change or release active spin',()=>{
  const S=createGameState()
@@ -113,4 +113,13 @@ test('a stalled animation frame retains only turns in the catch-up window', () =
   clock.advance(1000, time => consumeSpin(S, time))
   assert.ok(Math.abs(S.speed - 10 * .03 * .09) < 1e-10)
   assert.equal(S.spinQueue.length, 0)
+})
+
+test('left release is recognized before the last button of a mouse chord lifts', () => {
+  const move = (button, buttons, pointerType = 'mouse') =>
+    releasedPrimaryDuringChord({ pointerType, button, buttons })
+  assert.equal(move(1, 5), false)
+  assert.equal(move(0, 4), true)
+  assert.equal(move(-1, 0), false)
+  assert.equal(move(0, 0, 'touch'), false)
 })
