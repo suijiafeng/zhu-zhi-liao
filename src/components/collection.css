@@ -31,10 +31,6 @@
   font: 500 .8rem var(--font-body);
 }
 
-.stamp-detail .stamp-detail__empty {
-  font-size: .925rem;
-}
-
 .book-content .stamp-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -65,27 +61,27 @@
 .stamp-grid .stamp .nm {
   color: inherit;
   font: inherit;
-  opacity: 1;
+  white-space: nowrap;
 }
 
-.stamp-grid .stamp .ico,
-.collection-emblem {
+.stamp-grid .stamp-seal {
   display: grid;
   place-items: center;
   flex: none;
   width: 2.6rem;
   aspect-ratio: 1;
-  border: 1px dashed #938975;
-  border-radius: 50%;
-  background: #fefbed;
-  font-size: 1.4rem;
-  line-height: 1;
+  border: 2px solid currentColor;
+  border-radius: 15% 10% 14% 9% / 10% 15% 9% 14%;
+  color: #8b806c;
+  font: 600 1.75rem/1 "Kaiti SC", STKaiti, KaiTi, var(--font-display);
 }
 
-.stamp-grid .stamp.locked .ico,
-.collection-entry[data-collected="false"] .collection-emblem {
-  opacity: .66;
-  filter: grayscale(1);
+.stamp-grid .earned .stamp-seal {
+  color: #fff6d9;
+  background: #ae3322;
+  border-color: #ae3322;
+  box-shadow: inset 0 0 0 1px currentColor;
+  transform: rotate(-4deg);
 }
 
 .stamp-grid .stamp.earned,
@@ -93,13 +89,6 @@
   background: #fffcf1;
   border-color: #c7a15d;
   color: #174c3a;
-}
-
-.stamp-grid .stamp.earned .ico,
-.collection-entry[data-collected="true"] .collection-emblem {
-  border: 3px double #bd482d;
-  background: #f9e7c3;
-  transform: rotate(-7deg);
 }
 
 .stamp-grid .stamp.legendary {
@@ -180,10 +169,6 @@
 }
 
 .collection-entry {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
   padding: 10px;
   border: 1px solid #ac874955;
   border-radius: 10px;
@@ -197,14 +182,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 2px 5px;
+  gap: 4px 8px;
   font-size: .97rem;
 }
+
+.collection-name strong { margin-right: auto; }
 
 .collection-name span {
   font-size: .8rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .collection-entry[data-collected="true"] .collection-name span {
@@ -235,10 +222,18 @@
     flex-wrap: wrap;
     padding: 8px 3px;
   }
+}
 
-  .stamp-grid .stamp .ico {
+@media (max-width: 35rem) and (max-height: 39rem) {
+  .book-content .stamp-detail { min-height: 56px; margin-bottom: 4px; padding-block: 4px; }
+  .book-content .stamp-grid { gap: 4px; }
+  .stamp-grid .stamp { min-height: 44px; padding-block: 4px; }
+}
+
+@media (max-width: 35rem), (max-height: 30rem) {
+  .stamp-grid .stamp-seal {
     width: 2rem;
-    font-size: 1.15rem;
+    font-size: 1.375rem;
   }
 }
 
@@ -259,11 +254,15 @@
     gap: 3px;
   }
 
-  .stamp-grid .stamp .ico,
-  .collection-emblem {
-    width: 2rem;
-    font-size: 1.1rem;
-  }
-
   .collection-entry { padding: 7px; }
+}
+
+@media (min-width: 40rem) and (max-height: 30rem) {
+  .book-content .stamp-grid { gap: 4px; }
+  .stamp-grid .stamp {
+    flex-direction: row;
+    min-height: 44px;
+    padding: 3px;
+    font-size: .8125rem;
+  }
 }
