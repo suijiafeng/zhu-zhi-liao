@@ -8,15 +8,15 @@ import {
   sndLightning,
   sndThunder,
 } from '../audio/sfx.js'
-import { breakThreshold, inZone, isQuietForNap } from './physics.js'
+import { breakThreshold, inZone, isQuietForNap, isScaringCat } from './physics.js'
 import { rollZone } from './scenarios.js'
 import { gain } from './state.js'
 
 export function stepScoring(S, { addToast, burstConfetti }) {
   if (S.flight > 0) return
 
-  // Keeping quiet for the sleeper is a rest in the performance, not a missed beat.
-  const resting = S.event?.type === 'nap' && isQuietForNap(S)
+  const ev = S.event
+  const resting = ev?.type === 'nap' && isQuietForNap(S)
   const tooFast = S.speed > breakThreshold(S)
   const scoring = !resting && !tooFast && inZone(S) && S.broken === 0 && !S.pinched
 
@@ -35,6 +35,8 @@ export function stepScoring(S, { addToast, burstConfetti }) {
       S.inZoneFrames = 0
       S.combo++
       S.comboT = 90
+      // 借风跟正常落拍共用判定，短暂擦过绿区不算一拍。
+      if (ev?.type === 'gust' && ev.braced) ev.recovered = true
       // 护盾只随新的一拍发放，抵消断线后剩下的连拍不能直接补盾。
       const shieldEarned = !S.shield && S.combo >= COMBO_SHIELD_AT
       if (shieldEarned) S.shield = true
@@ -49,8 +51,12 @@ export function stepScoring(S, { addToast, burstConfetti }) {
   } else {
     if (resting || S.broken || S.pinched || tooFast || S.comboT === 0) S.inZoneFrames = 0
     if (S.flyCharge < 100) S.flyCharge = clamp(S.flyCharge - 0.05, 0, 100)
-    if (!S.pinched) S.crowd = clamp(S.crowd - 0.12, 0, 100)
-    if (!resting) {
+    // 按事件要求暂时离开绿区，保留已有的连击余量，不额外续时。
+    const protectedBeat = resting ||
+      (ev?.type === 'cat' && ev.stage === 'stalk' && isScaringCat(S)) ||
+      (ev?.type === 'gust' && ev.active && S.pinched)
+    if (!protectedBeat) {
+      if (!S.pinched) S.crowd = clamp(S.crowd - 0.12, 0, 100)
       if (S.comboT > 0) S.comboT--
       else S.combo = 0
     }

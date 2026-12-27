@@ -8,6 +8,60 @@ import { setMuted } from '../src/audio/context.js'
 
 setMuted(true)
 
+function eventRound(event) {
+  const S = createGameState('endless')
+  Object.assign(S, {
+    event, mod: { mult: 1 }, zone: { lo: .14, hi: .26 },
+    combo: 4, maxCombo: 4, comboT: 40, crowd: 12, crowdFailArmed: true,
+  })
+  const helpers = createEventHelpers(S)
+  const play = (ticks, speed, pinched = false) => {
+    S.pinched = pinched
+    for (let i = 0; i < ticks; i++) {
+      S.speed = speed
+      stepScoring(S, helpers)
+      updateEvent(S, helpers)
+    }
+  }
+  return { S, play }
+}
+
+test('only a controlled call protects the streak while the cat is approaching', () => {
+  const { S, play } = eventRound({ type: 'cat', stage: 'stalk', t: 300, scare: 0, fromLeft: true })
+  play(1, .34, true)
+  assert.equal(S.comboT, 39)
+  play(79, .34)
+  assert.deepEqual([S.score, S.combo, S.comboT, S.crowd], [0, 4, 39, 12])
+  play(1, .34)
+  assert.deepEqual([S.stats.cats, S.crowd, S.score], [1, 27, 200])
+  play(1, .34)
+  assert.equal(S.comboT, 38)
+  play(30, .2)
+  assert.equal(S.combo, 5)
+})
+
+test('pinch through the gust and land a real beat before the wind dies for a bonus', () => {
+  const { S, play } = eventRound({ type: 'gust', active: true, t: 150 })
+  S.inZoneFrames = 29
+  play(60, .18, true)
+  assert.deepEqual([S.combo, S.comboT, S.inZoneFrames, S.crowd], [4, 40, 0, 12])
+  play(29, .22)
+  assert.equal(S.score, 0)
+  play(1, .22)
+  assert.deepEqual([S.event, S.stats.gusts, S.combo, S.score], [null, 1, 5, 25 + 220])
+})
+
+test('a gust pays the base reward for survival only, and cannot be won by retying a broken string', () => {
+  for (const snapped of [false, true]) {
+    const { S, play } = eventRound({ type: 'gust', active: true, t: 150 })
+    S.broken = snapped ? 1 : 0
+    play(1, 0)
+    S.broken = 0
+    play(149, 0)
+    assert.deepEqual([S.event, S.score], [null, snapped ? 0 : 120])
+  }
+})
+
 test('flight and fever slowly advance event cooldown without spawning or overlapping', () => {
   const S = createGameState('endless')
   S.eventCooldown = 1

@@ -84,7 +84,9 @@ test('other event hints exist only during actionable stages', () => {
   assert.equal(gauge(S), '先别松开')
   for (let i = 0; i < 60; i++) updateEvent(S, helpers)
   assert.equal(S.event.active, false)
-  assert.equal(gauge(S), '掐线中')
+  assert.equal(gauge(S), '松开掐线')
+  S.pinched = false
+  assert.equal(gauge(S), '借风 · 绿区一拍')
   ;({ S, helpers } = spawn(.99))
   assert.equal(gauge(S), '蹭松香 · 稳住绿区')
   S.speed = .2; updateEvent(S, helpers)
