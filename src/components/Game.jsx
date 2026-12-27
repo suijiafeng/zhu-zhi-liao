@@ -4,6 +4,7 @@ import { unlockAudio } from '../audio/context.js'
 import { createCicadaVoice } from '../audio/cicadaVoice.js'
 import { sndFly, stopEffects } from '../audio/sfx.js'
 import { createGameState, resetRound, tryFly } from '../game/state.js'
+import { catchStage, tryCatch } from '../game/flight.js'
 import { createEventHelpers } from '../game/events.js'
 import { drawFrame } from '../game/draw/scene.js'
 import { isNightScene } from '../game/draw/lighting.js'
@@ -71,6 +72,10 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
   }
 
   const doFly = () => {
+    if (S.flight) {
+      if (currentPhase.current === 'playing' && !document.hidden && tryCatch(S, helpers)) setHud(readHud(S))
+      return
+    }
     if (!canShakeToFly(S, currentPhase.current, document.hidden)) return
     if (tryFly(S, helpers)) {
       setHud(readHud(S))
@@ -165,6 +170,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
       const score = S.score
       const combo = S.combo
       const charged = S.flyCharge >= 100
+      const previousCatch = catchStage(S)
       const wasPinching = previousStep === 3 && (S.pinched || S.practice.steady > 0)
       const end = stepGame(S, helpers, timestamp, true)
       if (end.practiceComplete || end.over) {
@@ -183,7 +189,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
       // Commit discrete rewards before the canvas paints the same beat.
       // Keep charge and timer updates on the ordinary, batched path.
       const changed = score !== S.score || combo !== S.combo || charged !== (S.flyCharge >= 100)
-      if (changed || previousStep !== S.practice?.step) {
+      if (changed || previousStep !== S.practice?.step || previousCatch !== catchStage(S)) {
         flushSync(() => setHud(readHud(S)))
       } else if (!S.leisure && (S.tick % 6 === 0 || wasPinching)) {
         setHud(readHud(S))
@@ -222,7 +228,7 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
           tabIndex={phase === 'playing' ? -1 : undefined}
           aria-hidden={phase !== 'playing'}
           aria-label={touchDevice ? '按住画面，绕竹棒画圈' : S.leisure
-            ? '绕竹棒画圈，空格掐线，Esc 暂停' : '绕竹棒画圈，空格掐线，F 放飞，Esc 暂停'}
+            ? '绕竹棒画圈，空格掐线，Esc 暂停' : `绕竹棒画圈，空格掐线，F 放飞${S.practice ? '' : '或接蝉'}，Esc 暂停`}
           {...canvasEvents}
         />
       </div>
@@ -245,7 +251,8 @@ export default function Game({ mode, best, onGameOver, onBack, soundOn, onToggle
             <PinchButton held={pinched} practice={S.practice && hud.step === 3 ? hud : undefined}
               onDown={holdPinch} onUp={releasePinch} />
             {!S.leisure && (!S.practice || (hud.step === 4 && !hud.launched)) && (
-              <FlyButton onFly={doFly} ready={hud.fly} charge={S.practice ? hud.progress * 100 : hud.charge} />
+              <FlyButton onFly={doFly} ready={hud.fly} charge={S.practice ? hud.progress * 100 : hud.charge}
+                catchStage={hud.catchStage} catchBonus={hud.catchBonus} />
             )}
           </>
         )}

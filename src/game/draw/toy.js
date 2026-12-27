@@ -106,8 +106,8 @@ function bamboo(ctx, S) {
   ctx.restore()
 }
 
-function drawString(ctx, S) {
-  const points = ropePoints(S)
+function drawString(ctx, S, pose) {
+  const points = ropePoints(S, pose)
   const snapped = S.broken > 0
   ctx.save()
   ctx.lineCap = ctx.lineJoin = 'round'
@@ -166,7 +166,7 @@ export function drawToy(ctx, S) {
   ctx.save()
   ctx.translate(cx, cy)
   bamboo(ctx, S)
-  drawString(ctx, S)
+  drawString(ctx, S, pose)
   if (S.broken > 0) {
     const t = 1 - S.broken / 70
     const drift = S.reducedMotion ? 0 : t
@@ -201,10 +201,12 @@ export function flightPosition(S) {
 }
 
 export function drawFlight(ctx, S) {
-  const { p, fx, fy } = flightPosition(S)
+  const flight = flightPosition(S)
+  const pose = toyPose(S, flight)
   ctx.save()
   ctx.translate(S.layout.cx, S.layout.cy)
   bamboo(ctx, S)
+  if (S.caughtAt) drawString(ctx, S, pose)
   ctx.restore()
   if (!S.reducedMotion) {
     for (const t of S.trail) {
@@ -216,7 +218,5 @@ export function drawFlight(ctx, S) {
     }
     ctx.globalAlpha = 1
   }
-  const pose = toyPose(S)
-  pose.scale *= 1 + .28 * Math.sin(p * Math.PI)
-  drawCicada(ctx, S, fx, fy, S.reducedMotion ? 0 : Math.sin(p * TAU) * .24, 1, pose)
+  drawCicada(ctx, S, flight.fx, flight.fy, pose.rotation, 1, pose)
 }
