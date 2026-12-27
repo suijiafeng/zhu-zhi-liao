@@ -1,5 +1,5 @@
 import { getCtx, isMuted } from './context.js'
-import { clamp } from '../game/utils.js'
+import { clamp, visualRand } from '../game/utils.js'
 
 /** 黏—滑脉冲式蝉鸣：锯齿 → 失真 → LFO 调幅 → 哇音带通 → 共振峰 → 噪声 → 压限 */
 export function createCicadaVoice() {
@@ -35,7 +35,8 @@ export function createCicadaVoice() {
 
   const nBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
   const nd = nBuf.getChannelData(0)
-  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1
+  const noiseState = { visualSeed: 0x1c0a }
+  for (let i = 0; i < nd.length; i++) nd[i] = visualRand(noiseState, -1, 1)
   const noise = ctx.createBufferSource()
   noise.buffer = nBuf
   noise.loop = true
