@@ -1,9 +1,44 @@
-import { FLIGHT_TICKS } from '../constants.js'
+import { BEAT_TICKS, FLIGHT_TICKS } from '../constants.js'
+import { inZone } from '../physics.js'
 import { drawCicada } from './cicada.js'
 import { roundRect } from './paths.js'
 import { ropePoints, ropeBead, toyPose } from './rope.js'
 
 const TAU = Math.PI * 2
+
+// Draw in the handle's local coordinates, leaving the shaft and string clear.
+function eyeletBeat(ctx, S) {
+  if ((S.mode !== 'classic' && S.mode !== 'endless') || S.broken || S.flight) return
+
+  if (S.inZoneFrames > 0) {
+    const sweep = S.direction * TAU * 2 / 3
+    const start = -Math.PI / 2 - sweep / 2
+    ctx.beginPath()
+    ctx.arc(0, -8, 13, start, start + sweep * S.inZoneFrames / BEAT_TICKS, sweep < 0)
+    ctx.lineCap = 'round'
+    ctx.globalAlpha = inZone(S) ? 1 : .48
+    ctx.strokeStyle = '#064833'
+    ctx.lineWidth = 4.5
+    ctx.stroke()
+    ctx.strokeStyle = '#83ffbf'
+    ctx.lineWidth = 2.5
+    ctx.stroke()
+  }
+
+  // Light the brass itself on the same beat as the spectators' reaction.
+  const last = S.notes.at(-1)
+  if (S.combo && !S.reducedMotion && last?.life > 37) {
+    ctx.beginPath()
+    ctx.arc(0, -8, 6, 0, TAU)
+    ctx.globalAlpha = (last.life - 37) / 13
+    ctx.strokeStyle = '#fffdd6'
+    ctx.lineWidth = 4
+    ctx.shadowOffsetY = 0
+    ctx.shadowColor = '#ffb318'
+    ctx.shadowBlur = 7
+    ctx.stroke()
+  }
+}
 
 function bamboo(ctx, S) {
   ctx.save()
@@ -67,6 +102,7 @@ function bamboo(ctx, S) {
   ctx.beginPath()
   ctx.arc(0, -8, 7.5, Math.PI, 1.95 * Math.PI)
   ctx.stroke()
+  eyeletBeat(ctx, S)
   ctx.restore()
 }
 

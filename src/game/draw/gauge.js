@@ -163,21 +163,21 @@ function eventHint(S) {
   switch (ev.type) {
     case 'nap':
       return isQuietForNap(S)
-        ? ['老爷爷打盹 · 保持安静', 1 - ev.t / 240]
-        : ['打盹中 · 放慢或按住掐线', ev.warn / 60, '#ff7f62']
+        ? ['保持安静', 1 - ev.t / 240]
+        : ['放慢或按住掐线', ev.warn / 60, '#ff7f62']
     case 'duet':
       return ev.stage === 'call'
-        ? ['野蝉起调 · 等轮到你', 1 - ev.calls / 3]
-        : [`轮到你 · ${green}`, ev.good / DUET_TARGET_TICKS]
+        ? ['先听三声', 1 - ev.calls / 3]
+        : [`接唱 · ${green}`, ev.good / DUET_TARGET_TICKS]
     case 'gust':
-      return ev.active ? [S.pinched ? '阵风中 · 保持掐线' : '阵风来了 · 按住掐线', (ev.t - 90) / 60] : null
+      return ev.active ? [S.pinched ? '先别松开' : '按住掐线', (ev.t - 90) / 60] : null
     case 'rosin':
-      return !ev.got ? [`松香出现 · ${green}`, ev.t / 220] : null
+      return !ev.got ? [`蹭松香 · ${green}`, ev.t / 220] : null
     case 'golden':
-      return !ev.caught ? [`金蝉飞过 · ${green}`, ev.t / 100] : null
+      return !ev.caught ? [`接金蝉 · ${green}`, ev.t / 100] : null
     case 'cat':
       if (ev.stage !== 'stalk') return null
-      return [S.pinched ? '松开掐线，甩进橙区' : '冲进橙区吓走野猫！', ev.scare / 80, '#ffaf39']
+      return [S.pinched ? '松开掐线，进亮橙区' : '稳住亮橙区', ev.scare / 80, '#ffaf39']
     default:
       return null
   }
@@ -186,18 +186,22 @@ function eventHint(S) {
 function speedHint(S) {
   const challenge = S.mode === 'classic' || S.mode === 'endless'
   const tooFast = S.speed > breakThreshold(S)
-  if (S.flight && (!challenge || (!tooFast && !S.broken))) return ['飞天表演中——哇！']
-  if (S.broken) return ['线断了，正在重新系线', 1 - S.broken / 70]
-  if (tooFast && (challenge || !S.pinched)) return ['太快了，线要断！', S.tension, '#ff9279']
+  if (S.flight && (!challenge || (!tooFast && !S.broken))) return ['放飞中']
+  if (S.broken) return [S.mode === 'endless' ? '本场结束' : '正在重新系线', 1 - S.broken / 70]
+  if (tooFast && (challenge || !S.pinched)) return ['线太紧，慢一点', S.tension, '#ff9279']
   const hint = challenge && eventHint(S)
   if (hint) return hint
-  if (S.pinched) return ['掐线中 · 蝉哑了']
-  if (S.flyCharge >= 100) return ['满弦！点放飞']
-  if (S.practice?.step === 2 && !S.practice.faster) return ['再快一点，甩进橙区']
-  if (S.practice?.step === 3 && practicePinchReady(S)) return ['趁着蝉鸣，按住掐线']
-  if (inZone(S)) return [S.fever > 0 ? '狂欢 ×2 · 保持绿区' : '完美节奏！保持住']
-  if (S.speed > zoneBounds(S).hi) return ['稍慢一点，回到绿区']
-  return [S.speed > .035 ? '再加快一点，进入绿区' : '绕竹棒画圈甩起来']
+  if (S.practice?.step === 3) {
+    if (!practicePinchReady(S)) return [S.pinched ? '松开掐线，先甩起来' : '先甩起来']
+    return [S.pinched ? '按住别松' : '现在按住掐线']
+  }
+  if (S.pinched) return [S.practice ? '先松开掐线' : '掐线中']
+  if (S.flyCharge >= 100) return ['点放飞']
+  if (S.practice?.step === 0) return ['慢慢甩']
+  if (S.practice?.step === 2 && !S.practice.faster) return ['再快一点']
+  if (inZone(S)) return [S.fever > 0 ? '稳住，每拍双倍' : '保持这个速度']
+  if (S.speed > zoneBounds(S).hi) return ['慢一点，回绿区']
+  return [S.speed > .035 ? '快一点，进绿区' : '按住画圈']
 }
 
 function fan(ctx, S, W, x, y, [message, progress, color = '#ffda65'], leisure) {
@@ -249,18 +253,18 @@ export function drawSpeedGauge(ctx, S, W, H, CX) {
 }
 
 export function drawLeisureGauge(ctx, S, CX, H) {
-  const message = S.broken ? '线断了，重新系上就好'
-    : S.pinched ? '掐线，静下来'
-    : S.leisure?.echo > 0 ? '听，树梢在回应'
-    : S.leisure?.armed ? '放慢一点，听听树梢'
-    : isLeisureSinging(S) ? '听，竹知了在鸣叫'
-    : '绕着竹棒慢慢甩'
+  const message = S.broken ? '正在重新系线'
+    : S.leisure?.echo > 0 ? '树梢有回应'
+    : S.pinched ? '掐线中'
+    : S.leisure?.armed ? '停一停，听树梢'
+    : isLeisureSinging(S) ? '竹蝉在唱'
+    : '慢慢画圈'
   fan(ctx, S, S.layout.w, CX, H - 93, [message], true)
 }
 
 function spectator(ctx, S, index) {
   // Each child represents a group so every simulated cheer remains visible.
-  const beat = S.combo % 3 === index && S.notes.some(n => n.life > 37)
+  const beat = S.notes.some(n => n.life > 37 && (n.shieldEarned || S.combo % 3 === index))
   let happy = beat || S.fever > 0
   let jump = beat ? 6 : 0
   for (let i = index; i < S.crowdFaces.length; i += 3) {

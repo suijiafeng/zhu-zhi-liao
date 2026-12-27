@@ -48,19 +48,19 @@ export function createEventHelpers(S) {
 function spawnNap(S, addToast) {
   const { w } = S.layout
   S.event = { type: 'nap', t: 240, warn: 60, x: w - 70 }
-  addToast('老爷爷睡着了，掐线保持安静', true, 'event')
+  addToast('老爷爷睡着了', true, 'event')
   sndSnore()
 }
 
 function spawnDuet(S, addToast) {
   S.event = { type: 'duet', stage: 'call', calls: 3, callT: 0, t: 0, x: 60, good: 0 }
-  addToast('野蝉起调了，准备应和', true, 'event')
+  addToast('野蝉起调', true, 'event')
 }
 
 function spawnGust(S, addToast) {
   const { w } = S.layout
   S.event = { type: 'gust', t: 150, force: 0.36, active: true, x: w / 2 }
-  addToast('阵风来了！掐线或减速', true, 'event')
+  addToast('起风了', true, 'event')
   sndGust()
 }
 
@@ -74,7 +74,7 @@ function spawnRosin(S, addToast) {
     y: cy + Math.sin(ang) * radius * 0.4,
     got: false,
   }
-  addToast('松香出现了，甩进绿区蹭一下', true, 'event')
+  addToast('松香出现', true, 'event')
 }
 
 function spawnCat(S, addToast) {
@@ -88,13 +88,13 @@ function spawnCat(S, addToast) {
     fromLeft,
     px: fromLeft ? -24 : w + 24,
   }
-  addToast('野猫盯上蝉了！稳住橙区吓走它', true, 'event')
+  addToast('野猫盯上竹蝉了', true, 'event')
   sndMeow()
 }
 
 function spawnGolden(S, addToast) {
   S.event = { type: 'golden', t: 100, fromLeft: Math.random() < 0.5, caught: false }
-  addToast('金蝉现身！稳住绿区接住它', true, 'event')
+  addToast('金蝉飞过', true, 'event')
 }
 
 export function maybeSpawnEvent(S, addToast) {
@@ -161,7 +161,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
       S.inZoneFrames = 0
       sndAngry()
       S.shake = 10
-      addToast('吵醒老爷爷了！', true, 'event')
+      addToast('老爷爷被吵醒了', true, 'event')
       return
     }
     if (!noisy) ev.warn = Math.min(ev.warn + 0.5, 60)
@@ -173,7 +173,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
       S.crowd = clamp(S.crowd + 15, 0, 100)
       S.stats.naps++
       sndSuccess()
-      addToast(`没吵醒他！+${bonus}`, true, 'event')
+      addToast(`老爷爷睡得香 +${bonus}`, true, 'event')
     }
   } else if (ev.type === 'duet') {
     if (ev.stage === 'call') {
@@ -185,7 +185,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
         if (ev.calls <= 0) {
           ev.stage = 'answer'
           ev.t = 200
-          addToast('轮到你了！稳住绿区应和', false, 'event')
+          addToast('轮到你了', false, 'event')
         }
       }
     } else {
@@ -202,9 +202,9 @@ export function updateEvent(S, { addToast, burstConfetti }) {
           S.stats.duets++
           sndSuccess()
           burstConfetti(16)
-          addToast(`完美对唱！+${bonus}`, true, 'event')
+          addToast(`对唱合拍 +${bonus}`, true, 'event')
         } else {
-          addToast('没跟上节奏…下次再来', false, 'event')
+          addToast('没接上这句', false, 'event')
         }
       }
     }
@@ -219,7 +219,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
         S.score += bonus
         S.stats.gusts++
         sndSuccess()
-        addToast(`扛过阵风！+${bonus}`, true, 'event')
+        addToast(`扛过阵风 +${bonus}`, true, 'event')
       }
     }
   } else if (ev.type === 'rosin') {
@@ -232,7 +232,7 @@ export function updateEvent(S, { addToast, burstConfetti }) {
       S.score += bonus
       S.stats.rosins++
       sndRosin()
-      addToast(`蹭到松香！+${bonus}`, true, 'event')
+      addToast(`蹭到松香 +${bonus}`, true, 'event')
       S.event = null
       cooldown(S)
       return
@@ -260,15 +260,17 @@ export function updateEvent(S, { addToast, burstConfetti }) {
         sndMeow()
         sndSuccess()
         burstConfetti(14)
-        addToast(`吓跑野猫！+${bonus}`, true, 'event')
+        addToast(`吓跑野猫 +${bonus}`, true, 'event')
       } else if (ev.t <= 0) {
         S.event = null
         cooldown(S)
         if (S.broken === 0) {
           S.broken = 70
+          S.breakReason = '野猫拍断了线'
           S.speed = 0
           S.tension = 0
           S.brokenN++
+          addToast(S.breakReason, true, 'danger')
         }
         S.combo = 0
         S.inZoneFrames = 0
@@ -276,7 +278,6 @@ export function updateEvent(S, { addToast, burstConfetti }) {
         sndSnap()
         sndMeow()
         S.shake = 12
-        addToast('被野猫拍了一爪，线断了！', true, 'danger')
       }
     } else {
       ev.t--
@@ -296,14 +297,14 @@ export function updateEvent(S, { addToast, burstConfetti }) {
       S.stats.golden++
       sndChime()
       burstConfetti(24)
-      addToast(`接住金蝉！+${bonus}`, true, 'event')
+      addToast(`接住金蝉 +${bonus}`, true, 'event')
     }
     if (ev.t <= 0) {
       S.event = null
       cooldown(S)
       if (!ev.caught) {
         sndWhiff()
-        addToast('金蝉一闪而过…', false, 'event')
+        addToast('金蝉飞走了', false, 'event')
       }
     }
   }

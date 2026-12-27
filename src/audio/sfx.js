@@ -54,7 +54,13 @@ export const sndSnap = () => {
   beep(700, 0.08, 'square', 0.25)
   later(() => beep(150, 0.4, 'sawtooth', 0.2, -80), 60)
 }
-export const sndCombo = (n) => beep(500 + Math.min(n, 12) * 70, 0.15, 'sine', 0.16)
+export function sndCombo(n, shieldEarned = false) {
+  // A brief strike over a lower, hollow resonance. Let the shield ring out.
+  const body = 440 + Math.min(n, 12) * 34
+  beep(body * 2.17, .032, 'triangle', .055, -body * .35)
+  beep(body, .115, 'sine', .125, -body * .1)
+  if (shieldEarned) beep(body * 1.54, .32, 'sine', .09, 36)
+}
 export const sndFanfare = () => [523, 659, 784, 1046].forEach((f, i) => later(() => beep(f, 0.25, 'triangle', 0.14), i * 120))
 export const sndWildWa = () => beep(rand(400, 480), 0.28, 'sawtooth', 0.1, -120)
 export const sndSnore = () => beep(110, 0.5, 'sine', 0.1, 20)

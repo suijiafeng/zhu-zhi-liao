@@ -30,14 +30,14 @@ export function drawEventNPC(ctx, S) {
     ctx.textAlign = 'center'
     if (noisy) {
       ctx.fillStyle = '#d9463e'
-      ctx.fillText('!', x, y - 22 - Math.sin(S.tick * 0.3) * 3)
+      ctx.fillText('嗯？', x, y - 22 - Math.sin(S.tick * 0.3) * 3)
       ctx.fillStyle = 'rgba(0,0,0,0.2)'
       ctx.fillRect(x - 24, y - 44, 48, 6)
       ctx.fillStyle = '#d9463e'
       ctx.fillRect(x - 24, y - 44, 48 * (ev.warn / 60), 6)
     } else {
       ctx.fillStyle = '#5b7fa6'
-      ctx.fillText('Zzz', x + 14, y - 18 - (S.tick % 60) * 0.2)
+      ctx.fillText('呼…', x + 14, y - 18 - (S.tick % 60) * 0.2)
     }
     ctx.fillStyle = 'rgba(0,0,0,0.15)'
     ctx.fillRect(x - 24, y + 38, 48, 5)
@@ -67,7 +67,7 @@ export function drawEventNPC(ctx, S) {
       ctx.font = 'bold 15px sans-serif'
       ctx.fillStyle = '#7a5a2a'
       ctx.textAlign = 'center'
-      ctx.fillText('哇~', x + 26, y - 12)
+      ctx.fillText('哇', x + 26, y - 12)
     }
     if (ev.stage === 'answer') {
       ctx.fillStyle = 'rgba(0,0,0,0.15)'
@@ -93,7 +93,7 @@ export function drawEventNPC(ctx, S) {
     ctx.font = '14px "PingFang SC", sans-serif'
     ctx.fillStyle = '#4a6a88'
     ctx.textAlign = 'center'
-    ctx.fillText(ev.active ? '阵风！' : '风势渐弱', cx, cy - 150)
+    if (!ev.active) ctx.fillText('风小了', cx, cy - 150)
   } else if (ev.type === 'rosin') {
     ctx.fillStyle = ev.got ? '#f2b632' : 'rgba(242,182,50,0.9)'
     ctx.beginPath()
@@ -103,10 +103,6 @@ export function drawEventNPC(ctx, S) {
     ctx.beginPath()
     ctx.arc(ev.x - 3, ev.y - 3, 3, 0, Math.PI * 2)
     ctx.fill()
-    ctx.font = '12px "PingFang SC", sans-serif'
-    ctx.fillStyle = '#8a6a2a'
-    ctx.textAlign = 'center'
-    ctx.fillText('松香', ev.x, ev.y + 24)
   } else if (ev.type === 'cat') {
     const { cy } = S.layout
     const x = ev.px
@@ -152,8 +148,8 @@ export function drawEventNPC(ctx, S) {
     const scaring = ev.stage === 'stalk' && isScaringCat(S)
     ctx.font = 'bold 15px sans-serif'
     ctx.textAlign = 'center'
-    if (ev.stage === 'flee') ctx.fillText('逃', x - dirC * 18, y - 34)
-    else if (scaring) ctx.fillText('！', x, y - 36 - Math.sin(S.tick * 0.4) * 2)
+    if (ev.stage === 'flee') ctx.fillText('喵', x - dirC * 18, y - 34)
+    else if (scaring) ctx.fillText('喵？', x, y - 36 - Math.sin(S.tick * 0.4) * 2)
     if (ev.stage === 'stalk') {
       ctx.fillStyle = 'rgba(0,0,0,0.18)'
       ctx.fillRect(x - 22, y + 16, 44, 5)
@@ -185,11 +181,6 @@ export function drawEventNPC(ctx, S) {
       ctx.ellipse(-(ev.fromLeft ? 1 : -1) * 10, 0, 5, 2.4, 0, 0, Math.PI * 2)
       ctx.fill()
       ctx.restore()
-    } else {
-      ctx.font = 'bold 16px sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillStyle = '#f2b632'
-      ctx.fillText('金', gx, gy - 22)
     }
   }
 }
@@ -237,6 +228,6 @@ export function drawLeisureEcho(ctx, S, W, H) {
   ctx.font = '12px "PingFang SC", sans-serif'
   ctx.fillStyle = dark ? '#dccda4' : '#6b5836'
   ctx.textAlign = 'center'
-  ctx.fillText('树梢回声', 4, 32)
+  ctx.fillText('哇——', 4, 32)
   ctx.restore()
 }
