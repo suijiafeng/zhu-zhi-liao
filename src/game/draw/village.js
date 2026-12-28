@@ -226,7 +226,9 @@ export function drawVillage(ctx, scene) {
     titleScreen: !!scene.titleScreen,
     coupletFade: scene.natural?.villagePulse?.coupletFade ?? 0,
     peach: scene.peach,
-    night, season, scale, shore, stage, foliage, eaves: scene.eaves?.length ? null : scene.eaves,
+    night, season, scale, shore, stage, foliage,
+    eaves: scene.eaves?.length ? null : scene.eaves,
+    houses: scene.houses?.length ? null : scene.houses,
     snow: stage === 'snow' && (night ? '#cfe6ff' : '#fffefa'),
     blossom: stage === 'bloom' && (night
       ? ['#34233e', '#65334e', '#a35077', '#ec91a8', '#ffdace']

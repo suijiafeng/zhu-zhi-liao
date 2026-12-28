@@ -52,7 +52,7 @@ export function createWaterside(ctx, view) {
   const tall = clamp(h / w - 1, 0, 1)
   const shore = Math.round(h * (view?.quiet ? .761 + .048 * tall : .766 + .055 * tall))
   ctx.setTransform(unit, 0, 0, unit, 0, 0)
-  const scene = { w, h, shore, dock: dockLayout(w, h, shore), eaves: [] }
+  const scene = { w, h, shore, dock: dockLayout(w, h, shore), eaves: [], houses: [] }
   const air = view?.air ?? { time: 0, travel: 0 }
   const sky = createSky(ctx, scene)
   const village = villagePainter(ctx, scene)

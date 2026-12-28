@@ -148,9 +148,11 @@ function drawTeahouseSmoke(c, scene, t, wind) {
   if (strength <= .02 || !scene.eaves?.length) return
   const dark = scene.darkness ?? 0
   const smokeColor = mixColor('#f5f7f8', '#8aa5be', dark * .75)
-  // 优先对准挂着“茶”旗的茶铺屋脊，另取对岸一户远屋升起细柔炊烟。
-  const teahouse = scene.eaves.find(e => e.tea) ?? scene.eaves[0]
-  const farHouse = scene.eaves.findLast(e => !e.tea && e !== teahouse)
+  // 优先对准挂着“茶”旗的茶铺屋脊，另取对岸一户实墙坡顶远屋升起细柔炊烟。
+  const list = scene.houses?.length ? scene.houses : scene.eaves
+  const teahouse = list.find(e => e.tea) ?? scene.eaves[0]
+  const farHouse = list.findLast(e => !e.tea && e !== teahouse && e.kind !== 'pavilion' && e.kind !== 'garden' && e.kind !== 'gable')
+    ?? scene.eaves.findLast(e => !e.tea && e !== teahouse)
   const spots = farHouse ? [teahouse, farHouse] : [teahouse]
   c.save()
   for (let s = 0; s < spots.length; s++) {
@@ -172,12 +174,57 @@ function drawTeahouseSmoke(c, scene, t, wind) {
   c.restore()
 }
 
+function paintWindowOverlay(c, win, fillStyle, timber) {
+  if (win.round) {
+    c.beginPath()
+    c.arc(win.x, win.y, win.r, 0, Math.PI * 2)
+    c.fillStyle = fillStyle
+    c.fill()
+    const span = Math.sqrt(Math.max(0, win.r * win.r - 9))
+    for (const k of [-3, 3]) {
+      line(c, timber, 1.6, win.x + k, win.y - span, win.x + k, win.y + span)
+      line(c, timber, 1.6, win.x - span, win.y + k, win.x + span, win.y + k)
+    }
+    return
+  }
+  const { x, y, w, h, fullY = y, fullH = h, rail } = win
+  const panes = Math.round(w / 8)
+  const drawSlice = (sy, sh) => {
+    c.fillStyle = fillStyle
+    c.fillRect(x, sy, w, sh)
+    c.fillStyle = timber
+    for (let i = 1; i < panes; i++) c.fillRect(x + w * i / panes - .7, sy, 1.4, sh)
+    for (const dy of [5, fullH - 6]) {
+      const barY = fullY + dy
+      if (barY >= sy && barY + 1.5 <= sy + sh) c.fillRect(x, barY, w, 1.5)
+    }
+  }
+  if (rail) {
+    // 避开二楼美人靠横栏与栏顶积雪，仅覆盖栏上和栏柱间的真实窗格。
+    drawSlice(y, 10)
+    drawSlice(-20, 7)
+    c.fillStyle = timber
+    for (let rx = -44; rx <= 44; rx += 8) {
+      if (rx + 2.5 > x && rx < x + w) {
+        const left = Math.max(rx, x)
+        const right = Math.min(rx + 2.5, x + w)
+        c.fillRect(left, -20, right - left, 7)
+      }
+    }
+  } else {
+    drawSlice(y, h)
+  }
+}
+
 // 随风摆动的茶铺“茶”字幡、晴雨自收的跨年晾衣，以及黄昏陆续点灯→深夜逐户熄灯的作息叠层。
 function drawHouseProps(c, scene, t, wind) {
-  if (!scene.eaves?.length) return
+  const houses = scene.houses?.length ? scene.houses : scene.eaves
+  if (!houses?.length) return
   const dark = scene.darkness ?? 0
   const pulse = scene.natural?.villagePulse
   const year = scene.yearIndex ?? 0
+  const timber = mixColor('#653b2a', '#321d22', dark)
+  const unlitGlass = mixColor('#374d52', '#192434', dark)
   const laundryPalette = [
     ['#c85d47', '#ffe6ab'],
     ['#487893', '#f5ebd1'],
@@ -185,17 +232,49 @@ function drawHouseProps(c, scene, t, wind) {
     ['#a3596d', '#e4eff0'],
   ]
   const [clothA, clothB] = laundryPalette[(year + (scene.worldSeed ?? 0)) % laundryPalette.length]
+  const laundryOut = pulse ? pulse.laundryOut
+    : !(scene.rain || scene.snow || (scene.season === 'winter' && (scene.snowCover ?? 1) > .08))
 
-  for (let i = 0; i < scene.eaves.length; i++) {
-    const eave = scene.eaves[i]
-    const unit = eave.size ?? 1
-    const breeze = wind(eave.x)
+  for (let i = 0; i < houses.length; i++) {
+    const house = houses[i]
+    const unit = house.size ?? 1
+    const breeze = wind(house.x)
 
-    // 1. 茶铺“茶”字幡：随风轻摆
-    if (eave.tea) {
+    // 1. 窗灯昼夜作息（先于茶幡与晾衣绘制，避免压住飘动的布料；仅落在真实窗格并保持木格）。
+    if (pulse && house.windows?.length) {
+      const litWindows = house.windows.filter(w => w.lit !== false)
+      if (litWindows.length) {
+        const keepLate = house.tea || (house.side === 1 && (house.index ?? i) <= 2)
+        const lamp = pulse.houseLamp((house.index ?? i) + (house.side === -1 ? 8 : 0), keepLate)
+        const warmAlpha = lamp > dark + .02 ? (lamp - dark) * .82 : 0
+        const dimAlpha = dark > .04 && lamp < dark - .02
+          ? Math.min(1, (dark - lamp) / Math.max(dark, .08)) * ease(dark / .12) : 0
+        if (warmAlpha > .01 || dimAlpha > .01) {
+          c.save()
+          c.translate(house.x, house.y)
+          c.scale((house.side ?? 1) * unit, unit)
+          if (house.kind === 'inn') {
+            c.beginPath()
+            c.rect(-50, -50, 100, 120)
+            for (const lx of [-40, 40]) {
+              c.moveTo(lx + 6, 16)
+              c.ellipse(lx, 16, 6, 8.8, 0, 0, Math.PI * 2)
+            }
+            c.clip('evenodd')
+          }
+          c.globalAlpha *= warmAlpha > 0 ? warmAlpha : dimAlpha
+          const color = warmAlpha > 0 ? '#ffce6b' : unlitGlass
+          for (const win of litWindows) paintWindowOverlay(c, win, color, timber)
+          c.restore()
+        }
+      }
+    }
+
+    // 2. 茶铺“茶”字幡：随风轻摆
+    if (house.tea) {
       const sway = breeze * 3.8 + Math.sin(t * 2.4) * 1.4
       c.save()
-      c.translate(eave.x, eave.y)
+      c.translate(house.x, house.y)
       c.scale(unit, unit)
       c.beginPath()
       c.moveTo(26, 10)
@@ -213,11 +292,11 @@ function drawHouseProps(c, scene, t, wind) {
       c.restore()
     }
 
-    // 2. 偏门民居晾衣：下雨、下雪、大风时自动收进屋，晴暖时挂出并随风微摆，跨年换色
-    if (eave.laundry && (pulse ? pulse.laundryOut : !scene.rain && !scene.snow)) {
+    // 3. 偏门民居晾衣（覆盖桥头较小的左岸民居）：雨雪大风与雪冬自动收起，晴暖随风微摆、跨年换色
+    if (house.laundry && laundryOut) {
       const flap = breeze * 2.6 + Math.sin(t * 2.8 + i) * 1.2
       c.save()
-      c.translate(eave.x, eave.y)
+      c.translate(house.x, house.y)
       c.scale(unit, unit)
       c.beginPath()
       c.moveTo(-13, 9)
@@ -234,34 +313,6 @@ function drawHouseProps(c, scene, t, wind) {
       c.closePath()
       fill(c, mixColor(clothB, '#7c8c96', dark * .72))
       c.restore()
-    }
-
-    // 3. 窗灯昼夜作息：仅落在真实窗格（避开凉亭与月洞门），黄昏提前点亮先归人家，深夜逐户熄灭。
-    if (pulse && eave.windows?.length) {
-      const lamp = pulse.houseLamp(i, eave.tea || i === 0)
-      if (dark < .55 && lamp > .12) {
-        c.save()
-        c.translate(eave.x, eave.y)
-        c.scale((eave.side ?? 1) * unit, unit)
-        c.globalAlpha *= lamp * (1 - dark) * .68
-        c.fillStyle = '#ffce6b'
-        for (let wIdx = 0; wIdx < eave.windows.length; wIdx++) {
-          if (eave.windows.length > 1 && (wIdx + i) % 2 !== 0) continue
-          const [wx, wy, ww, wh] = eave.windows[wIdx]
-          c.fillRect(wx, wy, ww, wh)
-        }
-        c.restore()
-      } else if (dark >= .5 && pulse.lateSleep > .15 && lamp < .85) {
-        c.save()
-        c.translate(eave.x, eave.y)
-        c.scale((eave.side ?? 1) * unit, unit)
-        c.globalAlpha *= (1 - lamp) * dark * .78
-        c.fillStyle = '#122036'
-        for (const [wx, wy, ww, wh] of eave.windows) {
-          c.fillRect(wx, wy, ww, wh)
-        }
-        c.restore()
-      }
     }
   }
 }
