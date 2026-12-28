@@ -50,23 +50,24 @@ function hills(ctx, width, { night, season }, random) {
   })
 }
 
-// 远塔的每一层都有檐底、斗拱和透光的窗格。
-function pagoda(ctx, x, { night, snow }) {
+// 远塔的每一层都有檐底、斗拱和窗格；白天呈暗木窗洞，入夜透暖灯，随六十年缓慢风化修缮。
+function pagoda(ctx, x, { night, snow, yearIndex }) {
+  const patina = yearIndex != null ? Math.min(1, (yearIndex % 60) / 50) : 0
   ctx.save()
   ctx.translate(x, -199)
   // 低矮的院墙后仍能看到塔身下部，向下接到岸上，前面的树篱会挡住塔脚。
-  ctx.fillStyle = night ? '#132942' : '#8a8f83'
+  ctx.fillStyle = night ? '#132942' : mixPalette(['#8a8f83'], ['#72786e'], patina)[0]
   ctx.fillRect(-18, 114, 36, 69)
-  ctx.fillStyle = night ? '#263544' : '#c2b496'
+  ctx.fillStyle = night ? '#263544' : mixPalette(['#c2b496'], ['#a79c86'], patina)[0]
   ctx.fillRect(-21, 120, 42, 63)
   ctx.fillStyle = night ? '#0b1c37' : '#436073'
   ctx.fillRect(-1, -25, 2, 30)
   for (let j = 0; j < 4; j++) oval(ctx, 0, -19 + j * 5, 1 + j * .5, 2, ctx.fillStyle)
   for (let i = 0; i < 5; i++) {
     const r = 21 + i * 2
-    ctx.fillStyle = night ? '#381f29' : '#bb8b69'
+    ctx.fillStyle = night ? '#381f29' : mixPalette(['#bb8b69'], ['#96735c'], patina)[0]
     ctx.fillRect(-r * .6, 11, r * 1.2, 20)
-    ctx.fillStyle = night ? '#ffcd64' : '#ffe1ac'
+    ctx.fillStyle = night ? '#ffcd64' : '#3a4a57'
     for (let j = -2; j <= 2; j++) ctx.fillRect(j * r * .23 - 1.8, 17, 3.6, 6)
     ctx.beginPath()
     ctx.moveTo(-r, 6)
@@ -222,6 +223,8 @@ export function drawVillage(ctx, scene) {
     stones: dated ? bridgeHistory(scene.worldSeed, scene.yearIndex) : null,
     worldSeed: dated ? scene.worldSeed : null,
     yearIndex: dated ? scene.yearIndex : null,
+    titleScreen: !!scene.titleScreen,
+    coupletFade: scene.natural?.villagePulse?.coupletFade ?? 0,
     peach: scene.peach,
     night, season, scale, shore, stage, foliage, eaves: scene.eaves?.length ? null : scene.eaves,
     snow: stage === 'snow' && (night ? '#cfe6ff' : '#fffefa'),
