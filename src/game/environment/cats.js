@@ -3,6 +3,24 @@ import { daysPerYear, growingYear, seasons, seasonOrder, seasonLength, previewSe
 import { growthRandom } from './phenology.js'
 import { seedFor } from './random.js'
 
+export const CAT_COAT_NAMES = {
+  ginger: '橘猫',
+  silver: '灰猫',
+  tabby: '狸花猫',
+  tuxedo: '玄白猫',
+  calico: '三花猫',
+}
+
+// 第 1 代保留经典橘/灰/白额；第 2 代起按代次自然轮换狸花、三花、玄白等毛色，不占用原有随机流。
+function generationCoats(worldSeed, generation) {
+  if (!generation) return { ginger: 'ginger', silver: 'silver', blaze: 'ginger' }
+  const h = seedFor(worldSeed ^ 0x636f6174, generation)
+  const lead = ['tabby', 'calico', 'tuxedo', 'ginger'][h % 4]
+  const mate = ['silver', 'tuxedo', 'tabby', 'calico'][(h >>> 4) % 4]
+  const kit = ['ginger', 'calico', 'tabby', 'tuxedo'][(h >>> 8) % 4]
+  return { ginger: lead, silver: mate === lead ? 'silver' : mate, blaze: kit }
+}
+
 export function dockCats(scene) {
   if (scene.shelter >= 1) return []
   if (!scene.titleScreen) return [{ id: 'ginger', size: 1 }]
@@ -104,13 +122,14 @@ function familyAt(scene, worldDay = scene.worldDay) {
   const close = ease((day - meet) / 95)
   const family = ease((day - birth) / 115)
   const inherit = ease((day - gingerLeaves) / 20)
+  const coats = generationCoats(worldSeed, generation)
   const cats = []
-  if (silver) cats.push({ ...silver, size: .87, x: 58 - 24 * close + 16 * family,
+  if (silver) cats.push({ ...silver, coat: coats.silver, size: .87, x: 58 - 24 * close + 16 * family,
     curl: blaze ? (1 - ease(blaze.age / .8)) * ease((scene.rain ?? 0) * 3) : 0,
     faceLeft: true, delay: .24, offset: 11 })
-  if (ginger) cats.push({ ...ginger, size: .96 - .32 * ginger.young, blaze: stripe,
+  if (ginger) cats.push({ ...ginger, coat: coats.ginger, size: .96 - .32 * ginger.young, blaze: stripe,
     x: -43 * ease((day - meet) / 10) + 17 * close - 57 * family })
-  if (blaze) cats.push({ ...blaze, parents: ['ginger-' + generation, 'silver-' + generation],
+  if (blaze) cats.push({ ...blaze, coat: coats.blaze, parents: ['ginger-' + generation, 'silver-' + generation],
     size: .44 + .61 * ease(blaze.age / .88), round: ease((blaze.age - 5) / 3),
     x: -15 * family * (1 - inherit), y: 14 * (1 - inherit), delay: .12, offset: 23 })
   return cats
