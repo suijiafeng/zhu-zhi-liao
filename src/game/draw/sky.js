@@ -157,7 +157,8 @@ function cloudBank(seed, offset) {
         radius: radius * rand(.12, .47), phase: rand(0, 6) })
     }
   }
-  let nextUpdate = 0, shadow = 0, bright = 0, lastDir = 3
+  let nextUpdate = 0, shadow = 0, bright = 0, lastDir = 3, frame = -1
+  const slot = offset ? 1 : 0
   function billow(t, lightDir = 3) {
     z.fill(0)
     for (const { cx, cy, radius, phase } of cells) {
@@ -213,11 +214,14 @@ function cloudBank(seed, offset) {
     const dark = parseInt(palette[4].slice(1), 16)
     const lit = parseInt(palette[5].slice(1), 16)
     const dir = Math.round(clamp(lightDir, -3, 3))
-    const update = t >= nextUpdate || t < nextUpdate - .125 || dir !== lastDir
+    const first = frame < 0
+    frame = (frame + 1) % 3
+    const due = t >= nextUpdate || t < nextUpdate - .125
+    const update = first || dir !== lastDir || (due && frame === slot)
     if (update) {
       lastDir = dir
       billow(t, dir)
-      // 两岸错开半拍计算光照，避免在同一帧同时更新两片云。
+      // 两岸错开帧位计算光照，倍速播放时也不会退化为同帧双云全像素重算。
       nextUpdate = (Math.floor(t * 8 + offset) + 1 - offset) / 8
     }
     if (update || colorShift(shadow, dark) > 10 || colorShift(bright, lit) > 10) {
@@ -286,7 +290,7 @@ export function createSky(ctx, scene) {
       const u = ((i * .31 + .25) * w + drift * 14) / (w + 420)
       const x = (u - Math.floor(u)) * (w + 420) - 210
       const y = shore * (.2 + (i * .43) % .51)
-      cloud(ctx, i % 2 ? left : right, x, y / (.22 * (.82 + .22 * form.flatness)), 330 + i * 32, 1, opacity * form.cirrus)
+      cloud(ctx, i % 2 ? left : right, x, y / (.22 * (.82 + .22 * form.flatness)), 330 + i * 32, i % 2 ? 1 : -1, opacity * form.cirrus)
     }
     ctx.restore()
     if (cloudCover > .1) {
