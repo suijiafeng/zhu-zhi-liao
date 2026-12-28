@@ -2,13 +2,17 @@ import { mixColor } from './color.js'
 import { line, oval } from './ink.js'
 
 // 桥洞外缘半径 46，水线在 0。补石靠内侧，旧墙上方的石缝跟着桥面收窄。
-export function drawBridgeStone(c, { night, snow, stones }) {
+export function drawBridgeStone(c, { night, snow, stones, season = 'summer' }) {
   const shadow = night ? '#15233a' : '#575545'
   const rock = night ? '#50637a' : '#b3a48d'
   const pale = night ? '#9ca6aa' : '#fff0cb'
   const patch = night ? '#738293' : '#dfcfad'
   const moss = night ? '#203b43' : '#445d39'
   const tips = night ? '#527368' : snow ? '#96a486' : '#91a859'
+  const grass = season === 'spring' ? (night ? '#3d6b52' : '#7fb957')
+    : season === 'autumn' ? (night ? '#6a583b' : '#c69948')
+      : season === 'winter' ? (snow ? '#d8e8f5' : (night ? '#5a6e82' : '#9a9f94'))
+        : (night ? '#274d44' : '#4d8d50')
   c.save()
   c.lineJoin = 'round'
   for (const [index, { fresh, moss: growth, pattern }] of stones.entries()) {
@@ -36,6 +40,14 @@ export function drawBridgeStone(c, { night, snow, stones }) {
       const v = -growth * (depth + (j === 0 ? height * .46 : 0))
       oval(c, u, v / 2, 3.3, 1 - v / 2, moss)
       oval(c, u, v, 2.2, 1.1, tips)
+    }
+    // 旧石缝在春夏抽细草、秋转枯黄、冬挂微霜。
+    if (growth > .28) {
+      c.globalAlpha = Math.min(1, (growth - .25) * 1.2) * (season === 'winter' ? .65 : .88)
+      const blade = season === 'spring' ? 4.2 : season === 'summer' ? 5.6 : 3.6
+      const gx = x + 6 + (pattern % 12)
+      line(c, grass, 1, gx, -height, gx - 2, -height - blade)
+      line(c, grass, 1, gx + 1, -height, gx + 2.4, -height - blade * .85)
     }
     c.restore()
   }
