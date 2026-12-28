@@ -34,33 +34,26 @@
   top: calc(var(--safe-top) + 14px);
   right: calc(var(--safe-right) + 14px);
   display: inline-flex;
-  padding: 3px;
+  padding: 2px;
   gap: 2px;
   border-radius: 100px;
-  border: 1px solid #fffeed7a;
-  background: #082b3a4d;
+  border: 1px solid #fffeed45;
+  background: #082b3a33;
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity .45s ease, visibility .45s;
+  transition: opacity .35s ease, visibility .35s, background-color .25s;
 }
 .home[data-scenic=true] .scenic-pace {
-  opacity: .82;
+  opacity: .42;
   visibility: visible;
   pointer-events: auto;
 }
-.home[data-chrome-hidden] .scenic-pace {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-.scenic-pace .scenic-exit {
-  margin-left: 2px;
-  border-left: 1px solid #fffeed40;
-  border-radius: 0 100px 100px 0;
-  padding-left: 11px;
+.home[data-scenic=true] .scenic-pace:focus-within {
+  opacity: .92;
+  background: #082b3a59;
 }
 .scenic-pace button {
   padding: 5px 12px;
@@ -76,7 +69,7 @@
   color: #fffef5;
 }
 @media (hover: hover) {
-  .home[data-scenic=true] .scenic-pace:hover { opacity: 1; }
+  .home[data-scenic=true] .scenic-pace:hover { opacity: .94; background: #082b3a59; }
   .scenic-pace button:hover { color: #fffef5; }
 }
 .story-bar {
@@ -97,21 +90,21 @@
   gap: 4px;
 }
 .story-arcs button {
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: 100px;
-  border: 1px solid #fffeed4d;
-  background: #082b3a59;
+  border: 1px solid #fffeed36;
+  background: #082b3a38;
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
-  font: 500 12px/1.2 var(--font-body);
+  font: 400 11.5px/1.2 var(--font-body);
   letter-spacing: .04em;
-  color: #fffef5cc;
+  color: #fffef5c4;
   text-shadow: 0 1px 2px #01253099;
   transition: background-color .15s, color .15s, border-color .15s;
 }
 .story-arcs button[aria-pressed=true] {
-  background: #fffef538;
-  border-color: #fffeedaa;
+  background: #fffef52e;
+  border-color: #fffeed85;
   color: #fffef5;
 }
 .story-arcs button[data-present]::before {
@@ -125,19 +118,40 @@
   background: #ffe9a8;
 }
 .chronicle-bar {
-  width: min(520px, calc(100cqw - 28px));
+  width: min(490px, calc(100cqw - 28px));
+  translate: calc(-50% + var(--drag-x, 0px)) var(--drag-y, 0px);
+  opacity: .84;
+  transition: opacity .25s ease;
+}
+.chronicle-bar:focus-within,
+.chronicle-bar[data-dragging] {
+  opacity: 1;
 }
 .chronicle-panel {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 12px 10px;
-  border-radius: 18px;
-  border: 1px solid #fffeed66;
-  background: #082b3a73;
+  gap: 5px;
+  padding: 5px 12px 9px;
+  border-radius: 16px;
+  border: 1px solid #fffeed45;
+  background: #082b3a4f;
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   color: #fffef5;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.chronicle-bar[data-dragging] .chronicle-panel,
+.chronicle-pill[data-dragging] {
+  cursor: grabbing;
+}
+.chronicle-grip {
+  width: 32px;
+  height: 2.5px;
+  margin: 0 auto 2px;
+  border-radius: 100px;
+  background: #fffeed45;
 }
 .chronicle-top {
   display: grid;
@@ -163,23 +177,27 @@
   position: absolute;
   left: 50%;
   bottom: calc(var(--safe-bottom) + 12px);
-  translate: -50% 0;
-  padding: 5px 14px;
+  translate: calc(-50% + var(--drag-x, 0px)) var(--drag-y, 0px);
+  padding: 4px 13px;
   border-radius: 100px;
-  border: 1px solid #fffeed4d;
-  background: #082b3a4d;
+  border: 1px solid #fffeed38;
+  background: #082b3a33;
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
-  font: 400 12px/1.2 var(--font-body);
+  font: 400 11.5px/1.2 var(--font-body);
   letter-spacing: .06em;
-  color: #fffef5d9;
+  color: #fffef5cc;
   text-shadow: 0 1px 2px #01253099;
-  opacity: .48;
+  opacity: .36;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
   transition: opacity .25s, background-color .2s;
   z-index: 2;
 }
 @media (hover: hover) {
-  .chronicle-pill:hover { opacity: .95; background: #082b3a73; }
+  .chronicle-bar:hover { opacity: 1; }
+  .chronicle-pill:hover { opacity: .92; background: #082b3a59; }
 }
 .chronicle-stamp {
   display: inline-flex;
