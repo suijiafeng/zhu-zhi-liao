@@ -29,6 +29,45 @@
   opacity: 0;
   visibility: hidden;
 }
+.scenic-pace {
+  position: absolute;
+  top: calc(var(--safe-top) + 14px);
+  right: calc(var(--safe-right) + 14px);
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 100px;
+  border: 1px solid #fffeed7a;
+  background: #082b3a4d;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .45s ease, visibility .45s;
+}
+.home[data-scenic=true] .scenic-pace {
+  opacity: .82;
+  visibility: visible;
+  pointer-events: auto;
+}
+.scenic-pace button {
+  padding: 5px 12px;
+  border-radius: 100px;
+  font: 500 13px/1.2 var(--font-body);
+  letter-spacing: .08em;
+  color: #fffef5cc;
+  text-shadow: 0 1px 3px #012530a6;
+  transition: background-color .2s, color .2s;
+}
+.scenic-pace button[aria-pressed=true] {
+  background: #fffef538;
+  color: #fffef5;
+}
+@media (hover: hover) {
+  .home[data-scenic=true] .scenic-pace:hover { opacity: 1; }
+  .scenic-pace button:hover { color: #fffef5; }
+}
 .home-layout {
   --title-x: 48.5cqw;
   --title-y: 22cqh;
@@ -271,6 +310,6 @@
   .home[data-owner-on-bank] .wand { transition-delay: 0s; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-layout, .home::before, .home-start, .brand { transition: none; }
+  .home-layout, .home::before, .home-start, .brand, .scenic-pace { transition: none; }
   .chirp { display: none; }
 }
