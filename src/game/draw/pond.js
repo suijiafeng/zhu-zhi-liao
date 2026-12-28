@@ -1,5 +1,6 @@
 import { padGrowth, pondGrowth, reedGrowth, stormPad, wetPadIndex } from '../environment/pond.js'
 import { seedFor } from '../environment/random.js'
+import { ease } from '../environment/time.js'
 import { drawFishShelter } from './stormPond.js'
 import { pondScale } from './perspective.js'
 import { mixColor, mixPalette } from './color.js'
@@ -203,6 +204,66 @@ function floatingPad(ctx, x, y, radius, tilt, colors, { delay, emerge, curl, sin
   ctx.globalAlpha = alpha
 }
 
+// 夏日晴暖静水时，一两只小水黾轻蹬划过荷叶间隙，留下细微同心涟漪。
+function drawWaterStriders(c, t, darkness) {
+  const ink = mixColor('#1c3335', '#0b1c26', darkness)
+  const ring = mixColor('#e8fff8', '#a6d8e8', darkness)
+  const pos = (u, i) => [
+    (i ? -225 : -345) + Math.sin(u * 1.15 + i * 2.1) * 48 + Math.cos(u * .53 + i) * 16,
+    (i ? -30 : -44) + Math.sin(u * 1.7 + i * 1.4) * 12,
+  ]
+  c.save()
+  for (let i = 0; i < 2; i++) {
+    const period = 3.2 + i * .9
+    const raw = t / period + i * .43
+    const step = Math.floor(raw)
+    const phase = raw - step
+    const advance = phase < .38 ? .88 * ease(phase / .38) : .88 + .12 * ((phase - .38) / .62)
+    const u = step + advance
+    const [x, y] = pos(u, i)
+    const [kx, ky] = pos(step, i)
+    const [nx] = pos(u + .03, i)
+    const dir = nx >= x ? 1 : -1
+
+    if (phase < .55) {
+      const rp = phase / .55
+      c.save()
+      c.globalAlpha *= (1 - rp) * .36
+      c.strokeStyle = ring
+      c.lineWidth = .9
+      c.beginPath()
+      c.ellipse(kx, ky + 1, 2.5 + rp * 13, (2.5 + rp * 13) * .28, 0, 0, tau)
+      c.stroke()
+      c.restore()
+    }
+
+    c.save()
+    c.translate(x, y)
+    c.scale(dir, 1)
+    c.strokeStyle = ink
+    c.globalAlpha *= .76
+    c.lineWidth = .95
+    c.beginPath()
+    c.moveTo(-4.2, 0)
+    c.lineTo(4.2, 0)
+    c.stroke()
+    const kick = phase < .2 ? Math.sin(phase / .2 * Math.PI) * 3.2 : 0
+    c.lineWidth = .65
+    for (const side of [-1, 1]) {
+      c.beginPath()
+      c.moveTo(.5, 0)
+      c.lineTo(5.2 - kick * .45, side * 3.4)
+      c.moveTo(-1, 0)
+      c.lineTo(-6.2 - kick, side * 3)
+      c.stroke()
+      oval(c, 5.2 - kick * .45, side * 3.4 + 1, 1.3, .5, '#07374144')
+      oval(c, -6.2 - kick, side * 3 + 1, 1.3, .5, '#07374144')
+    }
+    c.restore()
+  }
+  c.restore()
+}
+
 function pond(ctx, scene, t, wind, scale, plants) {
   const { w, darkness, waterside, detailAlpha = 1 } = scene
   const { dry } = plants
@@ -239,6 +300,9 @@ function pond(ctx, scene, t, wind, scale, plants) {
       24 + 39 * beads, Math.sin(t + 3) * .06, colors, t, beads)
   }
   lotus(ctx, -289, -52, .68 * (1 + .07 * hydro), t, wind(w - 289 * scale), colors, plants.farLotus, scene.perch)
+  if (scene.titleScreen && scene.season === 'summer' && scene.weather === 'clear' && !(scene.rain > 0) && !(scene.shelter > 0) && darkness < .45) {
+    drawWaterStriders(ctx, t, darkness)
+  }
   lotus(ctx, -106, -60, 1.15 * (1 + .07 * hydro), t, air, colors, plants.nearLotus)
   for (let i = 0; i < 8; i++) {
     const x = -i * 44 + air * 6
