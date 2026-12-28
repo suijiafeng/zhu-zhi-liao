@@ -38,10 +38,11 @@ export function geese(c, s, t) {
   // 快览里先升到题字上方再换位，等队尾飞过题字才下降。逐日观景沿用原高度。
   const overTitle = visit && s.quiet ? ease(stride / .26) * ease((1 - stride) / .26) : 0
   const level = overTitle ? lerp(s.shore * .31, s.h * .075, overTitle) : s.shore * .31
-  // 逆风时翼侧的第二只雁从外侧绕到前面，领头雁退到它原来的位置。
+  // 逆风时翼侧的第二只雁从外侧绕到前面，领头雁退到它原来的位置。雁阵规模随年份在 5～9 只间微变。
   const side = s.yearIndex % 2 ? -1 : 1
   const swap = visit && s.changeLead ? ease((stride - .28) / .4) : 0
-  for (let i = -3; i <= 3; i++) {
+  const halfFlock = visit && s.yearIndex ? 2 + (((s.yearIndex ?? 0) + ((s.worldSeed ?? 0) % 3)) % 3) : 3
+  for (let i = -halfFlock; i <= halfFlock; i++) {
     const changing = i === 0 || i === side
     const place = changing ? lerp(i, side - i, swap) : i
     const arc = changing ? Math.sin(swap * Math.PI) * (i ? -1 : 1) : 0
@@ -144,11 +145,12 @@ export function swallow(c, s, t, state) {
     // 用水面交出的同一进度判断，避免 6.5 - 3.1 的舍入让绒羽漏画一帧。
     const touching = feather ? s.lifeProgress >= featherPickup : age >= 3.4
     const collected = touching && (atWater < 0 || atWater >= 3)
-    // 飞行路径以喙尖为准。先离开观者向对岸俯冲，再向前收翅钻入檐下。
+    // 飞行路径以喙尖为准。阴云压低或细雨将至时，春燕贴水飞得更低。
+    const lowFlight = (s.rain ?? 0) > .05 || (s.cloudCover ?? 0) > .68 ? .62 : .47
     const depth = lerp(feather ? 0 : .38, mudDepth, dive) * (1 - rise)
     const k = depthScale(s, depth) * 1.1
     const x = lerp(feather ? eave.x : s.w * 1.03, mudX, dive) + (eave.x - mudX) * rise
-    const y = lerp(feather ? eave.y : s.shore * .47, mudY, dive) + (eave.y - mudY) * rise
+    const y = lerp(feather ? eave.y : s.shore * lowFlight, mudY, dive) + (eave.y - mudY) * rise
     c.save()
     if (feather) c.globalAlpha *= ease(age / .4)
     c.globalAlpha *= airFade(s, depth) * (1 - ease((age - 6.85) / .65))
@@ -186,9 +188,19 @@ export function sparrow(c, s, t, state, wind) {
   c.translate(lerp(x, -.05 * w, escape), lerp(y, -90, escape))
   const k = .76 * depthScale(s, depth)
   c.scale(escape > 0 ? (state.alarm < 2.4 ? k : -k) : b[0] > a[0] ? -k : k, k)
+  // 冬雪天停在木桩上时，偶有第二只麻雀靠在一起低头啄食。
+  const snowyPerch = air < .04 && s.season === 'winter' && ((s.snow ?? 0) > .05 || (s.snowCover ?? 0) > .2)
+  if (snowyPerch) {
+    c.save()
+    c.translate(16, 1)
+    c.scale(-.9, .9)
+    const peck = .58 * Math.max(0, Math.sin(t * 2.7)) ** 4
+    sparrowBody(c, t + 1.3, 0, wind(x), 0, peck, 0)
+    c.restore()
+  }
   // 渡船经过河心或水面有动静时，落在木桩上的麻雀轻轻歪头张望。
   const glance = air < .05 && (s.boat || s.prey) ? .28 * Math.sin(t * 2.2) : 0
-  sparrowBody(c, t, air, wind(x), 0, 0, glance)
+  sparrowBody(c, t, air, wind(x), 0, snowyPerch ? .42 * Math.max(0, Math.cos(t * 2.2)) ** 4 : 0, glance)
 }
 
 // 以脚趾为原点，石面和龟背上的麻雀也用同一身羽毛。
