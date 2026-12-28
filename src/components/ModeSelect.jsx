@@ -13,10 +13,10 @@ import StampWall from './StampWall.jsx'
 import ModCodex from './ModCodex.jsx'
 import Landscape from './Landscape.jsx'
 import ToyPortrait from './ToyPortrait.jsx'
-import { currentWorldSeed } from '../game/environment/worldClock.js'
+import { currentWorldMoment } from '../game/environment/worldClock.js'
 import {
-  chronicleCast, chronicleMilestones, formatTimelineStamp,
-  TIMELINE_SPAN, TIMELINE_SPEEDS,
+  centuryBounds, centuryOf, chronicleCast, chronicleMilestones, formatTimelineStamp,
+  TIMELINE_SPEEDS,
 } from '../game/environment/chronicle.js'
 import title from '../assets/title.webp'
 import './paperHome.css'
@@ -77,6 +77,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   const [scenicMode, setScenicMode] = useState('preview')
   const [chronicleSeed, setChronicleSeed] = useState(0)
   const [chronicleAnchor, setChronicleAnchor] = useState(2)
+  const [chronicleSeekId, setChronicleSeekId] = useState(0)
   const [chronicleSpeed, setChronicleSpeed] = useState(1)
   const [chroniclePaused, setChroniclePaused] = useState(false)
   const [chronicleHidden, setChronicleHidden] = useState(false)
@@ -91,13 +92,19 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   const dragRef = useRef(null)
   const homeRef = useRef(null)
   const panelRef = useRef(null)
+  const exitScenic = () => {
+    setMilestoneOpen(false)
+    setChronicleHidden(false)
+    setScenicMode('preview')
+    setScenic(false)
+  }
   useLayoutEffect(() => {
     if (!scenic) return
     // WebKit 触屏点击后焦点可能仍在 body，按键不会经过首页按钮。
     const exit = e => {
       if (e.key === 'Escape') {
         if (milestoneOpen) setMilestoneOpen(false)
-        else setScenic(false)
+        else exitScenic()
       }
     }
     document.addEventListener('keydown', exit)
@@ -112,17 +119,26 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
     if (mode === 'leisure' || mode === 'practice') unlockAudio()
     onSelect(mode)
   }
+  const seekChronicle = seconds => {
+    setChronicleAnchor(seconds)
+    setChronicleSeekId(id => id + 1)
+  }
   const openChronicle = () => {
-    const seed = currentWorldSeed()
+    const { seed, seconds } = currentWorldMoment()
     setChronicleSeed(seed)
+    seekChronicle(seconds)
     setChronicleHidden(false)
     setScenicMode('chronicle')
   }
   const inChronicle = scenic && scenicMode === 'chronicle'
-  const milestones = inChronicle ? chronicleMilestones(chronicleSeed) : []
+  const currentSec = liveSnap?.seconds ?? chronicleAnchor
+  const century = centuryOf(currentSec)
+  const { min: sliderMin, max: sliderMax, startYear, endYear } = centuryBounds(century)
+  const milestones = inChronicle ? chronicleMilestones(chronicleSeed, century) : []
   const timeline = inChronicle ? {
     seed: chronicleSeed,
     anchor: chronicleAnchor,
+    seekId: chronicleSeekId,
     speed: chronicleSpeed,
     paused: chroniclePaused,
     onSample: scene => setLiveSnap({
@@ -133,9 +149,6 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   } : null
   const cast = liveSnap?.cast ?? []
   const focused = cast.find(c => c.id === focusRole) ?? cast[0]
-  const currentSec = Math.max(0, liveSnap?.seconds ?? chronicleAnchor)
-  const century = Math.floor(currentSec / TIMELINE_SPAN)
-  const centuryStart = century * TIMELINE_SPAN
   const cycleSpeed = () => {
     const next = TIMELINE_SPEEDS[(TIMELINE_SPEEDS.indexOf(chronicleSpeed) + 1) % TIMELINE_SPEEDS.length]
     setChronicleSpeed(next)
@@ -197,7 +210,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
       </svg>
       <button type="button" className="panorama"
         aria-label={scenic ? '返回首页菜单' : '只看风景'}
-        onClick={() => { setMilestoneOpen(false); setScenic(!scenic) }} />
+        onClick={() => (scenic ? exitScenic() : setScenic(true))} />
       <div className="scenic-pace" role="group" aria-label="观景方式" inert={scenic ? undefined : ''}>
         <button type="button" aria-pressed={scenicMode === 'preview'} title="四季快览：五分钟一年"
           onClick={() => { setScenicMode('preview'); setMilestoneOpen(false); setChronicleHidden(false) }}>快览</button>
@@ -236,7 +249,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
               {milestones.map(m => (
                 <li key={m.label}>
                   <button type="button"
-                    onClick={() => { setChronicleAnchor(m.seconds); setMilestoneOpen(false); setChronicleHidden(true) }}>
+                    onClick={() => { seekChronicle(m.seconds); setMilestoneOpen(false); setChronicleHidden(true) }}>
                     <span>{m.label}</span>
                   </button>
                 </li>
@@ -279,20 +292,20 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
             <div className="chronicle-track">
               <button type="button" className="chronicle-era" disabled={century === 0}
                 title="上一百年" aria-label="上一百年"
-                onClick={() => setChronicleAnchor(Math.max(0, centuryStart - TIMELINE_SPAN))}>‹</button>
+                onClick={() => seekChronicle(centuryBounds(century - 1).min)}>‹</button>
               <input
                 type="range"
                 className="chronicle-slider"
-                aria-label={`拖动第 ${century * 100 + 1} 至 ${(century + 1) * 100} 年时间线`}
-                min={centuryStart}
-                max={centuryStart + TIMELINE_SPAN - 1}
+                aria-label={`拖动第 ${startYear} 至 ${endYear} 年时间线`}
+                min={sliderMin}
+                max={sliderMax}
                 step={1}
-                value={Math.min(centuryStart + TIMELINE_SPAN - 1, Math.round(currentSec))}
-                onChange={e => setChronicleAnchor(Number(e.target.value))}
+                value={Math.min(sliderMax, Math.max(sliderMin, Math.round(currentSec)))}
+                onChange={e => seekChronicle(Number(e.target.value))}
               />
               <button type="button" className="chronicle-era"
                 title="下一百年（岁月无尽）" aria-label="下一百年"
-                onClick={() => setChronicleAnchor(centuryStart + TIMELINE_SPAN)}>›</button>
+                onClick={() => seekChronicle(centuryBounds(century + 1).min)}>›</button>
             </div>
             {focused && (
               <p className="chronicle-line">

@@ -27,6 +27,14 @@ export function currentWorldSeed(now = Date.now()) {
   return readWorld()?.seed ?? (now >>> 0)
 }
 
+// 读取当前水乡的种子与对应的快览秒数，供「纪年」无缝承接当前画面时刻且不写回存档。
+export function currentWorldMoment(now = Date.now()) {
+  const saved = readWorld()
+  const seed = saved?.seed ?? (now >>> 0)
+  const day = saved ? saved.day + daysAway(saved.savedAt, now) : dayAtPreview(previewStartSeconds(seed))
+  return { seed, seconds: previewAtDay(stormCalendar(day, seed, true)) }
+}
+
 function writeWorld(saved) {
   try {
     localStorage.setItem(STORAGE.world, JSON.stringify(saved))
