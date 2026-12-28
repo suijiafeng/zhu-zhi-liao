@@ -1,7 +1,7 @@
 import { homeEnvironment } from './home.js'
 import { stormCalendar } from './stormStory.js'
-import { daysPerYear, growingYear, previewAtDay, previewYear, seasons } from './seasons.js'
-import { dockCats } from './cats.js'
+import { growingYear, previewAtDay, previewYear, seasons } from './seasons.js'
+import { CAT_COAT_NAMES, dockCats } from './cats.js'
 import { nestAt } from './nest.js'
 import { fishingAt, riverFamily } from './fishing.js'
 import { chairVisit } from './rockingChair.js'
@@ -10,6 +10,7 @@ import { peachStorm } from './peachStorm.js'
 import { riverResident } from './riverLife.js'
 import { inheritanceAt } from './inheritance.js'
 import { weatherTypes } from './weather.js'
+import { bridgeTraveler, teahouseSmokeStrength } from '../draw/villageLife.js'
 
 export const TIMELINE_YEARS = 100
 export const TIMELINE_SPAN = TIMELINE_YEARS * previewYear
@@ -66,26 +67,34 @@ export function chronicleCast(scene) {
   const cats = dockCats(s)
   const catIds = cats.map(c => c.id)
   const catGen = Math.floor(year / 16) + 1
-  let catTag = '空码头'
-  let catLine = '此刻码头空着，木板留着旧爪印，静静等下一回踏上栈桥的猫。'
+  const leadCoat = CAT_COAT_NAMES[cats.find(c => c.id === 'ginger')?.coat ?? cats[0]?.coat] ?? '橘猫'
+  const mateCoat = CAT_COAT_NAMES[cats.find(c => c.id === 'silver')?.coat] ?? '灰猫'
+  const snowyDock = s.season === 'winter' && (s.snow > .1 || s.snowCover !== 0)
+  let catTag = snowyDock ? '雪地爪印' : '空码头'
+  let catLine = snowyDock
+    ? '此刻码头空着，但木板积雪上还留着猫走过的梅花脚印与麻雀爪痕，天晴便会慢慢化去。'
+    : '此刻码头空着，老木板留着旧爪痕，静静等下一回踏上栈桥的猫。'
   if (s.shelter >= 1) {
     catTag = '避雨中'
     catLine = '风雨太大，码头的猫一家早已退回屋檐下躲着，等雨势缓了再走回来。'
+  } else if (s.life === 'otter' && cats.length > 0) {
+    catTag = '与水獭对望'
+    catLine = `码头外的河面探出一只抱贝壳的水獭，栈桥上的${leadCoat}停下打盹，转头好奇盯了它好一会儿。`
   } else if (catIds.length === 1 && catIds[0] === 'ginger') {
-    catTag = '1 只 · 独坐'
-    catLine = `第 ${catGen} 代小橘猫独自占着栈桥，无所事事地晒太阳、舔毛、看河面发呆。`
+    catTag = catGen > 1 ? `1 只 · ${leadCoat}` : '1 只 · 独坐'
+    catLine = `第 ${catGen} 代${leadCoat}独自占着栈桥，无所事事地晒太阳、舔毛、看河面发呆。`
   } else if (catIds.length === 2 && catIds.includes('silver') && catIds.includes('ginger')) {
     catTag = '2 只 · 相伴'
-    catLine = '灰猫也上了栈桥，两只猫相向而坐，在风声与水影里静静你侬我侬。'
+    catLine = `${mateCoat}也上了栈桥，与${leadCoat}相向而坐，在风声与水影里静静你侬我侬。`
   } else if (catIds.length === 3) {
-    catTag = '3 只 · 一家'
-    catLine = '一家三口挤在栈桥上，两只大猫守在两侧，中间的白额小猫一天天长圆。'
+    catTag = catGen > 1 ? `第 ${catGen} 代一家` : '3 只 · 一家'
+    catLine = `第 ${catGen} 代一家三口挤在栈桥上，两只大猫守在两侧，中间的小猫一天天长圆。`
   } else if (catIds.length === 2 && catIds.includes('blaze')) {
     catTag = '2 只 · 相守'
-    catLine = '灰猫已经离开，步子变慢的老橘猫仍和早已长大的白额守在同一块木板上。'
+    catLine = `${mateCoat}已经离开，步子变慢的老${leadCoat}仍和早已长大的孩子守在同一块木板上。`
   } else if (catIds.length === 1 && catIds[0] === 'blaze') {
     catTag = '1 只 · 独守'
-    catLine = '两只老猫相继离开，长圆的白额胖猫独自坐在码头上无所事事地打盹，像极了最初那年春天。'
+    catLine = '两只老猫相继离开，长圆的独苗胖猫独自坐在码头上无所事事地打盹，像极了最初那年春天。'
   }
 
   const duckGen = Math.floor(year / 6) + 1
@@ -110,8 +119,8 @@ export function chronicleCast(scene) {
     bankTag = '冬末传竿'
     bankLine = '一甲子将尽，老人往竹竿柄端挪了挪手，另一只系着红绳的小手伸过来一起握稳。'
   } else if (family?.empty) {
-    bankTag = '空石阶'
-    bankLine = '老爷爷不在了，右岸的平石与石阶空着四年，只有河水一遍遍拍过旧岸。'
+    bankTag = '空椅随风'
+    bankLine = '老爷爷不在后的四年里，右岸平石空着；起风时左岸无人的空摇椅会轻轻晃两下，慢慢停稳。'
   } else if (family?.child) {
     bankTag = '老少同游'
     bankLine = fish
@@ -175,10 +184,36 @@ export function chronicleCast(scene) {
   const stones = bridgeHistory(seed, year)
   const freshCount = stones.filter(st => st.fresh > .25).length
   const mossLevel = Math.round(stones.reduce((sum, st) => sum + st.moss, 0) / stones.length * 100)
-  const bridgeTag = freshCount ? `新补 ${freshCount} 石` : `青苔 ${mossLevel}%`
-  const bridgeLine = freshCount
-    ? `石拱桥桥脚有 ${freshCount} 处刚换过浅色新石料，其余旧石仍覆着厚厚青苔，默默看着百年船来船往。`
-    : `无人细看时，石桥桥脚的青苔已爬到 ${mossLevel}%，它不言不语，却见证了桥下所有人的百年。`
+  const passer = bridgeTraveler(s)
+  const smoke = teahouseSmokeStrength(s) > .25
+  const passerDesc = passer?.kind === 'umbrella' ? '有人撑着油纸伞缓缓走过石拱桥，伞影也落进河里。'
+    : passer?.kind === 'lantern' ? '夜色里有人提着一盏暖黄小灯笼过桥，灯影在水面上轻轻摇晃。'
+      : passer?.kind === 'pair' ? '一对大人牵着小孩慢慢走过石桥，成了桥下渡船与河岸的风景。'
+        : passer?.kind === 'porter' ? '挑担的过客踩着石阶缓缓过桥，担子随步子微微起伏。'
+          : passer ? '一位独行的过客慢慢走过石桥，在桥头停了一瞬又走远。' : null
+  const bridgeTag = passer ? '桥上有客' : smoke ? '茶铺炊烟' : freshCount ? `新补 ${freshCount} 石` : `青苔 ${mossLevel}%`
+  const bridgeLine = passerDesc
+    ? passerDesc + (smoke ? '岸边茶铺屋脊正飘起淡淡炊烟。' : '')
+    : smoke
+      ? `岸边茶铺升起一缕随风斜飘的炊烟，石桥桥脚覆着 ${mossLevel}% 的青苔与四季石缝细草。`
+      : freshCount
+        ? `石拱桥桥脚有 ${freshCount} 处刚换过浅色新石料，旧石缝随季节抽芽转枯，默默看着百年船来船往。`
+        : `无人细看时，石桥桥脚的青苔已爬到 ${mossLevel}%，石缝里随季节抽芽挂霜，见证了桥下众生的百年。`
+
+  const guestHere = ['otter', 'magpie', 'kingfisher', 'frog'].includes(s.life)
+  const guestTag = s.life === 'otter' ? '水獭抱贝'
+    : s.life === 'magpie' ? '喜鹊衔果'
+      : s.life === 'kingfisher' ? '翠鸟扎水'
+        : s.life === 'frog' ? '荷叶青蛙' : '偶逢来客'
+  const guestLine = s.life === 'otter'
+    ? '水獭从码头外探出圆脑袋抱起贝壳，朝栈桥望了一眼，又把宝贝抱回水底。'
+    : s.life === 'magpie'
+      ? '喜鹊掠过左岸柳梢兜了半圈，嘴里的红果偶有滑落水面，漾开一圈亮涟漪。'
+      : s.life === 'kingfisher'
+        ? '蓝背橙腹的翠鸟悬停在河心盯紧水面，忽然扎下去带起几颗晶亮水珠。'
+        : s.life === 'frog'
+          ? '荷叶上的小青蛙鼓着腮帮伏在叶心，来年或许会换一片新叶子落脚。'
+          : '水獭、喜鹊、翠鸟与荷叶青蛙各自按自己的节气来去，虽只是过客，也各有自己的晴雨。'
 
   return [
     { id: 'cats', label: '码头猫', present: cats.length > 0, tag: catTag, line: catLine },
@@ -186,11 +221,12 @@ export function chronicleCast(scene) {
     { id: 'bank', label: '右岸一家', present: bankHere, tag: bankTag, line: bankLine },
     { id: 'nest', label: '旧燕巢', present: true, tag: nestTag, line: nestLine },
     { id: 'boat', label: '乌篷船', present: boatHere, tag: `第 ${boatGen} 代`, line: boatLine },
+    { id: 'guests', label: '水獭喜鹊', present: guestHere, tag: guestTag, line: guestLine },
     { id: 'turtle', label: '石龟', present: s.life === 'turtle', tag: `${turtleAge} 岁`, line: turtleLine },
     { id: 'koi', label: '锦鲤', present: s.life === 'koi', tag: `${koiAge} 岁`, line: koiLine },
     { id: 'egret', label: '白鹭', present: egretHere, tag: `${egretAge} 岁`, line: egretLine },
     { id: 'peach', label: '桃树', present: true, tag: peachTag, line: peachLine },
-    { id: 'bridge', label: '石桥', present: true, tag: bridgeTag, line: bridgeLine },
+    { id: 'bridge', label: '石桥茶铺', present: Boolean(passer || smoke), tag: bridgeTag, line: bridgeLine },
   ]
 }
 
