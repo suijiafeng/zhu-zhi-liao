@@ -14,6 +14,7 @@ import ModCodex from './ModCodex.jsx'
 import Landscape from './Landscape.jsx'
 import ToyPortrait from './ToyPortrait.jsx'
 import { currentWorldMoment } from '../game/environment/worldClock.js'
+import { previewYear } from '../game/environment/seasons.js'
 import {
   centuryBounds, centuryOf, chronicleCast, chronicleMilestones, formatTimelineStamp,
   TIMELINE_SPEEDS,
@@ -290,9 +291,9 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
               </div>
             </div>
             <div className="chronicle-track">
-              <button type="button" className="chronicle-era" disabled={century === 0}
-                title="上一百年" aria-label="上一百年"
-                onClick={() => seekChronicle(centuryBounds(century - 1).min)}>‹</button>
+              <button type="button" className="chronicle-era" disabled={currentSec < 10 * previewYear}
+                title="上十年" aria-label="上十年"
+                onClick={() => seekChronicle(Math.max(0, currentSec - 10 * previewYear))}>‹</button>
               <input
                 type="range"
                 className="chronicle-slider"
@@ -304,8 +305,8 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
                 onChange={e => seekChronicle(Number(e.target.value))}
               />
               <button type="button" className="chronicle-era"
-                title="下一百年（岁月无尽）" aria-label="下一百年"
-                onClick={() => seekChronicle(centuryBounds(century + 1).min)}>›</button>
+                title="下十年" aria-label="下十年"
+                onClick={() => seekChronicle(currentSec + 10 * previewYear)}>›</button>
             </div>
             {focused && (
               <p className="chronicle-line">
