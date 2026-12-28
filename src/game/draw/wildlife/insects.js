@@ -33,7 +33,7 @@ export function traceInsect(s, t, state) {
     const phase = progress == null ? (t + 1.6) % 6 : .4 + progress * 5.5
     const down = ease((phase - 1) / 1.8) * (1 - ease((phase - 2.8) / .6))
     // 夏渡让鸭后驶过钓位。蜻蜓离开竿尖，改在船和荷塘之间的近水点一下。
-    const ferry = progress != null && s.quiet && s.duckCrossing
+    const ferry = progress != null && s.dayIndex == null && s.duckCrossing
     const approach = ferry ? ease((progress - .23) / .16) : 0
     const near = Math.min(dock.water * .57, 145)
     const waterline = shore + lerp(dock.water * (.31 + .07 * Math.sin(.83 * t)), near, approach)

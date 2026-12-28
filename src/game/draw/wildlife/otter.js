@@ -73,7 +73,7 @@ function treasure(c, turn, spiral) {
 
 // 先露眼睛，捧起贝壳左右端详，再把宝贝抱回水里。起伏只移动身体，水线留在原处。
 export function otter(c, s, t) {
-  const home = s.titleScreen && s.quiet
+  const home = s.titleScreen && s.dayIndex == null
   // 夏渡让鸭后，等船尾和队尾过去再探头。下潜前接回原进度，渡船离场时不会跳帧。
   const wait = home && s.duckCrossing ? .48 : 0
   const p = wait && s.lifeProgress < .79 ? Math.max(0, s.lifeProgress - wait) * .79 / (.79 - wait) : s.lifeProgress

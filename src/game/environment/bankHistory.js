@@ -52,26 +52,28 @@ export function villageRefreshSummary(seed, year) {
   return { fresh, aged }
 }
 
-// 栈桥十块木板与麻绳错峰风化、分批翻修：老木发灰生苔，每隔十几年换上数块色泽温暖的新木板。
-export function dockHistory(seed, year) {
+// 栈桥十块木板与麻绳按连续年历错峰风化、平滑翻修，跨冬春换年不跳色。
+export function dockHistory(seed, year, worldDay = null) {
   const pattern = seedFor(seed, 0x646f636b)
   const cycle = 18 + pattern % 5
+  const now = worldDay != null ? Math.max(0, (worldDay - (seasons.spring.start - 1)) / daysPerYear) : year
   const planks = Array.from({ length: 10 }, (_, index) => {
     const batch = (index + (pattern >>> 4)) % 4
     const first = 7 + batch * Math.floor(cycle / 4)
-    const repaired = year < first ? null : first + Math.floor((year - first) / cycle) * cycle
-    const age = repaired == null ? year : year - repaired
+    const repaired = now < first ? null : first + Math.floor((now - first) / cycle) * cycle
+    const age = repaired == null ? now : now - repaired
+    const fadeIn = repaired == null ? 0 : ease(age / .35)
     return {
-      fresh: repaired == null ? 0 : 1 - ease(age / 5.5),
+      fresh: repaired == null ? 0 : fadeIn * (1 - ease(age / 5.5)),
       wear: ease(age / (cycle * .82)),
       moss: ease((age - cycle * .45) / (cycle * .5)),
     }
   })
   const ropeCycle = 14 + (pattern >>> 8) % 4
-  const ropeAge = (year + (pattern >>> 12) % ropeCycle) % ropeCycle
+  const ropeAge = (now + (pattern >>> 12) % ropeCycle) % ropeCycle
   return {
     planks,
-    ropeFresh: 1 - ease(ropeAge / 4),
+    ropeFresh: ease(ropeAge / .35) * (1 - ease(ropeAge / 4)),
     ropeWear: ease(ropeAge / (ropeCycle * .85)),
   }
 }
@@ -97,7 +99,8 @@ export function peachHistory(seed, year, worldDay = year * daysPerYear + seasons
     senile,
     stump,
     prop,
-    trunk: (14 + 26 * age) * (.34 + .66 * growth),
+    // 幼苗缩放统一由 drawPeachTree 的 c.scale 承担，避免树干被双重缩细。
+    trunk: 19 + 21 * age,
     bark: age,
     stormDay: storm != null && growingYear(storm) === year ? storm : null,
     scar: growth > .7 ? 1 - ease(since / 16) : 0,

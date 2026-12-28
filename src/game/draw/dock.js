@@ -209,7 +209,7 @@ export function dockLayout(w, h, shore) {
 export function drawDock(ctx, scene, t, wind, alert) {
   const { darkness } = scene
   const history = scene.titleScreen && scene.worldSeed != null && scene.yearIndex != null
-    ? dockHistory(scene.worldSeed, scene.yearIndex) : null
+    ? dockHistory(scene.worldSeed, scene.yearIndex, scene.worldDay) : null
   const light = {
     drop: (scene.baskingSite?.waterShift ?? 0) / scene.dock.deckScale,
     darkness, winter: scene.snowCover ?? winterCover(scene),
