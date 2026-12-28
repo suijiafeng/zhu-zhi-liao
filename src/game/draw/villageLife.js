@@ -1,6 +1,7 @@
 import { seedFor } from '../environment/random.js'
 import { ease } from '../environment/time.js'
 import { mixColor } from './color.js'
+import { winterCover } from './foliage.js'
 import { fill, line, oval, stroke } from './ink.js'
 import { villageScale } from './village.js'
 
@@ -235,49 +236,63 @@ function drawHouseProps(c, scene, t, wind) {
       c.restore()
     }
 
-    // 3. 窗灯昼夜作息：黄昏提前点亮先归人家的暖灯，深夜逐户熄灭（茶铺与桥头留守灯）。
-    if (pulse) {
+    // 3. 窗灯昼夜作息：仅落在真实窗格（避开凉亭与月洞门），黄昏提前点亮先归人家，深夜逐户熄灭。
+    if (pulse && eave.windows?.length) {
       const lamp = pulse.houseLamp(i, eave.tea || i === 0)
       if (dark < .55 && lamp > .12) {
         c.save()
         c.translate(eave.x, eave.y)
-        c.scale(unit, unit)
-        c.globalAlpha *= lamp * (1 - dark) * .72
+        c.scale((eave.side ?? 1) * unit, unit)
+        c.globalAlpha *= lamp * (1 - dark) * .68
         c.fillStyle = '#ffce6b'
-        c.fillRect(-34, 18, 22, 18)
+        for (let wIdx = 0; wIdx < eave.windows.length; wIdx++) {
+          if (eave.windows.length > 1 && (wIdx + i) % 2 !== 0) continue
+          const [wx, wy, ww, wh] = eave.windows[wIdx]
+          c.fillRect(wx, wy, ww, wh)
+        }
         c.restore()
       } else if (dark >= .5 && pulse.lateSleep > .15 && lamp < .85) {
         c.save()
         c.translate(eave.x, eave.y)
-        c.scale(unit, unit)
-        c.globalAlpha *= (1 - lamp) * dark * .68
+        c.scale((eave.side ?? 1) * unit, unit)
+        c.globalAlpha *= (1 - lamp) * dark * .78
         c.fillStyle = '#122036'
-        c.fillRect(-40, 14, 78, 34)
+        for (const [wx, wy, ww, wh] of eave.windows) {
+          c.fillRect(wx, wy, ww, wh)
+        }
         c.restore()
       }
     }
   }
 }
 
-// 整条河道的连续水位湿线（春涨夏汛淹高石岸，冬枯晴燥露出浅色干石边）与闪电照亮岸墙反光。
+// 整条河道的连续水位湿线（春涨夏汛淹高石岸，冬枯晴燥露出浅色干石边，避开石桥桥洞开口）与闪电照亮岸墙反光。
 function drawShoreWaterline(c, scene) {
   const { w, shore, darkness = 0, natural } = scene
   if (!natural) return
   const scale = villageScale(scene)
+  const width = w / scale
+  const size = Math.min(1.28, width / 1360)
+  const archCenter = w * .6
+  const archHalf = 39 * size * scale
+  const leftEnd = Math.max(0, archCenter - archHalf)
+  const rightStart = Math.min(w, archCenter + archHalf)
   const level = natural.waterLevel ?? 0
   c.save()
   if (level > .04) {
-    // 涨水时深色湿线沿两岸石墙与桥脚向上洇湿。
+    // 涨水时深色湿线沿两岸石墙与桥脚向上洇湿，不穿过桥洞净空。
     const wetH = (2 + 6.5 * level) * scale
     c.globalAlpha = Math.min(.52, level * .55)
     c.fillStyle = mixColor('#1e3a3e', '#081829', darkness)
-    c.fillRect(0, shore - wetH, w, wetH + 1)
+    if (leftEnd > 0) c.fillRect(0, shore - wetH, leftEnd, wetH + 1)
+    if (rightStart < w) c.fillRect(rightStart, shore - wetH, w - rightStart, wetH + 1)
   } else if (level < -.08) {
-    // 枯水退潮时石墙底部露出一道浅灰干石边线。
+    // 枯水退潮时石墙底部露出一道浅灰干石边线，同样避开桥洞。
     const dryH = (1.5 + 3.5 * -level) * scale
     c.globalAlpha = Math.min(.42, -level * .48)
     c.fillStyle = mixColor('#dfd5bc', '#5c6e80', darkness)
-    c.fillRect(0, shore - dryH, w, dryH)
+    if (leftEnd > 0) c.fillRect(0, shore - dryH, leftEnd, dryH)
+    if (rightStart < w) c.fillRect(rightStart, shore - dryH, w - rightStart, dryH)
   }
   // 强闪电一刹那照亮对岸白墙与石桥。
   if (natural.lightning?.glare > .02) {
@@ -293,33 +308,43 @@ function drawShoreWaterline(c, scene) {
   c.restore()
 }
 
-// 雨中与雨后湿瓦透出柔和微光；冬雪放晴后向阳一侧屋坡先融出青瓦色，不再整块同步淡出。
+// 雨中与雨后湿瓦沿每户真实屋脊透出微光；冬雪放晴后向阳屋坡先融出青瓦色（兼容快览未显式传 snowCover 的雪冬）。
 function drawRoofSheen(c, scene) {
   if (!scene.eaves?.length) return
   const dark = scene.darkness ?? 0
   const wet = Math.max(scene.rain ?? 0, scene.afterRain ? .65 : 0, scene.waterside === 'eaveDrips' ? .55 : 0)
+  const cover = scene.snowCover ?? winterCover(scene)
   const thaw = scene.season === 'winter' && (scene.snow ?? 0) < .05 &&
-    (scene.sun?.visibility ?? 0) > .25 && (scene.snowCover ?? 0) > .15
-    ? scene.sun.visibility * .55 : 0
+    (scene.sun?.visibility ?? 0) > .25 && cover > .15
+    ? scene.sun.visibility * Math.min(1, cover * 1.4) * .58 : 0
   if (wet <= .05 && thaw <= .05) return
   const sunSide = (scene.sun?.x ?? scene.w * .5) < scene.w * .5 ? -1 : 1
   for (const eave of scene.eaves) {
     const unit = eave.size ?? 1
+    const ridge = eave.ridge ?? 32
+    const h = eave.roofHeight ?? 24
+    const roofY = eave.roofY ?? 0
     c.save()
     c.translate(eave.x, eave.y)
     c.scale(unit, unit)
+    c.translate(0, roofY)
     if (wet > .05) {
       c.globalAlpha = wet * (dark > .5 ? .2 : .3)
-      line(c, mixColor('#e8f6ff', '#9ec5ea', dark), 2.2, -48, -9, -18, -22, 18, -22, 48, -9)
+      c.beginPath()
+      c.moveTo(-52, -9)
+      c.quadraticCurveTo(-43, -6, -ridge, -h + 2)
+      c.lineTo(ridge, -h + 2)
+      c.quadraticCurveTo(43, -6, 52, -9)
+      stroke(c, mixColor('#e8f6ff', '#9ec5ea', dark), 2.2)
     }
     if (thaw > .05) {
       c.globalAlpha = thaw * .68
       const slate = mixColor('#4a6675', '#1d3247', dark)
       c.beginPath()
-      c.moveTo(0, -24)
-      c.lineTo(sunSide * 46, -10)
-      c.lineTo(sunSide * 30, -4)
-      c.lineTo(0, -14)
+      c.moveTo(0, -h + 1)
+      c.lineTo(sunSide * ridge, -h + 1)
+      c.quadraticCurveTo(sunSide * 45, -7, sunSide * 54, -10)
+      c.quadraticCurveTo(sunSide * 34, -3, 0, -5)
       c.closePath()
       fill(c, slate)
     }
