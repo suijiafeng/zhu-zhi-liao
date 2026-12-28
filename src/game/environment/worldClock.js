@@ -23,6 +23,10 @@ function readWorld() {
   return unsaved
 }
 
+export function currentWorldSeed(now = Date.now()) {
+  return readWorld()?.seed ?? (now >>> 0)
+}
+
 function writeWorld(saved) {
   try {
     localStorage.setItem(STORAGE.world, JSON.stringify(saved))
