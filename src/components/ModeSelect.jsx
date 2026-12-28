@@ -4,7 +4,7 @@ import { STAMPS } from '../game/stamps.js'
 import { MODS } from '../game/scenarios.js'
 import { readSeenMods } from '../game/seenScenarios.js'
 import { ROUND_TIME } from '../game/constants.js'
-import { Icon, LineIcon } from './Icon.jsx'
+import { Icon } from './Icon.jsx'
 import TagMenu, { Dialog, MenuButton } from './TagMenu.jsx'
 import { useFullscreenMenu } from './useFullscreenMenu.js'
 import { Panel } from './Silk.jsx'
@@ -26,7 +26,7 @@ import './collection.css'
 function ClassicStart({ play }) {
   return (
     <button type="button" className="home-start" title={`经典模式，${ROUND_TIME} 秒`} onClick={() => play('classic')}>
-      <LineIcon name="classic"/>开始
+      <span className="home-start-seal" aria-hidden="true"/>开始
     </button>
   )
 }
