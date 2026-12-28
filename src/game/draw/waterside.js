@@ -26,6 +26,14 @@ import { drawCanopy, drawFallingLeaves } from './canopy.js'
 import { drawShoreAir, drawWaterAir } from './atmosphere.js'
 import { createWildlife } from './wildlife.js'
 import { projectReactions } from './reactions.js'
+import {
+  drawColorGradeAndVignette,
+  drawFoliageAndMotes,
+  drawPaperGrain,
+  drawRiverPolish,
+  drawSkyAtmospherePolish,
+  drawVillageGlowDynamic,
+} from './visualPolish.js'
 
 function drawBoatAndMist(ctx, scene, t, boat) {
   drawBoat(ctx, scene, t, boat)
@@ -83,9 +91,11 @@ export function createWaterside(ctx, view) {
     const alert = game?.flight ? 1 : Math.min(1, (game?.speed ?? 0) / .35)
     scene.nest = !game && scene.worldDay != null ? nestAt(scene) : null
     sky(t, mod)
+    drawSkyAtmospherePolish(ctx, scene, t)
     if (!scene.quiet || scene.nest?.fledged) wildlife.sky(ctx, t)
-    village()
+    village(t)
     drawVillageLife(ctx, scene, t, wind)
+    drawVillageGlowDynamic(ctx, scene, t)
     drawShoreAir(ctx, scene, t)
     scene.chairVisit = chairVisit(scene)
     drawWillows(ctx, scene, t, wind)
@@ -113,6 +123,7 @@ export function createWaterside(ctx, view) {
       ctx.restore()
     }
     drawRiver(ctx, scene, t, wind, air.current ??= {})
+    drawRiverPolish(ctx, scene, t)
     drawFishingLine(ctx, scene, t, wind)
     // 首页保留栈桥和猫一家，收起两边的竹枝给题字留白。
     const near = !scene.quiet || scene.titleScreen
@@ -129,7 +140,10 @@ export function createWaterside(ctx, view) {
       drawPond(ctx, scene, t, wind)
       wildlife.near(ctx, t, wind)
     }
+    drawFoliageAndMotes(ctx, scene, t)
     if (!scene.quiet) drawCanopy(ctx, scene, t, wind)
     drawWeather(ctx, scene, t, wind)
+    drawPaperGrain(ctx, scene)
+    drawColorGradeAndVignette(ctx, scene)
   }
 }
