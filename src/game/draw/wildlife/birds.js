@@ -6,6 +6,7 @@ import { drawLotusLesson } from './lotusLesson.js'
 import { featherPickup } from './stormDucks.js'
 import { drawShallowWater, minnow, shallowStalk } from './shallowEgret.js'
 import { oval, lerp, eye, line, fill, stroke, splash } from '../ink.js'
+import { winterCover } from '../foliage.js'
 import { airFade, depthScale, waterDepth } from '../perspective.js'
 import { villageScale } from '../village.js'
 import { leftEave, swallowHome } from '../swallowNest.js'
@@ -184,23 +185,32 @@ export function sparrow(c, s, t, state, wind) {
   const y = lerp(a[1], b[1], p) - hop * (a[2] && b[2] ? 74 : 125)
   const air = Math.max(hop, escape)
   const depth = lerp(lerp(a[2], b[2], p), .15, escape)
+  const cover = s.snowCover ?? winterCover(s)
+  const snowy = s.season === 'winter'
+    ? Math.max(ease(((s.snow ?? 0) - .02) / .08), ease((cover - .15) / .15)) : 0
+  // 冬雪天（含快览晴雪日）第二只麻雀独立停驻在近木桩一侧低头啄食，随 lifeAlpha 与积雪平滑显隐，不再随主麻雀瞬移。
+  if (snowy > .02) {
+    const mateDepth = lerp(post[2], .15, escape)
+    const mk = .76 * depthScale(s, mateDepth)
+    const mx = post[0] + 11 * mk
+    const my = post[1] + mk
+    const matePeck = (1 - ease(escape / .08)) * .58 * Math.max(0, Math.sin(t * 2.7)) ** 4
+    c.save()
+    c.globalAlpha *= airFade(s, mateDepth) * snowy
+    c.translate(lerp(mx, -.05 * w, escape), lerp(my, -90, escape))
+    c.scale((escape > 0 && state.alarm < 2.4 ? .9 : -.9) * mk, .9 * mk)
+    sparrowBody(c, t + 1.3, escape, wind(mx), 0, matePeck, 0)
+    c.restore()
+  }
+  const settled = 1 - ease(air / .08)
+  const mainPeck = snowy * settled * .42 * Math.max(0, Math.cos(t * 2.2)) ** 4
+  // 渡船经过河心或水面有动静时，落在木桩上的麻雀轻轻歪头张望。
+  const glance = settled * (s.boat || s.prey ? .28 * Math.sin(t * 2.2) : 0)
   c.globalAlpha *= airFade(s, depth)
   c.translate(lerp(x, -.05 * w, escape), lerp(y, -90, escape))
   const k = .76 * depthScale(s, depth)
   c.scale(escape > 0 ? (state.alarm < 2.4 ? k : -k) : b[0] > a[0] ? -k : k, k)
-  // 冬雪天停在木桩上时，偶有第二只麻雀靠在一起低头啄食。
-  const snowyPerch = air < .04 && s.season === 'winter' && ((s.snow ?? 0) > .05 || (s.snowCover ?? 0) > .2)
-  if (snowyPerch) {
-    c.save()
-    c.translate(16, 1)
-    c.scale(-.9, .9)
-    const peck = .58 * Math.max(0, Math.sin(t * 2.7)) ** 4
-    sparrowBody(c, t + 1.3, 0, wind(x), 0, peck, 0)
-    c.restore()
-  }
-  // 渡船经过河心或水面有动静时，落在木桩上的麻雀轻轻歪头张望。
-  const glance = air < .05 && (s.boat || s.prey) ? .28 * Math.sin(t * 2.2) : 0
-  sparrowBody(c, t, air, wind(x), 0, snowyPerch ? .42 * Math.max(0, Math.cos(t * 2.2)) ** 4 : 0, glance)
+  sparrowBody(c, t, air, wind(x), 0, mainPeck, glance)
 }
 
 // 以脚趾为原点，石面和龟背上的麻雀也用同一身羽毛。

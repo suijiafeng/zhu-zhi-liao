@@ -205,7 +205,7 @@ function floatingPad(ctx, x, y, radius, tilt, colors, { delay, emerge, curl, sin
 }
 
 // 夏日晴暖静水时，一两只小水黾轻蹬划过荷叶间隙，留下细微同心涟漪。
-function drawWaterStriders(c, t, darkness) {
+function drawWaterStriders(c, t, darkness, alpha = 1) {
   const ink = mixColor('#1c3335', '#0b1c26', darkness)
   const ring = mixColor('#e8fff8', '#a6d8e8', darkness)
   const pos = (u, i) => [
@@ -213,6 +213,7 @@ function drawWaterStriders(c, t, darkness) {
     (i ? -30 : -44) + Math.sin(u * 1.7 + i * 1.4) * 12,
   ]
   c.save()
+  c.globalAlpha *= alpha
   for (let i = 0; i < 2; i++) {
     const period = 3.2 + i * .9
     const raw = t / period + i * .43
@@ -264,7 +265,7 @@ function drawWaterStriders(c, t, darkness) {
   c.restore()
 }
 
-function pond(ctx, scene, t, wind, scale, plants) {
+function pond(ctx, scene, season, t, wind, scale, plants) {
   const { w, darkness, waterside, detailAlpha = 1 } = scene
   const { dry } = plants
   const cover = scene.snowCover ?? winterCover(scene)
@@ -300,9 +301,14 @@ function pond(ctx, scene, t, wind, scale, plants) {
       24 + 39 * beads, Math.sin(t + 3) * .06, colors, t, beads)
   }
   lotus(ctx, -289, -52, .68 * (1 + .07 * hydro), t, wind(w - 289 * scale), colors, plants.farLotus, scene.perch)
-  if (scene.titleScreen && scene.season === 'summer' && scene.weather === 'clear' && !(scene.rain > 0) && !(scene.shelter > 0) && darkness < .45) {
-    drawWaterStriders(ctx, t, darkness)
-  }
+  const striderAlpha = scene.titleScreen && season === 'summer'
+    ? ease((.48 - darkness) / .24) *
+      ease((.42 - (scene.cloudCover ?? 0)) / .28) *
+      ease((.55 - (scene.windStrength ?? 0)) / .32) *
+      ease((.08 - (scene.rain ?? 0)) / .08) *
+      ease((.15 - (scene.shelter ?? 0)) / .15)
+    : 0
+  if (striderAlpha > .01) drawWaterStriders(ctx, t, darkness, striderAlpha)
   lotus(ctx, -106, -60, 1.15 * (1 + .07 * hydro), t, air, colors, plants.nearLotus)
   for (let i = 0; i < 8; i++) {
     const x = -i * 44 + air * 6
@@ -323,7 +329,7 @@ export function drawPond(ctx, scene, t, wind) {
   ctx.translate(scene.w, scene.h)
   ctx.scale(scale, scale)
   drawSeasonLayers(ctx, scene, (season, progress) => {
-    pond(ctx, scene, t, wind, scale, pondGrowth(scene, season, progress))
+    pond(ctx, scene, season, t, wind, scale, pondGrowth(scene, season, progress))
   })
   ctx.restore()
 }
