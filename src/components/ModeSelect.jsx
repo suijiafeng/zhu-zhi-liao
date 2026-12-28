@@ -13,6 +13,7 @@ import StampWall from './StampWall.jsx'
 import ModCodex from './ModCodex.jsx'
 import Landscape from './Landscape.jsx'
 import ToyPortrait from './ToyPortrait.jsx'
+import { STORY_HIGHLIGHTS } from '../game/environment/highlights.js'
 import title from '../assets/title.webp'
 import './paperHome.css'
 import './collection.css'
@@ -69,7 +70,9 @@ function HomeDetails({ panel, setPanel, play, stamps, seen, practiced }) {
 export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onToggleSound, portrait }) {
   const [panel, setPanel] = useState(null)
   const [scenic, setScenic] = useState(false)
-  const [scenicDaily, setScenicDaily] = useState(false)
+  const [scenicMode, setScenicMode] = useState('preview')
+  const [chapter, setChapter] = useState(0)
+  const [chapterList, setChapterList] = useState(false)
   const [seen] = useState(readSeenMods)
   const menuButton = useRef(null)
   const wasOpen = useRef(false)
@@ -77,11 +80,14 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
     if (!scenic) return
     // WebKit 触屏点击后焦点可能仍在 body，按键不会经过首页按钮。
     const exit = e => {
-      if (e.key === 'Escape') setScenic(false)
+      if (e.key === 'Escape') {
+        if (chapterList) setChapterList(false)
+        else setScenic(false)
+      }
     }
     document.addEventListener('keydown', exit)
     return () => document.removeEventListener('keydown', exit)
-  }, [scenic])
+  }, [scenic, chapterList])
   useLayoutEffect(() => {
     // 从挂签切换到图鉴或说明时，原来的触发按钮已被卸载。
     if (!panel && wasOpen.current) menuButton.current.focus({ preventScroll: true })
@@ -91,9 +97,18 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
     if (mode === 'leisure' || mode === 'practice') unlockAudio()
     onSelect(mode)
   }
+  const activeHighlight = scenic && scenicMode === 'story' ? chapter : null
+  const currentStory = STORY_HIGHLIGHTS[chapter]
+  const stepChapter = delta => setChapter(i => (i + delta + STORY_HIGHLIGHTS.length) % STORY_HIGHLIGHTS.length)
   return (
     <main className="home" data-scenic={scenic}>
-      <Landscape quiet={!scenic} preview={!scenic || !scenicDaily} portrait={portrait}/>
+      <Landscape
+        quiet={!scenic}
+        preview={!scenic || scenicMode === 'preview'}
+        highlightIndex={activeHighlight}
+        onHighlightEnd={setChapter}
+        portrait={portrait}
+      />
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
         <defs>
           <filter id="silk" colorInterpolationFilters="sRGB">
@@ -102,13 +117,41 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
         </defs>
       </svg>
       <button type="button" className="panorama" aria-label={scenic ? '返回首页菜单' : '只看风景'}
-        onClick={() => setScenic(!scenic)} />
-      <div className="scenic-pace" role="group" aria-label="观景节奏" inert={scenic ? undefined : ''}>
-        <button type="button" aria-pressed={!scenicDaily} title="四季快览：五分钟一年"
-          onClick={() => setScenicDaily(false)}>快览</button>
-        <button type="button" aria-pressed={scenicDaily} title="逐日观景：二十四秒一天"
-          onClick={() => setScenicDaily(true)}>逐日</button>
+        onClick={() => { setChapterList(false); setScenic(!scenic) }} />
+      <div className="scenic-pace" role="group" aria-label="观景方式" inert={scenic ? undefined : ''}>
+        <button type="button" aria-pressed={scenicMode === 'preview'} title="四季快览：五分钟一年"
+          onClick={() => { setScenicMode('preview'); setChapterList(false) }}>快览</button>
+        <button type="button" aria-pressed={scenicMode === 'daily'} title="逐日观景：二十四秒一天"
+          onClick={() => { setScenicMode('daily'); setChapterList(false) }}>逐日</button>
+        <button type="button" aria-pressed={scenicMode === 'story'} title="往事连播：串播跨年重头剧情"
+          onClick={() => setScenicMode('story')}>往事</button>
       </div>
+      {scenic && scenicMode === 'story' && (
+        <aside className="story-bar" aria-label="水乡往事章节">
+          {chapterList && (
+            <ol className="story-list">
+              {STORY_HIGHLIGHTS.map((item, i) => (
+                <li key={item.id}>
+                  <button type="button" aria-current={i === chapter ? 'true' : undefined}
+                    onClick={() => { setChapter(i); setChapterList(false) }}>
+                    <span>{item.title}</span>
+                    <small>{item.year}</small>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="story-controls">
+            <button type="button" className="story-nav" aria-label="上一幕" onClick={() => stepChapter(-1)}>‹</button>
+            <button type="button" className="story-caption" aria-expanded={chapterList}
+              onClick={() => setChapterList(open => !open)}>
+              <strong>{currentStory.title}<em>{chapter + 1}/{STORY_HIGHLIGHTS.length} · {currentStory.year}</em></strong>
+              <span>{currentStory.note}</span>
+            </button>
+            <button type="button" className="story-nav" aria-label="下一幕" onClick={() => stepChapter(1)}>›</button>
+          </div>
+        </aside>
+      )}
       <div className="home-layout" inert={scenic ? '' : undefined}>
         <h1 className="brand"><img draggable="false" src={title} alt="竹知了"/><span className="seal"><Icon name="cicada"/></span></h1>
         <ToyPortrait soundOn={soundOn} portrait={portrait}/>
