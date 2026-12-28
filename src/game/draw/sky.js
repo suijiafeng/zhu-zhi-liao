@@ -24,8 +24,8 @@ function smooth(value) {
   return u * u * (3 - 2 * u)
 }
 
-// 日月从东岸升起，隔十二小时从对岸落下。河面使用同一组坐标和可见度。
-export function celestialPosition({ w, shore, hour: clock, solarHour: hour = clock, cloudCover, moonPhase, lunarPhase = moonPhase, moonOrbit, titleScreen }) {
+// 日月从东岸升起，隔十二小时从对岸落下。太阳轨高随四季赤纬呈现夏高冬低。
+export function celestialPosition({ w, shore, hour: clock, solarHour: hour = clock, cloudCover, moonPhase, lunarPhase = moonPhase, moonOrbit, titleScreen, natural }) {
   const night = hour < 6 || hour >= 18
   // 薄月靠近日出或日落的一侧。越过地平线后淡出，不折回天顶。
   const phase = moonOrbit ?? moonPhases[moonPhase] ?? moonPhases.full
@@ -35,8 +35,10 @@ export function celestialPosition({ w, shore, hour: clock, solarHour: hour = clo
   // 日落后的娥眉月和日出前的残月都朝着地平线一侧。
   const tilt = .25 + .48 * (1 - phase.light) + .14 * (1 - altitude)
   const spread = titleScreen ? homeSpan : night ? .36 : sunSpan
-  // 让中天的日月从题字上方掠过，东西两侧的水面倒影仍与日月对齐。
-  const height = titleScreen ? .84 * altitude * (1 + .4 * (1 - altitude ** 2)) : .79 * altitude
+  // 让中天的日月从题字上方掠过，太阳按四季赤纬夏高冬低，东西水面倒影仍对齐。
+  const decl = night ? 0 : (natural?.sunDeclination ?? 0)
+  const baseHeight = titleScreen ? .84 * altitude * (1 + .4 * (1 - altitude ** 2)) : .79 * altitude
+  const height = Math.min(.92, baseHeight * (1 + .14 * decl))
   return {
     x: w * (.5 - spread * Math.cos(arc)),
     y: shore * (.94 - height),
@@ -155,8 +157,8 @@ function cloudBank(seed, offset) {
         radius: radius * rand(.12, .47), phase: rand(0, 6) })
     }
   }
-  let nextUpdate = 0, shadow = 0, bright = 0
-  function billow(t) {
+  let nextUpdate = 0, shadow = 0, bright = 0, lastDir = 3
+  function billow(t, lightDir = 3) {
     z.fill(0)
     for (const { cx, cy, radius, phase } of cells) {
       const p = phase + t * .32
@@ -174,6 +176,8 @@ function cloudBank(seed, offset) {
     const rgba = pixels.data
     rgba.fill(0)
     const mix = .5 + .5 * Math.sin(t * .24)
+    const dx = Math.round(clamp(lightDir, -3, 3))
+    const shadeDX = dx * 4
     for (let y = 4; y < height - 4; y++) {
       for (let x = 5; x < width - 5; x++) {
         const j = (y << 8) + (x & 255)
@@ -181,9 +185,9 @@ function cloudBank(seed, offset) {
         const i = (y + Math.round(n * .64)) * width + x + Math.round(noise[j + 545] * .75)
         if (!z[i]) continue
         const depth = Math.sqrt(z[i])
-        // 侧上方来光。沿光线取两点，云团互相遮挡处偏蓝，薄边透暖光。
-        const rim = Math.sqrt(z[i + 3 - width * 3] || 0)
-        const shade = Math.sqrt(z[i + 12 - width * 18] || 0)
+        // 受光方向随日月从东到西转动：晨光左亮、正午顶亮、暮色右亮。
+        const rim = Math.sqrt(z[i + dx - width * 3] || 0)
+        const shade = Math.sqrt(z[i + shadeDX - width * 18] || 0)
         const k = y * width + x
         light[k] = 255 * (.48 + (depth - rim) * .092 - Math.max(0, shade - depth) * .016
           + .024 * n + (86 - y) * .002 + noise[j + 891] * .009)
@@ -205,12 +209,14 @@ function cloudBank(seed, offset) {
     }
     paint.putImageData(pixels, 0, 0)
   }
-  return (t, palette) => {
+  return (t, palette, lightDir = 3) => {
     const dark = parseInt(palette[4].slice(1), 16)
     const lit = parseInt(palette[5].slice(1), 16)
-    const update = t >= nextUpdate || t < nextUpdate - .125
+    const dir = Math.round(clamp(lightDir, -3, 3))
+    const update = t >= nextUpdate || t < nextUpdate - .125 || dir !== lastDir
     if (update) {
-      billow(t)
+      lastDir = dir
+      billow(t, dir)
       // 两岸错开半拍计算光照，避免在同一帧同时更新两片云。
       nextUpdate = (Math.floor(t * 8 + offset) + 1 - offset) / 8
     }
@@ -268,25 +274,34 @@ export function createSky(ctx, scene) {
     }
     orb(ctx, scene, radius * size, twilight)
     const drift = windTravel * 3
-    const left = leftBank(t, stormColors(palette, scene))
-    const right = rightBank(t, palette)
+    const lightDir = ((position.x / w) - .5) * 7.5
+    const left = leftBank(t, stormColors(palette, scene), lightDir)
+    const right = rightBank(t, palette, -lightDir)
+    const form = scene.natural?.cloudForm ?? { flatness: 1, cirrus: .28, tower: 1 }
     const opacity = .89 - darkness * .38 + .1 * cloudCover
-    // 细长的高云先经过，低云分批从上风口形成，越过两岸后逐渐消散。
+    // 细长的高云（春絮/秋卷）顺风经过，低云随季节与天气改变耸立度。
     ctx.save()
-    ctx.scale(1, .22)
+    ctx.scale(1, .22 * (.82 + .22 * form.flatness))
     for (let i = 0; i < 4; i++) {
       const u = ((i * .31 + .25) * w + drift * 14) / (w + 420)
       const x = (u - Math.floor(u)) * (w + 420) - 210
       const y = shore * (.2 + (i * .43) % .51)
-      cloud(ctx, i % 2 ? left : right, x, y / .22, 330 + i * 32, 1, opacity * .28)
+      cloud(ctx, i % 2 ? left : right, x, y / (.22 * (.82 + .22 * form.flatness)), 330 + i * 32, 1, opacity * form.cirrus)
     }
     ctx.restore()
     if (cloudCover > .1) {
-      // 阴天时，云帘从更高的一层铺过来，留出几处薄云透光。
-      for (let i = 0; i < 3; i++) {
-        const x = w * (.14 + i * .36) + Math.sin(drift * .036 + i) * 76
-        cloud(ctx, i % 2 ? right : left, x, shore * (.25 + .13 * Math.sin(i + drift * .06)),
-          Math.max(bank, .63 * w), i % 2 ? -1 : 1, (cloudCover - .1) * .64)
+      // 阴天云帘沿真实风程持续漂移聚散，不再原地左右摇摆。
+      const span = w + bank * 1.15
+      for (let i = 0; i < 4; i++) {
+        const u = ((i / 4) + drift * .014) % 1
+        const wrapped = u < 0 ? u + 1 : u
+        const x = wrapped * span - bank * .57
+        const fade = Math.sin(wrapped * Math.PI) ** .6
+        ctx.save()
+        ctx.translate(x, shore * (.23 + .09 * (i % 2)))
+        ctx.scale(1, .76 + .24 * form.flatness)
+        cloud(ctx, i % 2 ? right : left, 0, 0, Math.max(bank, .63 * w), i % 2 ? -1 : 1, (cloudCover - .1) * .62 * fade)
+        ctx.restore()
       }
     }
     // 晴天让低空日月所在的云层透光。天体经过中线时，两岸的云量自然衔接。
@@ -298,7 +313,7 @@ export function createSky(ctx, scene) {
       const bankAlpha = opacity * (1 - .76 * through * smooth((.5 - position.x / w) * side * 5))
       ctx.save()
       ctx.translate(x + w * .24 * side, shore * .766)
-      ctx.scale(1, .61)
+      ctx.scale(1, .61 * form.flatness)
       cloud(ctx, layer, 64 * Math.sin(phase * 2), 10 * Math.sin(phase * 4), bank * .81, side, bankAlpha * (scene.quiet ? .12 : .74))
       ctx.restore()
       for (let i = 0; i < 2; i++) {
@@ -306,8 +321,11 @@ export function createSky(ctx, scene) {
         const age = u - Math.floor(u)
         const altitude = (side === 1 ? .53 : .58) - .1 * (age - .5) + i * .052
         const strength = Math.min(1, age * 3.6, (1 - age) * 3.6)
-        cloud(ctx, layer, x + w * .13 * side + (age - .5) * bank * .54,
-          shore * altitude, bank * (1 - i * .12), side, bankAlpha * strength * (scene.quiet ? .78 : 1))
+        ctx.save()
+        ctx.translate(x + w * .13 * side + (age - .5) * bank * .54, shore * altitude)
+        ctx.scale(1, form.tower)
+        cloud(ctx, layer, 0, 0, bank * (1 - i * .12), side, bankAlpha * strength * (scene.quiet ? .78 : 1))
+        ctx.restore()
       }
     }
     drawSkyAir(ctx, scene, t)

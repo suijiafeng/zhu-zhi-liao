@@ -3,6 +3,7 @@ import { mixColor } from './color.js'
 import { homeEnvironment } from '../environment/home.js'
 import { windField } from '../environment/wind.js'
 import { prepareStormStory } from '../environment/stormStory.js'
+import { naturalState } from '../environment/worldState.js'
 import { chairVisit } from '../environment/rockingChair.js'
 import { nestAt } from '../environment/nest.js'
 import { createSky, celestialPosition } from './sky.js'
@@ -65,6 +66,7 @@ export function createWaterside(ctx, view) {
     scene.titleScreen = !game
     scene.weatherTick = game?.tick ?? environment.weatherTick ?? t * 60
     prepareStormStory(scene)
+    scene.natural = naturalState(scene)
     view?.light?.(scene.darkness)
     if (!game && scene.quiet && scene.skyEvent === 'rainbow') scene.detailAlpha *= .25
     scene.sun = celestialPosition(scene)
@@ -128,6 +130,6 @@ export function createWaterside(ctx, view) {
       wildlife.near(ctx, t, wind)
     }
     if (!scene.quiet) drawCanopy(ctx, scene, t, wind)
-    drawWeather(ctx, scene, t)
+    drawWeather(ctx, scene, t, wind)
   }
 }
