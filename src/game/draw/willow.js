@@ -11,11 +11,11 @@ import { drawRockingChair } from './rockingChair.js'
 
 // 枝条的根部扎在主枝上，越往末端越容易受风，细叶更晚转向。
 function willow(ctx, style, t, breeze) {
-  const { bark, foliage, leaves, cover, snow, fluff, rime, growth, shed } = style
+  const { bark, foliage, leaves, cover, snow, fluff, rime, growth, shed, bulk = 1 } = style
   ctx.beginPath()
-  ctx.moveTo(-13, -14)
-  ctx.bezierCurveTo(-25, -96, 27, -95, -6, -223)
-  ctx.bezierCurveTo(41, -99, -1, -96, 8, -14)
+  ctx.moveTo(-13 * bulk, -14)
+  ctx.bezierCurveTo(-25 * bulk, -96, 27 * bulk, -95, -6 * bulk, -223)
+  ctx.bezierCurveTo(41 * bulk, -99, -1 * bulk, -96, 8 * bulk, -14)
   ctx.fillStyle = bark
   ctx.fill()
   const crown = growth * (1 - shed)
@@ -134,15 +134,24 @@ export function drawWillows(ctx, scene, t, wind) {
     foliage, leaves: growth < 1 ? mixPalette(foliage.slice(1), foliage, growth) : foliage,
   }
   const unit = villageScale(scene)
-  for (const [x, size] of [[w * .12, 1], [w * .38, .42]]) {
+  const dated = scene.titleScreen && scene.worldDay != null
+  const years = dated ? (scene.natural?.worldYears ?? scene.yearIndex ?? 0) : 0
+  // 左岸大柳树随九十年周期缓慢增粗再新生；桥边小柳树打破冻龄，五十五年由嫩柳长成茂柳再轮回。
+  const bigBulk = dated ? .88 + .32 * ease((years % 90) / 72) : 1
+  const smallAge = dated ? (years + ((scene.worldSeed ?? 0) % 9)) % 55 : 0
+  const smallSize = dated
+    ? .36 + .32 * ease(smallAge / 34) * (1 - .25 * ease((smallAge - 46) / 9))
+    : .42
+  for (const [x, size, bulk, main] of [[w * .12, 1, bigBulk, true], [w * .38, smallSize, .85 + .22 * ease(smallAge / 34), false]]) {
     ctx.save()
     // 树身缩小，树根仍在同一排石岸上沿。
     ctx.translate(x, shore - 16 * unit * (1 - size))
     ctx.scale(unit * size, unit * size)
     const breeze = wind(x)
-    style.side = size === 1 ? 1 : -1
+    style.side = main ? 1 : -1
+    style.bulk = bulk
     willow(ctx, style, t, breeze)
-    if (size === 1) drawRockingChair(ctx, scene, t, breeze, style.cover)
+    if (main) drawRockingChair(ctx, scene, t, breeze, style.cover)
     ctx.restore()
   }
 }
