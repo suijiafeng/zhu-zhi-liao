@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>竹知了 · 画面迭代记录</title>
+<style>
+  * { box-sizing: border-box }
+  body { max-width: 1100px; margin: auto; padding: 24px 3%; background: #faf9f4; color: #163e34; font: 16px/1.6 system-ui,sans-serif }
+  h1 { font: 600 clamp(24px,4vw,36px)/1.4 "Songti SC",serif; margin: 0 0 16px }
+  nav, header, #gallery { display: flex; gap: 10px; margin-bottom: 18px }
+  nav { flex-wrap: wrap }
+  button, select { background: transparent; border: 1px solid #9bb3a7; color: inherit; font: inherit; border-radius: 6px; padding: 7px 12px; cursor: pointer }
+  button[aria-pressed="true"] { color: white; background: #185344; border-color: #185344 }
+  a { text-decoration: none; color: inherit; flex: 1; min-width: 0 }
+  small { color: #52655c; display: block }
+  a img { border-radius: 6px; margin-bottom: 6px }
+  img { display: block; width: 100%; aspect-ratio: 16/9 }
+  header { justify-content: space-between; flex-wrap: wrap; margin: 26px 0 8px; align-items: center }
+  #stage { position: relative; border-radius: 8px; overflow: hidden; --cut: 50% }
+  #left, #cut { position: absolute; inset: 0 }
+  #left { clip-path: inset(0 calc(100% - var(--cut)) 0 0) }
+  #line { position: absolute; inset: 0 auto 0 var(--cut); width: 2px; background: white; box-shadow: 0 0 3px #163e34 }
+  #line::before { content: '↔'; position: absolute; top: 50%; transform: translate(-50%,-50%); padding: 4px 9px; border-radius: 50%; background: white; font-size: 22px }
+  #cut { width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize }
+  #stage:focus-within { outline: 3px solid #ad4923; outline-offset: 2px }
+  footer { margin-top: 12px; font-size: 14px; color: #52655c }
+  @media (max-width: 620px) {
+    #gallery { flex-direction: column }
+    a { display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 10px }
+    button, select { padding: 6px; min-height: 44px }
+    nav { gap: 5px }
+  }
+</style>
+<h1>竹知了 · 画面迭代记录</h1>
+<nav aria-label="场景">
+  <button data-scene="home">首页</button>
+  <button data-scene="play">经典对局</button>
+  <button data-scene="menu">主菜单与入口</button>
+  <button data-scene="river">春日与春夜</button>
+</nav>
+<div id="gallery"></div>
+<header>
+  <label>左图 <select id="before"></select></label>
+  <label>右图 <select id="after"></select></label>
+</header>
+<div id="stage">
+  <img id="right" alt="">
+  <img id="left" alt="">
+  <div id="line"></div>
+  <input id="cut" type="range" value="50" aria-label="左右画面分界">
+</div>
+<footer>拖动分界线或用左右方向键调整画面占比。点击上方缩略图可查看原图。截图均为 1280 × 720，经典对局的时段和天气随局变化。</footer>
+<script>
+  const versions = [
+    ['01', '初版 · 双卡片', '2026.10.13 · 3c8f6bc'],
+    ['02', '改进版 · 水乡双匾', '2026.11.01 · d79442a'],
+    ['03', '当前版 · 右下握竿', '2026.12.28 · 9ff5308'],
+  ]
+  const menus = ['印章收集', '玩法与练习', '挂签主菜单']
+  const river = [
+    ['03-day', '春日 · 第 12 秒', '右下握竿 · 9ff5308'],
+    ['03-night', '春夜 · 第 38 秒', '右下握竿 · 9ff5308'],
+  ]
+  const byId = id => document.getElementById(id)
+  const choices = [byId('before'), byId('after')]
+  const buttons = document.querySelectorAll('nav button')
+  const cut = byId('cut')
+  const selected = [0, 2]
+
+  function moveLine() {
+    byId('stage').style.setProperty('--cut', cut.value + '%')
+    byId('line').hidden = cut.value === '0' || cut.value === '100'
+  }
+
+  function show(scene) {
+    const scenic = scene === 'river'
+    const frames = scenic ? river : versions
+    const pair = scenic ? [0, 1] : selected
+    const gallery = byId('gallery')
+    buttons.forEach(button => button.setAttribute('aria-pressed', button.dataset.scene === scene))
+    gallery.replaceChildren()
+    choices.forEach(select => select.replaceChildren())
+    for (const [id, title, detail] of frames) {
+      const src = id + (scenic ? '' : '-' + scene) + '.webp'
+      const link = document.createElement('a')
+      const image = new Image()
+      const caption = document.createElement('span')
+      const meta = document.createElement('small')
+      image.src = link.href = src
+      image.alt = title
+      caption.textContent = title
+      meta.textContent = scene === 'menu' ? menus[Number(id) - 1] : detail
+      caption.append(meta)
+      link.append(image, caption)
+      gallery.append(link)
+      choices.forEach(select => select.add(new Option(title, src)))
+    }
+    function update() {
+      choices.forEach((select, i) => {
+        select.selectedIndex = pair[i]
+        const image = byId(i ? 'right' : 'left')
+        image.src = select.value
+        image.alt = frames[pair[i]][1]
+      })
+      cut.value = 50
+      moveLine()
+    }
+    choices.forEach((select, i) => {
+      select.onchange = () => {
+        if (pair[1 - i] === select.selectedIndex) pair[1 - i] = pair[i]
+        pair[i] = select.selectedIndex
+        update()
+      }
+    })
+    update()
+  }
+  cut.oninput = moveLine
+  buttons.forEach(button => button.onclick = () => show(button.dataset.scene))
+  show('home')
+</script>
+</html>

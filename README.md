@@ -6,7 +6,11 @@
 
 [水乡角色名册](docs/characters.md) · [水乡众生记](docs/stories.md) · [怎么玩](#怎么玩) · [四种模式](#四种模式) · [结算与图鉴](#结算与图鉴) · [本地运行](#本地运行) · [技术说明](docs/implementation.md)
 
-![横屏首页，竹蝉悬在河面上方，石桥后方挂着一道彩虹](docs/screenshots/home.jpg)
+| 首页 · 点「开始」 | 经典对局 · 画圈甩蝉 | 主菜单 · 切换玩法 |
+| :---: | :---: | :---: |
+| [![春日水乡，右手握竿，竹蝉悬在桥前](docs/visual-history/03-home.webp)](docs/visual-history/03-home.webp) | [![竹蝉甩到右上方，转速在绿区，已达六连击](docs/visual-history/03-play.webp)](docs/visual-history/03-play.webp) | [![展开右侧挂签，可以选无尽、闲甩、练习或图鉴](docs/visual-history/03-menu.webp)](docs/visual-history/03-menu.webp) |
+
+[三版画面一览](docs/visual-history/overview.png) · [画面迭代记录](docs/visual-history/README.md) · [查看彩虹下的水乡](docs/screenshots/home.jpg)
 
 在首页点一下竹蝉就能听到叫声，拖到一旁再松手可以看它回摆。想安静地看风景，可以先在右上角菜单选择「全屏」。
 
