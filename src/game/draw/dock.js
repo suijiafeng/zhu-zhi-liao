@@ -1,9 +1,37 @@
 import { mixColor, mixPalette } from './color.js'
 import { winterCover } from './foliage.js'
-import { fill, oval, stroke, wash } from './ink.js'
+import { fill, line, oval, stroke, wash } from './ink.js'
 import { drawTabby } from './tabby.js'
 
 const endPost = { x: 462, radius: 21 }
+
+// 冬雪落在栈桥木板上时，留下一串猫的梅花脚印和麻雀找食的细碎爪印，化雪时随之淡去。
+function snowTracks(c, { winter, darkness }, scene) {
+  if (winter <= .18 || !scene?.titleScreen) return
+  const print = mixColor('#6f8fa8', '#2c415c', darkness)
+  c.save()
+  c.globalAlpha *= Math.min(1, (winter - .18) / .45) * .62
+  // 猫从左岸走到栈桥中段的梅花小脚印
+  for (let i = 0; i < 6; i++) {
+    const x = 42 + i * 44
+    const y = 18 - i * 4.2 + (i % 2 ? 4 : -2)
+    oval(c, x, y, 4.2, 2.2, print, -.18)
+    for (const [dx, dy] of [[-4, -2.5], [0, -3.5], [4.2, -2.2]]) {
+      oval(c, x + dx, y + dy, 1.4, 1, print)
+    }
+  }
+  // 麻雀在靠近木桩一侧留下的几枚小爪印
+  for (const [x, y, rot] of [[318, -11, .1], [340, -16, -.25], [364, -12, .2], [386, -18, -.1]]) {
+    c.save()
+    c.translate(x, y)
+    c.rotate(rot)
+    line(c, print, 1.1, -3, 1.8, 3, 0)
+    line(c, print, 1.1, 0, .8, 4.5, -2.4)
+    line(c, print, 1.1, 0, .8, 4.5, 2.4)
+    c.restore()
+  }
+  c.restore()
+}
 
 function post(c, x, y, r, light, aspect, t) {
   const { darkWood, paleWood, midWood, reflection, glint, snow, winter } = light
@@ -64,7 +92,7 @@ function post(c, x, y, r, light, aspect, t) {
   c.restore()
 }
 
-function jetty(c, light, breeze, aspect, t) {
+function jetty(c, light, breeze, aspect, t, scene) {
   const { darkness, winter, snow } = light
   const deep = mixColor('#513327', '#12172c', darkness)
   const rim = mixColor('#ffdd92', '#e2a567', darkness)
@@ -116,6 +144,7 @@ function jetty(c, light, breeze, aspect, t) {
       c.restore()
     }
   }
+  snowTracks(c, light, scene)
   if (darkness < 1) {
     c.save()
     c.globalAlpha *= 1 - darkness
@@ -168,7 +197,7 @@ export function drawDock(ctx, scene, t, wind, alert) {
   ctx.save()
   ctx.translate(0, base)
   ctx.scale(width / 500, deckScale)
-  jetty(ctx, light, breeze, Math.min(1, width / (500 * deckScale)), t)
+  jetty(ctx, light, breeze, Math.min(1, width / (500 * deckScale)), t, scene)
   ctx.restore()
   if (scene.shelter < 1) drawTabby(ctx, scene, t, breeze, alert)
   ctx.restore()
