@@ -3,26 +3,65 @@ import { mixColor } from './color.js'
 import { line, oval } from './ink.js'
 import { branchPainter } from './foliage.js'
 
-// 只在生成河岸缓存时画一次。各季沿用同一套骨架和枝梢位置。
+// 只在生成河岸缓存时画一次。各季沿用同一套骨架和枝梢位置，跨百年呈现老树枯荣与旧桩新苗。
 export function drawPeachTree(c, { x, y, size }, style, random) {
   const { stage, night, blossom, foliage, snow, peach } = style
   const colors = blossom || foliage
-  const bark = night ? '#251e31' : '#542f27'
-  const rim = night ? '#795968' : '#b57249'
+  const senile = peach?.senile ?? 0
+  const growth = peach?.growth ?? 1
+  const stump = peach?.stump ?? 0
+  const prop = peach?.prop ?? 0
+  const bark = mixColor(night ? '#251e31' : '#542f27', night ? '#312f3d' : '#6b6058', senile * .72)
+  const rim = mixColor(night ? '#795968' : '#b57249', night ? '#82838c' : '#b5aa98', senile * .68)
   c.save()
   c.translate(x, y)
   c.scale(size, size)
   c.lineCap = 'round'
 
   const bough = branchPainter(c, bark, rim)
-  // 花簇背光面偏深，受光一侧点入浅瓣，枝梢留些缝隙。
+
+  // 新一代桃苗刚抽出时，左侧仍留着上一代枯老的旧树桩与扶持小树的木棍。
+  if (stump > .02) {
+    c.save()
+    c.globalAlpha *= stump
+    const oldBark = night ? '#2d2d3a' : '#655c54'
+    const oldRim = night ? '#7a7e8a' : '#b2a696'
+    const oldBough = branchPainter(c, oldBark, oldRim)
+    oldBough(-22, -1, -24, -18, -28, -36, 23)
+    oval(c, -28, -36, 11.5, 4.5, mixColor('#d8b68c', '#6a656a', night ? 1 : 0), -.14, oldBark)
+    oval(c, -28, -36, 7.5, 2.5, oldRim, -.14)
+    line(c, oldRim, 2, -31, -6, -32, -22)
+    line(c, oldBark, 2, -17, -4, -19, -24)
+    c.restore()
+  }
+  if (prop > .02) {
+    c.save()
+    c.globalAlpha *= prop
+    const stake = night ? '#59483e' : '#a97b4c'
+    const rope = night ? '#9c8c78' : '#e4cf9c'
+    line(c, stake, 4.2, 24, 0, 8, -74)
+    line(c, rope, 2.4, 3, -52, 13, -55)
+    line(c, rope, 2.4, 2, -48, 12, -51)
+    c.restore()
+  }
+
+  // 幼苗期整体以树根为中心缩放生长，几年后长回成树体量。
+  if (growth < .999) {
+    c.save()
+    const s = .34 + .66 * growth
+    c.translate(10 * (1 - growth), 0)
+    c.scale(s, s)
+  }
+  // 花簇背光面偏深，受光一侧点入浅瓣，枝梢留些缝隙；晚年树冠逐年疏朗。
   function cluster(x, y, r) {
     if (snow || stage === 'bare' || stage === 'buds' || stage === 'sparse') return
-    for (let i = 0; i < 12; i++) {
+    const scaled = r * (1 - .42 * senile)
+    const count = Math.max(4, Math.round(12 * (1 - .48 * senile)))
+    for (let i = 0; i < count; i++) {
       const angle = i * 2.4
-      const dx = x + Math.cos(angle) * r * (.3 + .66 * random())
-      const dy = y + Math.sin(angle) * r * (.24 + .38 * random())
-      const radius = r * (.23 + random() * .32)
+      const dx = x + Math.cos(angle) * scaled * (.3 + .66 * random())
+      const dy = y + Math.sin(angle) * scaled * (.24 + .38 * random())
+      const radius = scaled * (.23 + random() * .32)
       c.fillStyle = colors[dy < y ? 1 : 0]
       c.beginPath()
       c.ellipse(dx, dy, radius, radius * .74, angle, 0, Math.PI * 2)
@@ -140,6 +179,7 @@ export function drawPeachTree(c, { x, y, size }, style, random) {
       c.restore()
     }
   }
+  if (growth < .999) c.restore()
   // 树根藏在石岸的草丛和积雪里。
   for (let i = 0; i < 20; i++) {
     const u = (i * .619 % 1) * 60 - 30
