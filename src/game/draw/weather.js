@@ -44,10 +44,9 @@ export function drawHaze(ctx, scene, t) {
   ctx.restore()
 }
 
-function rain(ctx, { w, h, rain, darkness, windSpeed, windTravel }, t) {
-  const slant = windSpeed * .32
+function rain(ctx, { w, h, rain, darkness, windSpeed, windTravel }, t, wind) {
   const n = Math.min(drops.length, Math.ceil(w * h / 7200))
-  // 同一景深的水线一次描边，远雨细密，近雨短暂掠过。
+  // 同一景深的水线一次描边，倾角随局部风场变化，呈现出阵风自左向右扫过的传导感。
   ctx.strokeStyle = mixColor('#ecffff', '#b4d7ff', darkness)
   ctx.lineCap = 'round'
   for (let layer = 0; layer < 3; layer++) {
@@ -59,6 +58,7 @@ function rain(ctx, { w, h, rain, darkness, windSpeed, windTravel }, t) {
       const speed = (980 + 350 * layer) * p.speed
       const y = (p.y * h + t * speed) % (h + 80) - 40
       const x = wrap(p.x * w + windTravel * speed * .32, w + 32) - 16
+      const slant = (wind ? wind(x) : windSpeed) * .32
       const length = (14 + layer * 9) * p.speed
       ctx.moveTo(x, y)
       ctx.lineTo(x + slant * length, y + length)
@@ -203,7 +203,7 @@ function fireflies(ctx, scene, t) {
   }
 }
 
-export function drawWeather(ctx, scene, t) {
+export function drawWeather(ctx, scene, t, wind) {
   ctx.save()
   // 厚云压暗岸上的白墙和树梢，保留灯笼的暖色与雪地反光。
   const shade = Math.max(0, scene.cloudCover - .55) * (1 - scene.darkness) * (1 - scene.snow)
@@ -213,7 +213,7 @@ export function drawWeather(ctx, scene, t) {
     ctx.fillRect(0, 0, scene.w, scene.h)
   }
   fireflies(ctx, scene, t)
-  if (scene.rain > .01) rain(ctx, scene, t)
+  if (scene.rain > .01) rain(ctx, scene, t, wind)
   if (scene.snow > .01) snow(ctx, scene, t)
   if (scene.blizzard > .01) blowingSnow(ctx, scene, t)
   if (scene.hail > .01) hailstones(ctx, scene, t)

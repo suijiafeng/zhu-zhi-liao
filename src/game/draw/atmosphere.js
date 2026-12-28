@@ -234,17 +234,21 @@ export function drawSkyAir(ctx, scene, t) {
   skyAir(ctx, scene, t)
   if (!scene.thunderstorm) return
   const { w, shore, weatherTick, thunderstorm } = scene
+  const bolt = scene.natural?.lightning
   const phase = thunderPhase(weatherTick)
-  if (Math.abs(phase) > 42) return
-  const pulse = Math.cos(phase * Math.PI / 84) ** 2
-  const cycle = Math.floor(weatherTick / 480)
-  const x = w * (cycle % 2 ? .73 : .27)
-  const y = shore * .39
+  if (!bolt && Math.abs(phase) > 42) return
+  const pulse = bolt ? bolt.pulse : Math.cos(phase * Math.PI / 84) ** 2 * thunderstorm
+  const cycle = bolt ? bolt.cycle : Math.floor(weatherTick / 480)
+  const x = w * (bolt ? bolt.xFrac : (cycle % 2 ? .73 : .27))
+  const y = shore * (.3 + ((bolt?.seed ?? cycle) % 15) * .012)
   const width = Math.min(.36 * w, 500)
   ctx.save()
-  ctx.globalAlpha *= thunderstorm
+  // 云内片闪照亮大片云层，再劈出带随机分叉的亮电。
+  if (bolt?.sheet > .02) {
+    glow(ctx, x, shore * .28, w * .48, shore * .42, '#d4e4ff', bolt.sheet * .42)
+  }
   glow(ctx, x, y, width, shore * .56, '#b6caff', pulse * .55)
-  discharge(ctx, x, y, width, shore * 2.2, pulse, cycle)
+  discharge(ctx, x, y, width, shore * 2.2, pulse / Math.max(.01, thunderstorm), (bolt?.seed ?? cycle) & 255)
   ctx.restore()
 }
 export const drawShoreAir = airLayer({ goldenMist, sunbeams, heatHaze })
