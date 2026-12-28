@@ -1,4 +1,5 @@
 import { chairVisit } from '../environment/rockingChair.js'
+import { daysPerYear, seasons } from '../environment/seasons.js'
 import { ease } from '../environment/time.js'
 import { mixColor } from './color.js'
 import { lerp, line, oval, stroke } from './ink.js'
@@ -89,14 +90,24 @@ function sitter(c, visit, t, ink) {
 export function drawRockingChair(c, scene, t, breeze, snow) {
   if (!scene.titleScreen || scene.worldDay == null) return
   const { chairVisit: visit = chairVisit(scene) } = scene
-  const { darkness: dark, fog = 0, yearIndex = 0 } = scene
-  const cycle = yearIndex % 60
-  // 老木框随六十年持续包浆变深；新一代归来时只换浅色新藤条，不把老木框变回新木。
-  const patina = ease(cycle / 56)
-  const reCane = cycle >= 20 ? 1 - ease((cycle - 20) / 7) : 0
+  const { darkness: dark, fog = 0 } = scene
+  const years = scene.natural?.worldYears ?? Math.max(0, (scene.worldDay - (seasons.spring.start - 1)) / daysPerYear)
+  // 老木框随连续年历持续包浆变深，跨过第 60 年保持老木本色；藤条在每代归来（第 21、81… 年）平滑换新。
+  const woodPatina = ease(years / 56)
+  let canePatina, reCane
+  if (years < 20) {
+    canePatina = ease(years / 56)
+    reCane = 0
+  } else {
+    const sinceRecane = (years - 20) % 60
+    const freshIn = ease(sinceRecane / .06)
+    const prevPatina = years < 80 ? ease(20 / 56) : 1
+    canePatina = lerp(prevPatina, ease(sinceRecane / 56), freshIn)
+    reCane = freshIn * (1 - ease((sinceRecane - .06) / 7))
+  }
   const ink = mixColor('#292535', '#0a1325', dark)
-  const wood = mixColor(mixColor('#763a20', '#482216', patina * .72), '#291d25', dark)
-  const agedCane = mixColor('#f2b956', '#b87c35', patina * .75)
+  const wood = mixColor(mixColor('#763a20', '#482216', woodPatina * .72), '#291d25', dark)
+  const agedCane = mixColor('#f2b956', '#b87c35', canePatina * .75)
   const cane = mixColor(mixColor(agedCane, '#ffe28e', reCane * .85), '#785442', dark)
   const rest = visit?.seated ?? 0
   // 椅背无人时，秋风或阵风会推着空摇椅轻轻晃两下，再慢慢阻尼停稳。
