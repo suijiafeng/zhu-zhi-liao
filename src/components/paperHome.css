@@ -51,6 +51,17 @@
   visibility: visible;
   pointer-events: auto;
 }
+.home[data-chrome-hidden] .scenic-pace {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.scenic-pace .scenic-exit {
+  margin-left: 2px;
+  border-left: 1px solid #fffeed40;
+  border-radius: 0 100px 100px 0;
+  padding-left: 11px;
+}
 .scenic-pace button {
   padding: 5px 12px;
   border-radius: 100px;
@@ -130,17 +141,45 @@
 }
 .chronicle-top {
   display: grid;
-  grid-template-columns: 34px 1fr 40px;
+  grid-template-columns: 34px 1fr auto;
   align-items: center;
   gap: 6px;
 }
+.chronicle-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .chronicle-btn {
   height: 28px;
+  padding: 0 9px;
   border-radius: 100px;
   font: 500 12px/1 var(--font-body);
   color: #fffef5e0;
   background: #fffef51a;
   transition: background-color .15s, color .15s;
+}
+.chronicle-pill {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 12px);
+  translate: -50% 0;
+  padding: 5px 14px;
+  border-radius: 100px;
+  border: 1px solid #fffeed4d;
+  background: #082b3a4d;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font: 400 12px/1.2 var(--font-body);
+  letter-spacing: .06em;
+  color: #fffef5d9;
+  text-shadow: 0 1px 2px #01253099;
+  opacity: .48;
+  transition: opacity .25s, background-color .2s;
+  z-index: 2;
+}
+@media (hover: hover) {
+  .chronicle-pill:hover { opacity: .95; background: #082b3a73; }
 }
 .chronicle-stamp {
   display: inline-flex;

@@ -79,6 +79,7 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   const [chronicleAnchor, setChronicleAnchor] = useState(2)
   const [chronicleSpeed, setChronicleSpeed] = useState(1)
   const [chroniclePaused, setChroniclePaused] = useState(false)
+  const [chronicleHidden, setChronicleHidden] = useState(false)
   const [focusRole, setFocusRole] = useState('cats')
   const [milestoneOpen, setMilestoneOpen] = useState(false)
   const [liveSnap, setLiveSnap] = useState(null)
@@ -109,9 +110,16 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
   const openChronicle = () => {
     const seed = currentWorldSeed()
     setChronicleSeed(seed)
+    setChronicleHidden(false)
     setScenicMode('chronicle')
   }
+  const exitScenic = () => {
+    setMilestoneOpen(false)
+    setChronicleHidden(false)
+    setScenic(false)
+  }
   const inChronicle = scenic && scenicMode === 'chronicle'
+  const chromeHidden = inChronicle && chronicleHidden
   const milestones = inChronicle ? chronicleMilestones(chronicleSeed) : []
   const timeline = inChronicle ? {
     seed: chronicleSeed,
@@ -130,8 +138,17 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
     const next = TIMELINE_SPEEDS[(TIMELINE_SPEEDS.indexOf(chronicleSpeed) + 1) % TIMELINE_SPEEDS.length]
     setChronicleSpeed(next)
   }
+  const handlePanoramaClick = () => {
+    if (inChronicle) {
+      setMilestoneOpen(false)
+      setChronicleHidden(h => !h)
+    } else {
+      setMilestoneOpen(false)
+      setScenic(!scenic)
+    }
+  }
   return (
-    <main className="home" data-scenic={scenic}>
+    <main className="home" data-scenic={scenic} data-chrome-hidden={chromeHidden || undefined}>
       <Landscape
         quiet={!scenic}
         preview={!scenic || scenicMode === 'preview'}
@@ -145,24 +162,34 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
           </filter>
         </defs>
       </svg>
-      <button type="button" className="panorama" aria-label={scenic ? '返回首页菜单' : '只看风景'}
-        onClick={() => { setMilestoneOpen(false); setScenic(!scenic) }} />
-      <div className="scenic-pace" role="group" aria-label="观景方式" inert={scenic ? undefined : ''}>
+      <button type="button" className="panorama"
+        aria-label={inChronicle ? (chronicleHidden ? '展开纪年面板' : '收起纪年面板') : (scenic ? '返回首页菜单' : '只看风景')}
+        onClick={handlePanoramaClick} />
+      <div className="scenic-pace" role="group" aria-label="观景方式" inert={!scenic || chromeHidden ? '' : undefined}>
         <button type="button" aria-pressed={scenicMode === 'preview'} title="四季快览：五分钟一年"
-          onClick={() => { setScenicMode('preview'); setMilestoneOpen(false) }}>快览</button>
+          onClick={() => { setScenicMode('preview'); setMilestoneOpen(false); setChronicleHidden(false) }}>快览</button>
         <button type="button" aria-pressed={scenicMode === 'daily'} title="逐日观景：二十四秒一天"
-          onClick={() => { setScenicMode('daily'); setMilestoneOpen(false) }}>逐日</button>
+          onClick={() => { setScenicMode('daily'); setMilestoneOpen(false); setChronicleHidden(false) }}>逐日</button>
         <button type="button" aria-pressed={scenicMode === 'chronicle'} title="百年纪年：同一座水乡的时间主线与众生视角"
           onClick={openChronicle}>纪年</button>
+        {inChronicle && (
+          <button type="button" className="scenic-exit" title="返回首页菜单" onClick={exitScenic}>返回</button>
+        )}
       </div>
-      {inChronicle && (
+      {inChronicle && chronicleHidden && (
+        <button type="button" className="chronicle-pill" aria-label="展开纪年面板"
+          onClick={() => setChronicleHidden(false)}>
+          {liveSnap?.stamp ?? '第 1 年 · 春'}
+        </button>
+      )}
+      {inChronicle && !chronicleHidden && (
         <aside className="story-bar chronicle-bar" aria-label="水乡百年纪年">
           {milestoneOpen && (
             <ol className="story-list">
               {milestones.map(m => (
                 <li key={m.label}>
                   <button type="button"
-                    onClick={() => { setChronicleAnchor(m.seconds); setMilestoneOpen(false) }}>
+                    onClick={() => { setChronicleAnchor(m.seconds); setMilestoneOpen(false); setChronicleHidden(true) }}>
                     <span>{m.label}</span>
                   </button>
                 </li>
@@ -189,8 +216,12 @@ export default function ModeSelect({ stamps, onSelect, practiced, soundOn, onTog
                 <strong>{liveSnap?.stamp ?? '第 1 年 · 春'}</strong>
                 <small>刻度 ▾</small>
               </button>
-              <button type="button" className="chronicle-btn chronicle-speed" title="切换时间流速"
-                onClick={cycleSpeed}>{chronicleSpeed}×</button>
+              <div className="chronicle-actions">
+                <button type="button" className="chronicle-btn chronicle-speed" title="切换时间流速"
+                  onClick={cycleSpeed}>{chronicleSpeed}×</button>
+                <button type="button" className="chronicle-btn chronicle-hide" title="收起面板以观看完整画面"
+                  onClick={() => { setMilestoneOpen(false); setChronicleHidden(true) }}>收起</button>
+              </div>
             </div>
             <input
               type="range"
