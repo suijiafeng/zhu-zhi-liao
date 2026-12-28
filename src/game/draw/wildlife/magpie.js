@@ -1,5 +1,5 @@
 import { ease } from '../../environment/time.js'
-import { eye, fill, lerp, line, oval } from '../ink.js'
+import { eye, fill, lerp, line, oval, splash } from '../ink.js'
 import { airFade, depthScale } from '../perspective.js'
 import { villageScale } from '../village.js'
 
@@ -45,9 +45,13 @@ export function magpie(c, scene, t) {
   const inset = scene.titleScreen && scene.quiet ? .058 * ease((.86 - w / h) / .19) : 0
   const x = lerp(-66, w * ((high ? .226 : .257) - inset), Math.sin(Math.PI * p))
   const y = lerp(crown, h * (high ? .19 : .31), ease((p - .22) / .78)) - h * .1 * ease(1 - p / .2)
+  const dropAt = .49
+  const dropsBerry = scene.titleScreen && (yearIndex % 3 !== 0)
+  const dropped = dropsBerry && p >= dropAt
   const phase = t * 21
   const beat = .24 + .76 * ease(.54 + .68 * Math.cos(3.4 * t)) * (1 - front)
   c.globalAlpha *= airFade(scene, depth)
+  c.save()
   c.translate(x, y + scale * (Math.sin(t * 3.4) * 4 + Math.sin(phase) * beat * 1.4))
   c.scale(scale, scale)
   c.rotate(.23 * front + heading * (.33 - .55 * ease(p / .37)))
@@ -78,7 +82,36 @@ export function magpie(c, scene, t) {
   c.lineTo(beak, tip)
   c.lineTo(5 * heading + 3 * front, 3)
   fill(c, ink)
-  line(c, '#633925', 1.5, beak, tip, beak - heading, tip + 4)
-  oval(c, beak - heading, tip + 5, 3.9, 4, '#e8432a', 0, '#892f29')
-  oval(c, beak - heading - 1, tip + 3.5, 1.3, 1, '#ffe6a4')
+  if (!dropped) {
+    line(c, '#633925', 1.5, beak, tip, beak - heading, tip + 4)
+    oval(c, beak - heading, tip + 5, 3.9, 4, '#e8432a', 0, '#892f29')
+    oval(c, beak - heading - 1, tip + 3.5, 1.3, 1, '#ffe6a4')
+  }
+  c.restore()
+
+  // 部分年份喜鹊转身时红果脱口落水，在河面漾开一圈亮涟漪。
+  if (dropped) {
+    const startX = lerp(-66, w * ((high ? .226 : .257) - inset), Math.sin(Math.PI * dropAt))
+    const startY = lerp(crown, h * (high ? .19 : .31), ease((dropAt - .22) / .78))
+    const waterY = shore + scene.dock.water * .16
+    const age = (p - dropAt) / .13
+    const dropX = startX + Math.min(1, age) * 18 * scale
+    if (age < 1) {
+      const dropY = lerp(startY, waterY, age * age)
+      const r = 3.4 * scale
+      oval(c, dropX, dropY, r, r, '#e8432a', 0, '#892f29')
+      oval(c, dropX - r * .25, dropY - r * .3, r * .32, r * .28, '#ffe6a4')
+    } else {
+      const ripple = (p - dropAt - .13) / .24
+      if (ripple < 1) {
+        splash(c, dropX, waterY, ripple, .68 * scale)
+        if (ripple < .45) {
+          c.save()
+          c.globalAlpha *= 1 - ripple / .45
+          oval(c, dropX, waterY, 2.8 * scale, 1.8 * scale, '#e8432a', 0, '#892f29')
+          c.restore()
+        }
+      }
+    }
+  }
 }
