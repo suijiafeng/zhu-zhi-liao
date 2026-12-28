@@ -11,6 +11,26 @@ export const CAT_COAT_NAMES = {
   calico: '三花猫',
 }
 
+// 供纪年时间轴按当前种子精确推算首代猫一家的相遇、添丁与离去日期，与 familyAt 共用同一随机流。
+export function firstCatMilestones(worldSeed) {
+  const spring = seasons.spring.start - 1
+  const roll = growthRandom(seedFor(worldSeed, 0), 'cats')
+  const meet = roll(38, 58)
+  const birth = roll(98, 107)
+  roll(140, 265)
+  roll(390, 660)
+  const silverLeaves = roll(10.3, 11.7) * daysPerYear
+  const gingerLeaves = roll(12.6, 13.8) * daysPerYear
+  const lastVisit = roll(14.5, 14.96) * daysPerYear
+  return {
+    meetDay: spring + meet,
+    birthDay: spring + birth,
+    silverLeavesDay: spring + silverLeaves,
+    gingerLeavesDay: spring + gingerLeaves,
+    lastVisitDay: spring + lastVisit,
+  }
+}
+
 // 第 1 代保留经典橘/灰/白额；第 2 代起按代次自然轮换狸花、三花、玄白等毛色，不占用原有随机流。
 function generationCoats(worldSeed, generation) {
   if (!generation) return { ginger: 'ginger', silver: 'silver', blaze: 'ginger' }

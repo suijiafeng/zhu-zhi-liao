@@ -1,15 +1,17 @@
 import { homeEnvironment } from './home.js'
 import { stormCalendar } from './stormStory.js'
 import { growingYear, previewAtDay, previewYear, seasons } from './seasons.js'
-import { CAT_COAT_NAMES, dockCats } from './cats.js'
+import { CAT_COAT_NAMES, dockCats, firstCatMilestones } from './cats.js'
 import { nestAt } from './nest.js'
 import { fishingAt, riverFamily } from './fishing.js'
 import { chairVisit } from './rockingChair.js'
+import { ferryAt, yearsAfloat } from './boatPass.js'
 import { bridgeHistory, peachHistory } from './bankHistory.js'
 import { peachStorm } from './peachStorm.js'
 import { riverResident } from './riverLife.js'
 import { inheritanceAt } from './inheritance.js'
 import { weatherTypes } from './weather.js'
+import { winterCover } from '../draw/foliage.js'
 import { bridgeTraveler, teahouseSmokeStrength } from '../draw/villageLife.js'
 
 export const TIMELINE_YEARS = 100
@@ -25,20 +27,24 @@ export function formatTimelineStamp(scene) {
   return `第 ${year} 年 · ${season}${weather ? ' · ' + weather : ''}`
 }
 
-// 为当前水乡种子动态算出百年间的关键转折刻度（同一座水乡，同一条时间线）。
+// 为当前水乡种子动态算出百年间的真实转折刻度（猫历、船夫交桨、折枝风暴均按真实种子推算）。
 export function chronicleMilestones(seed) {
+  const cat = firstCatMilestones(seed)
   const stormDay = firstStormDay(seed)
+  const boatSwitchYear = 40 - yearsAfloat(0, seed)
+  const silverYear = growingYear(cat.silverLeavesDay + 20) + 1
+  const soloYear = growingYear(cat.gingerLeavesDay + 20) + 1
   const list = [
     { year: 1, seconds: 2, label: '第 1 年 · 独猫初春' },
-    { year: 1, seconds: 24, label: '第 1 年 · 两猫相遇' },
-    { year: 1, seconds: 74, label: '第 1 年 · 添丁三口' },
-    { year: 5, seconds: 4 * previewYear + 24, label: '第 5 年 · 童伴与回头鸭' },
-    { year: 11, seconds: 10 * previewYear + 150, label: '第 11 年 · 灰猫远去' },
-    { year: 14, seconds: 13 * previewYear + 28, label: '第 14 年 · 白额独坐' },
+    { year: 1, seconds: Math.max(4, previewAtDay(cat.meetDay) + 2), label: '第 1 年 · 两猫相遇' },
+    { year: 1, seconds: Math.max(60, previewAtDay(cat.birthDay) + 3), label: '第 1 年 · 添丁三口' },
+    { year: 5, seconds: 4 * previewYear + 14, label: '第 5 年 · 回头鸭与童伴招手' },
+    { year: silverYear, seconds: Math.max(0, previewAtDay(cat.silverLeavesDay + 30)), label: `第 ${silverYear} 年 · 灰猫远去` },
+    { year: soloYear, seconds: Math.max(0, previewAtDay(cat.gingerLeavesDay + 30)), label: `第 ${soloYear} 年 · 白额独坐` },
     { year: 17, seconds: 16 * previewYear + 24, label: '第 17 年 · 空位四年' },
     { year: 21, seconds: 20 * previewYear + 24, label: '第 21 年 · 旧篓归来' },
-    { year: 41, seconds: 40 * previewYear + 24, label: '第 41 年 · 船夫换代' },
-    { year: 60, seconds: 59 * previewYear + 78, label: '第 60 年 · 一甲子传竿' },
+    { year: boatSwitchYear + 1, seconds: boatSwitchYear * previewYear + 24, label: `第 ${boatSwitchYear + 1} 年 · 新船夫接桨` },
+    { year: 60, seconds: 59 * previewYear + 82, label: '第 60 年 · 柳下摇椅听竹蝉' },
   ]
   if (stormDay != null) {
     const stormYear = growingYear(stormDay) + 1
@@ -65,18 +71,23 @@ export function chronicleCast(scene) {
   const s = { ...scene, titleScreen: true }
 
   const cats = dockCats(s)
+  const catsLiveHere = dockCats({ ...s, shelter: 0 }).length > 0
   const catIds = cats.map(c => c.id)
   const catGen = Math.floor(year / 16) + 1
   const leadCoat = CAT_COAT_NAMES[cats.find(c => c.id === 'ginger')?.coat ?? cats[0]?.coat] ?? '橘猫'
   const mateCoat = CAT_COAT_NAMES[cats.find(c => c.id === 'silver')?.coat] ?? '灰猫'
-  const snowyDock = s.season === 'winter' && (s.snow > .1 || s.snowCover !== 0)
-  let catTag = snowyDock ? '雪地爪印' : '空码头'
+  const snowyDock = (s.snowCover ?? winterCover(s)) > .18
+  let catTag = snowyDock ? (catsLiveHere ? '雪地猫印' : '雪地雀印') : '空码头'
   let catLine = snowyDock
-    ? '此刻码头空着，但木板积雪上还留着猫走过的梅花脚印与麻雀爪痕，天晴便会慢慢化去。'
+    ? (catsLiveHere
+      ? '大雪盖住栈桥，木板上留着猫走过的梅花脚印与麻雀爪痕，天晴便会慢慢化去。'
+      : '今年码头还没有新猫来住，积雪的木板上只有几枚麻雀找食留下的细碎爪印。')
     : '此刻码头空着，老木板留着旧爪痕，静静等下一回踏上栈桥的猫。'
   if (s.shelter >= 1) {
     catTag = '避雨中'
-    catLine = '风雨太大，码头的猫一家早已退回屋檐下躲着，等雨势缓了再走回来。'
+    catLine = catsLiveHere
+      ? '风雨太大，码头的猫一家早已退回屋檐下躲着，等雨势缓了再走回来。'
+      : '暴风雨打在空荡荡的木码头上，这一年暂时还没有猫搬来这里。'
   } else if (s.life === 'otter' && cats.length > 0) {
     catTag = '与水獭对望'
     catLine = `码头外的河面探出一只抱贝壳的水獭，栈桥上的${leadCoat}停下打盹，转头好奇盯了它好一会儿。`
@@ -101,7 +112,7 @@ export function chronicleCast(scene) {
   const duckYear = year % 6
   const duckHere = s.life === 'ducks'
   const duckLine = duckYear === 0
-    ? '第 ' + duckGen + ' 代白鸭妈妈正领着两只小鸭学游水，不时回头等队尾的栗顶。'
+    ? `第 ${duckGen} 代白鸭妈妈正领着两只小鸭学游水，不时回头等队尾的栗顶。`
     : duckYear === 2
       ? '当年紧跟妈妈的黄绒小鸭已经长大，这个夏天轮到它带着两只新幼鸭游过石桥。'
       : duckYear >= 4
@@ -113,29 +124,35 @@ export function chronicleCast(scene) {
   const chair = chairVisit(s)
   const owner = inheritanceAt(worldDay)
   const bankHere = Boolean(fish || chair)
+  const secondCycle = owner.generation >= 1
   let bankTag = `第 ${owner.generation + 1} 代`
   let bankLine
   if (owner.handover) {
     bankTag = '冬末传竿'
-    bankLine = '一甲子将尽，老人往竹竿柄端挪了挪手，另一只系着红绳的小手伸过来一起握稳。'
-  } else if (family?.empty) {
+    bankLine = '一甲子将尽，老人在岁末把竹知了交到系红绳的小手（回到首页可看到两代人同握竹竿）。'
+  } else if (!family) {
     bankTag = '空椅随风'
-    bankLine = '老爷爷不在后的四年里，右岸平石空着；起风时左岸无人的空摇椅会轻轻晃两下，慢慢停稳。'
-  } else if (family?.child) {
+    bankLine = '老爷爷不在后的四年里，右岸平石一直空着；起风时左岸无人的空摇椅会轻轻晃两下，慢慢停稳。'
+  } else if (family.year === 59) {
+    bankTag = '摇椅听蝉'
+    bankLine = chair
+      ? '当年陪钓的孩子早已满头白发，正坐在左岸柳下摇椅里，看新一代红衣孩子举起竹知了。'
+      : '一甲子将满，当年石阶旁的孩子如今已白发，常在左岸柳荫里摇椅打盹。'
+  } else if (family.child) {
     bankTag = '老少同游'
     bankLine = fish
-      ? '老爷爷在右岸看漂，系着红绳的孩子坐在身旁，悄悄记住了那只旧竹篓的模样。'
-      : '这一年，老爷爷常带着孩子去右岸看漂，也在左岸柳下的摇椅旁打盹。'
-  } else if (family?.elder === false) {
-    bankTag = '故人归来'
+      ? `${secondCycle ? '当年接过竹竿的孩子已成白发老人，如今' : '老爷爷'}在右岸看漂，身旁的红绳孩子悄悄记住了旧竹篓的模样。`
+      : `这一年，${secondCycle ? '新一代白发老人' : '老爷爷'}常带着孩子去右岸看漂，也在左岸柳下摇椅打盹。`
+  } else if (!family.elder) {
+    bankTag = family.year >= 49 ? '晚年摇椅' : '故人归来'
     bankLine = chair
       ? '当年在石阶旁看漂的孩子也老了，如今坐上了左岸柳下同一把摇椅。'
       : '当年的孩子长大后，提着那只旧竹篓重新坐回了右岸平石。'
   } else {
-    bankTag = '老爷爷'
+    bankTag = secondCycle ? '白发新一代' : '老爷爷'
     bankLine = chair
-      ? '老爷爷在左岸柳荫里摇着椅子打盹，风吹过柳条，竹蝉的声响还在耳边。'
-      : '老爷爷提着旧竹篓来去，右岸平石与左岸摇椅记着他半辈子的晴雨。'
+      ? `${secondCycle ? '六十年前那个孩子如今已白发，' : '老爷爷'}在左岸柳荫里摇着椅子打盹，风吹过柳条，蝉声还在耳边。`
+      : `${secondCycle ? '六十年前那个孩子如今已成白发老人，' : '老爷爷'}提着旧竹篓来去，右岸平石与左岸摇椅记着他半辈子的晴雨。`
   }
 
   const nest = nestAt(s)
@@ -145,12 +162,16 @@ export function chronicleCast(scene) {
     ? `换代前的一年，左岸屋檐下只剩一只老燕独自飞回，守着 ${layerCount} 层旧泥修补巢口。`
     : `左岸屋檐下的旧巢已叠了 ${layerCount} 圈深浅不一的泥痕，成对春燕年年回来添泥育雏。`
 
-  const boatGen = Math.floor(year / 40) + 1
-  const patchAge = year % 7
+  const ferry = ferryAt(s)
+  const afloat = yearsAfloat(year, seed)
+  const boatGen = Math.floor(afloat / 40) + 1
+  const patchAge = (year + 2) % 7
   const boatHere = Boolean(s.boat)
+  const coatName = ferry?.successor ? '青绿衣' : '靛蓝衣'
+  const elderBoat = (ferry?.grey ?? 0) > .55
   const boatLine = boatHere
-    ? `第 ${boatGen} 代船夫正戴着斗笠摇橹经过河心，船身那块补了 ${patchAge} 年的木板已渐渐被河水浸深。`
-    : `第 ${boatGen} 代船夫的乌篷船常在远侧水道往返，每七年补一块新板，四十年换一双手掌桨。`
+    ? `穿${coatName}的第 ${boatGen} 代${elderBoat ? '老' : ''}船夫正戴着斗笠摇橹经过河心，船身补了 ${patchAge} 年的木板已渐渐被河水浸深。`
+    : `穿${coatName}的第 ${boatGen} 代${elderBoat ? '白发' : ''}船夫常在远侧水道往返，每七年补一块新板，四十年换一双手掌桨。`
 
   const turtle = riverResident({ ...s, life: 'turtle' })
   const turtleAge = Math.floor(turtle?.age ?? 0)
