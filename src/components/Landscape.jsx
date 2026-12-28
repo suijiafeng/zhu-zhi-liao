@@ -15,17 +15,21 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
   const time = useRef(0)
   const air = useRef({ time: 0, travel: 0 })
 
+  const daily = !!game?.leisure
+  const staticEnv = daily ? null : game?.environment
+
   useLayoutEffect(() => {
     const canvas = layer.current
     const overlay = cover.current
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
     const view = { top: 0, height: 1, quiet, air: air.current }
-    if (!game) {
-      world.current = createWorldClock(preview, time.current)
-      // 首页原画和岸景读取同一帧年历。开局后留住这一刻，不启动第二个时钟。
+    if (!game || daily) {
+      world.current = createWorldClock(daily ? false : preview, time.current)
+      // 首页原画和岸景读取同一帧年历；闲甩对局沿用逐日观景并同步当前环境。
       view.year = t => {
         const scene = world.current.at(t)
+        if (daily) game.environment = scene
         if (portrait) {
           const owner = inheritanceAt(scene.worldDay)
           portrait.current.owner = owner
@@ -34,7 +38,7 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
         return scene
       }
       if (document.hidden) world.current.stop(time.current)
-      if (quiet && portrait) {
+      if (!game && quiet && portrait) {
         view.ownerOnBank = visible => canvas.parentElement.toggleAttribute('data-owner-on-bank', visible)
       }
       let last, night
@@ -86,7 +90,7 @@ export default function Landscape({ readyRef, fieldRef, game, portrait, quiet = 
       paint.current = null
       if (readyRef) readyRef.current = false
     }
-  }, [game, game?.environment, readyRef, fieldRef, quiet, preview, sharedFrame, portrait])
+  }, [game, staticEnv, daily, readyRef, fieldRef, quiet, preview, sharedFrame, portrait])
 
   useEffect(() => {
     if (!active) return
