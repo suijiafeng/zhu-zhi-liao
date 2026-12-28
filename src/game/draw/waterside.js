@@ -92,6 +92,7 @@ export function createWaterside(ctx, view) {
     // 最初是老一辈在岸上，握竿人只在陪伴时出现。长大后他自己来钓鱼、坐摇椅。
     view?.ownerOnBank?.(scene.fishing?.elder === false || scene.chairVisit?.elder === false ||
       !!scene.fishing?.child || listenerProgress(scene.chairVisit) > 0)
+    view?.sample?.(scene)
     drawFisher(ctx, scene, t, wind)
     drawBranchRest(ctx, scene, t)
     // 柳树、檐下的燕巢和石阶都在对岸。雾要同时罩住它们和屋舍，再映进河里。

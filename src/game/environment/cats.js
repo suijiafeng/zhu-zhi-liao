@@ -32,13 +32,43 @@ export function firstCatMilestones(worldSeed) {
 }
 
 // 第 1 代保留经典橘/灰/白额；第 2 代起按代次自然轮换狸花、三花、玄白等毛色，不占用原有随机流。
-function generationCoats(worldSeed, generation) {
+export function generationCoats(worldSeed, generation) {
   if (!generation) return { ginger: 'ginger', silver: 'silver', blaze: 'ginger' }
   const h = seedFor(worldSeed ^ 0x636f6174, generation)
   const lead = ['tabby', 'calico', 'tuxedo', 'ginger'][h % 4]
   const mate = ['silver', 'tuxedo', 'tabby', 'calico'][(h >>> 4) % 4]
   const kit = ['ginger', 'calico', 'tabby', 'tuxedo'][(h >>> 8) % 4]
   return { ginger: lead, silver: mate === lead ? 'silver' : mate, blaze: kit }
+}
+
+// 供纪年面板判断当前这代猫的真实生命周期阶段（区分“暂出远门”与“已经离开”）。
+export function catLifecycleAt(worldSeed, worldDay, yearIndex = growingYear(worldDay)) {
+  const generation = Math.floor(yearIndex / 16)
+  const spring = seasons.spring.start - 1 + generation * 16 * daysPerYear
+  const day = worldDay - spring
+  const roll = growthRandom(seedFor(worldSeed, generation), 'cats')
+  const arrival = generation ? roll(7, 30) : 0
+  const meet = (generation ? daysPerYear : 0) + roll(38, 58)
+  const birth = (generation ? 2 * daysPerYear : 0) + roll(98, 107)
+  roll(140, 265)
+  roll(390, 660)
+  const silverLeaves = roll(10.3, 11.7) * daysPerYear
+  const gingerLeaves = roll(12.6, 13.8) * daysPerYear
+  const lastVisit = roll(14.5, 14.96) * daysPerYear
+  return {
+    generation,
+    coats: generationCoats(worldSeed, generation),
+    arrived: day >= arrival,
+    met: day >= meet,
+    born: day >= birth,
+    silverGone: day >= silverLeaves,
+    gingerGone: day >= gingerLeaves,
+    allGone: day >= lastVisit,
+    meetDay: spring + meet,
+    birthDay: spring + birth,
+    silverLeavesDay: spring + silverLeaves,
+    gingerLeavesDay: spring + gingerLeaves,
+  }
 }
 
 export function dockCats(scene) {
@@ -94,7 +124,7 @@ export function basketVisitor(scene, visit) {
   if (!cat) return
   const time = Math.min(visit.progress, 1 - visit.progress) - .205
   return {
-    key: cat.key, blaze: cat.id === 'blaze' || cat.blaze,
+    key: cat.key, coat: cat.coat, blaze: cat.id === 'blaze' || cat.blaze,
     alpha: ease(time / .04), walk: 1 - ease(time / .125), leaving: visit.progress > .5,
   }
 }
