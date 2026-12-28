@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bankYear, bridgeHistory, peachHistory } from '../src/game/environment/bankHistory.js'
+import { bankYear, bridgeHistory, houseAging, peachHistory, villageHistory } from '../src/game/environment/bankHistory.js'
 import { homeEnvironment } from '../src/game/environment/home.js'
 import { daysPerYear, previewAtDay, seasons } from '../src/game/environment/seasons.js'
 import { createYear } from '../src/game/environment/year.js'
@@ -100,5 +100,30 @@ test('老枝也能安然度过一轮夏天，不能因树龄到了就折断', ()
     assert.equal(tree.stormDay, null)
     assert.equal(tree.scar, 0)
     assert.equal(tree.shoot, 1)
+  }
+})
+
+test('二十年一代人之内，两岸每户屋宇与整座村庄皆有可见演变与翻修', () => {
+  for (const seed of [0, 42, 8173, 4294967295]) {
+    for (const side of [1, -1]) {
+      for (let index = 0; index < 8; index++) {
+        const span = Array.from({ length: 20 }, (_, y) => houseAging(seed, y, side, index))
+        assert.ok(span.some(s => s.scaffold), `seed=${seed} side=${side} index=${index} 应在20年内经历搭架修缮`)
+        assert.ok(span.some(s => s.fresh === 1), `seed=${seed} side=${side} index=${index} 应在20年内焕新`)
+        assert.ok(new Set(span.map(s => s.era)).size >= 2, '20年内应有跨代风格更替')
+        assert.ok(new Set(span.map(s => s.midShift)).size >= 2, '20年内应有生活细节变化')
+      }
+    }
+    const villageSpan = Array.from({ length: 20 }, (_, y) => villageHistory(seed, y))
+    assert.ok(villageSpan.some(v => v.pagoda.scaffold), '远塔应在20年内有一次修缮')
+    assert.ok(villageSpan.some(v => v.pagoda.fresh === 1), '远塔应在20年内焕新')
+    assert.ok(villageSpan.some(v => v.festive) && villageSpan.some(v => v.prosperity < .3), '村落20年内应有兴旺与沉静起伏')
+    assert.ok(new Set(villageSpan.map(v => v.mooredBoat ? `${v.mooredBoat.side}:${v.mooredBoat.pos}` : 'none')).size >= 2, '远岸泊舟应随年份流动')
+    for (let seg = 0; seg < 6; seg++) {
+      const stones = villageSpan.map(v => v.bankStone(1, seg))
+      assert.ok(stones.some(s => s.fresh === 1) && stones.some(s => s.moss > .4), '驳岸石段20年内应有生苔与补石')
+    }
+    const treeSpan = villageSpan.map(v => v.thicketGrowth(1, 0))
+    assert.ok(Math.max(...treeSpan) - Math.min(...treeSpan) > .25, '屋后林木20年内应有明显消长')
   }
 })
